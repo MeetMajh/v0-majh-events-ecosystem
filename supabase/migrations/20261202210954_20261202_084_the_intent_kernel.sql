@@ -1,4 +1,9 @@
 /*
+  APPLIED to incmgtdfabzesatzbziz on 2026-12-02 as version 20261202210954.
+  Standing check after apply: scripts/verify-intent-kernel.sql, 24/24 passed.
+  Home: majh-foundry/supabase/migrations/ (this copy is staged here because
+  majh-foundry is not reachable from the session that applied it).
+
   084 — The intent kernel.
 
   The Reflexive OS, first brick. Every change to business state can now arrive
