@@ -49,6 +49,30 @@ export async function getRLS() {
   return data ?? [];
 }
 
+/**
+ * Whether RLS is actually ON, per table.
+ *
+ * getRLS() reads pg_policies, so a table with no policies produces no row.
+ * Asked "which tables have RLS disabled", the assistant could only say it
+ * could not tell: zero policies means either RLS switched off (open) or RLS
+ * on with no policies (deny-all), and policy listings cannot separate them.
+ * Migration 083 added introspect_rls_status() for exactly that question.
+ */
+export async function getRLSStatus() {
+  const client = getSupabaseAdmin();
+  if (!client) {
+    console.warn("[introspection] Supabase not configured, returning empty RLS status");
+    return [];
+  }
+
+  const { data, error } = await client.rpc("introspect_rls_status");
+  if (error) {
+    console.error("[introspection] getRLSStatus failed:", error);
+    throw new Error(`RLS status introspection failed: ${error.message}`);
+  }
+  return data ?? [];
+}
+
 export async function getTableCounts() {
   const client = getSupabaseAdmin();
   if (!client) {

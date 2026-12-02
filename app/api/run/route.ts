@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { createClient } from "@/lib/supabase/server";
-import { getSchema, getRLS } from "@/lib/supabase/introspection";
+import { getSchema, getRLS, getRLSStatus } from "@/lib/supabase/introspection";
 import { manifestFor } from "@/lib/grounding/manifest";
 import { Session, gate } from "@/lib/grounding/gate";
 import { guardIdentity } from "@/lib/grounding/identity";
@@ -117,13 +117,15 @@ export async function POST(req: Request) {
   */
   const session = new Session(capabilities);
 
-  const [schemaResult, rlsResult] = await Promise.allSettled([
+  const [schemaResult, rlsResult, rlsStatusResult] = await Promise.allSettled([
     getSchema(),
     getRLS(),
+    getRLSStatus(),
   ]);
 
   const schema = schemaResult.status === "fulfilled" ? schemaResult.value : null;
   const rls = rlsResult.status === "fulfilled" ? rlsResult.value : null;
+  const rlsStatus = rlsStatusResult.status === "fulfilled" ? rlsStatusResult.value : null;
 
   session.record({
     tool: "introspect_schema",
@@ -136,6 +138,20 @@ export async function POST(req: Request) {
     input: { of: "rls" },
     ok: rlsResult.status === "fulfilled" && !!rls,
     output: rls ? JSON.stringify(rls).slice(0, 2000) : undefined,
+  });
+  /*
+    The same capability, a third read. introspect_rls_status answers whether
+    RLS is ON per table, which the policy listing cannot: it reads
+    pg_policies, so a table with no policies simply is not in it, and
+    "switched off" and "deny-all" look identical from there. Recorded as its
+    own call so a turn that answers an RLS question is grounded in the read
+    that could actually answer it.
+  */
+  session.record({
+    tool: "introspect_schema",
+    input: { of: "rls_status" },
+    ok: rlsStatusResult.status === "fulfilled" && !!rlsStatus,
+    output: rlsStatus ? JSON.stringify(rlsStatus).slice(0, 2000) : undefined,
   });
 
   const evidence = session.evidence();
@@ -184,7 +200,10 @@ export async function POST(req: Request) {
     "",
     "WHAT YOU READ (this turn, the only thing you may treat as fact):",
     schema ? `schema: ${JSON.stringify(schema)}` : "schema: UNAVAILABLE",
-    rls ? `rls: ${JSON.stringify(rls)}` : "rls: UNAVAILABLE",
+    rls ? `rls policies: ${JSON.stringify(rls)}` : "rls policies: UNAVAILABLE",
+    rlsStatus
+      ? `rls enabled per table (rowsecurity true means RLS is ON; policies 0 with rowsecurity true means deny-all, not open): ${JSON.stringify(rlsStatus)}`
+      : "rls enabled per table: UNAVAILABLE",
     "",
     "Answer from the above only. Where it does not cover something, say so.",
   ].join("\n");
