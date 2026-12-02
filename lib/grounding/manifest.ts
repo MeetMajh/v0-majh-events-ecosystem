@@ -109,6 +109,11 @@ export const SPECIFIED: Capability[] = [
     describes: "draft a code change for your approval" },
   { tool: "propose_migration", wired: false, grounds: ["proposal"], isEvidence: false,
     describes: "draft a migration for your approval" },
+  // Backed by public.propose_intent (migration 084). An agent proposal is
+  // born `proposed` and cannot commit without a recorded human decision;
+  // that is enforced by core.intents_guard, not by this description.
+  { tool: "propose_intent",    wired: false, grounds: ["proposal"], isEvidence: false,
+    describes: "propose a business change (e.g. open or advance a booking) for a person to approve" },
 ];
 
 /**
