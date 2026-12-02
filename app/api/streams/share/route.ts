@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
+import { siteUrl } from "@/lib/site-url"
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url)
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
       .single()
 
     if (streamSource) {
-      const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://majhevents.com"}/watch/stream/${streamId}`
+      const shareUrl = `${siteUrl()}/watch/stream/${streamId}`
       return NextResponse.json({
         url: shareUrl,
         title: streamSource.title,
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
       .single()
 
     if (vod) {
-      const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://majhevents.com"}/watch/vod/${streamId}`
+      const shareUrl = `${siteUrl()}/watch/vod/${streamId}`
       return NextResponse.json({
         url: shareUrl,
         title: vod.title,

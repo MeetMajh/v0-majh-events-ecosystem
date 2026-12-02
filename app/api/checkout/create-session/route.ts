@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { NextRequest, NextResponse } from "next/server"
 
+import { siteUrl } from "@/lib/site-url"
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient()
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
       .single()
 
     // Create Stripe Checkout Session
-    const origin = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    const origin = req.headers.get("origin") || siteUrl()
     
     const session = await stripe.checkout.sessions.create({
       mode: "payment",

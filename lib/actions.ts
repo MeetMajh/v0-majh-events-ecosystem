@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 
+import { siteUrl } from "@/lib/site-url"
 export async function login(formData: FormData) {
   const supabase = await createClient()
 
@@ -46,7 +47,7 @@ export async function signUp(formData: FormData) {
     options: {
       emailRedirectTo:
         process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
-        `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/dashboard`,
+        `${siteUrl()}/dashboard`,
       data: {
         first_name: firstName,
         last_name: lastName,
@@ -83,7 +84,7 @@ export async function resetPassword(formData: FormData) {
   const email = formData.get("email") as string
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/auth/update-password`,
+    redirectTo: `${siteUrl()}/auth/update-password`,
   })
 
   if (error) {
