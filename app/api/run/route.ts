@@ -7,6 +7,8 @@ import { Session, gate } from "@/lib/grounding/gate";
 import { guardIdentity } from "@/lib/grounding/identity";
 import { ralphSystemPrompt, auditPrompt } from "@/lib/grounding/prompt";
 import { persistTurn } from "@/lib/ralph/transcript";
+import { RALPH_TOOL_DEFINITIONS, RALPH_TOOL_NAMES, runRalphTool } from "@/lib/ralph/tools";
+import type { Intent } from "@/lib/reflexive/intents";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +56,18 @@ export const dynamic = "force-dynamic";
   rows. The generated prompt says so in those words, and the gate refuses
   claims of those kinds rather than trusting the model to have noticed.
 */
-const MOUNTED_TOOLS = ["introspect_schema"] as const;
+/*
+  introspect_schema is read up front, every turn, as before. The two intent
+  tools are CALLABLE: the model asks for them in a tool-use loop below, and
+  each call runs with the signed-in person's session. All three names come
+  from what this file actually executes, so the generated prompt can only
+  describe tools that are really here.
+*/
+const MOUNTED_TOOLS = ["introspect_schema", ...RALPH_TOOL_NAMES] as const;
+
+/** Model round trips per turn. Each tool-use round is one; a turn that
+ *  needs more than this is a turn that should be asked in pieces. */
+const MAX_ROUNDS = 6;
 
 const { capabilities, unspecified } = manifestFor([...MOUNTED_TOOLS]);
 const SYSTEM_PROMPT = ralphSystemPrompt(capabilities);
@@ -206,37 +219,110 @@ export async function POST(req: Request) {
       : "rls enabled per table: UNAVAILABLE",
     "",
     "Answer from the above only. Where it does not cover something, say so.",
+    "To change something, use read_intent_catalogue and then propose_intent; a person approves it.",
   ].join("\n");
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 4096,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: userPrompt }],
-    }),
-  });
+  /*
+    The tool loop.
 
-  if (!res.ok) {
-    const detail = await res.text();
-    return NextResponse.json(
-      { error: "Model request failed", status: res.status, detail: detail.slice(0, 500) },
-      { status: 502 }
-    );
+    The model may call read_intent_catalogue and propose_intent. Each call
+    is executed here with the caller's client, recorded in the session
+    ledger whether it worked or not, and returned to the model as a
+    tool_result. The loop ends when the model answers without asking for a
+    tool, or after MAX_ROUNDS.
+
+    Nothing in this loop can commit a change. propose_intent proposes as an
+    agent, and the database refuses to commit an agent proposal without a
+    person's recorded decision. There is no approve tool.
+  */
+  type Block = { type: string; [k: string]: unknown };
+  type Message = { role: "user" | "assistant"; content: string | Block[] };
+
+  const messages: Message[] = [{ role: "user", content: userPrompt }];
+  const proposals: Intent[] = [];
+  const conversationKey = conversationId ?? crypto.randomUUID();
+  let draft = "";
+  let rounds = 0;
+  let stoppedEarly = false;
+
+  while (true) {
+    rounds += 1;
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        system: SYSTEM_PROMPT,
+        tools: RALPH_TOOL_DEFINITIONS,
+        messages,
+      }),
+    });
+
+    if (!res.ok) {
+      const detail = await res.text();
+      return NextResponse.json(
+        { error: "Model request failed", status: res.status, detail: detail.slice(0, 500) },
+        { status: 502 }
+      );
+    }
+
+    const data = await res.json();
+    const content: Block[] = Array.isArray(data?.content) ? data.content : [];
+    draft = content
+      .filter((b) => b?.type === "text")
+      .map((b) => String(b.text ?? ""))
+      .join("\n");
+
+    const toolUses = content.filter((b) => b?.type === "tool_use");
+    if (data?.stop_reason !== "tool_use" || toolUses.length === 0) break;
+
+    if (rounds >= MAX_ROUNDS) {
+      stoppedEarly = true;
+      break;
+    }
+
+    messages.push({ role: "assistant", content });
+    const results: Block[] = [];
+    for (const use of toolUses) {
+      const name = String(use.name ?? "");
+      const outcome = await runRalphTool(name, use.input, {
+        db: supabase,
+        userId: auth.user.id,
+        conversationKey,
+      });
+      session.record({ tool: name, input: use.input, ok: outcome.ok, output: outcome.content.slice(0, 2000) });
+      // A repeated proposal returns the same intent (same idempotency key);
+      // list it once.
+      if (outcome.intent && !proposals.some((p) => p.id === outcome.intent!.id)) {
+        proposals.push(outcome.intent);
+      }
+      results.push({
+        type: "tool_result",
+        tool_use_id: String(use.id ?? ""),
+        content: outcome.content,
+        ...(outcome.ok ? {} : { is_error: true }),
+      });
+    }
+    messages.push({ role: "user", content: results });
   }
 
-  const data = await res.json();
-  const draft: string =
-    (Array.isArray(data?.content)
-      ? data.content.filter((b: any) => b?.type === "text").map((b: any) => b.text).join("\n")
-      : "") || "";
+  if (stoppedEarly) {
+    draft =
+      (draft ? draft + "\n\n" : "") +
+      `I stopped after ${MAX_ROUNDS} rounds of tool calls without finishing. ` +
+      "Ask me again in smaller pieces.";
+  }
 
+  /*
+    What the person sees about proposals comes from the tool results, not
+    from the model's account of them. If the model's text and the queue
+    disagree, the queue is right.
+  */
   /*
     Two checks, in this order, both outside the model.
 
@@ -288,5 +374,15 @@ export async function POST(req: Request) {
       withheld: verdict.allowed ? undefined : afterIdentity,
       unspecifiedTools: unspecified.length ? unspecified : undefined,
     },
+    proposals: proposals.map((p) => ({
+      id: p.id,
+      intent_type: p.intent_type,
+      tenant_id: p.tenant_id,
+      status: p.status,
+      payload: p.payload,
+      rationale: p.rationale,
+      problems: p.validation?.problems ?? [],
+    })),
+    rounds,
   });
 }

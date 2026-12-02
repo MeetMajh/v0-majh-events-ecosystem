@@ -109,11 +109,16 @@ export const SPECIFIED: Capability[] = [
     describes: "draft a code change for your approval" },
   { tool: "propose_migration", wired: false, grounds: ["proposal"], isEvidence: false,
     describes: "draft a migration for your approval" },
-  // Backed by public.propose_intent (migration 084). An agent proposal is
-  // born `proposed` and cannot commit without a recorded human decision;
-  // that is enforced by core.intents_guard, not by this description.
+  // Backed by public.intent_catalogue + public.my_tenants (084, 086). A read
+  // of platform state, so it counts as evidence.
+  { tool: "read_intent_catalogue", wired: false, grounds: ["platform"], isEvidence: true,
+    describes: "read which intents you can propose, their exact payload fields, and which tenants the person belongs to" },
+  // Backed by public.propose_intent (084). An agent proposal is born
+  // `proposed` and cannot commit without a recorded human decision; that is
+  // enforced by core.intents_guard, not by this description. Not evidence:
+  // proposing something says nothing about what is true.
   { tool: "propose_intent",    wired: false, grounds: ["proposal"], isEvidence: false,
-    describes: "propose a business change (e.g. open or advance a booking) for a person to approve" },
+    describes: "propose a business change (e.g. open or advance a booking) as an intent; it waits for a person to approve, and you report the status it returns" },
 ];
 
 /**
