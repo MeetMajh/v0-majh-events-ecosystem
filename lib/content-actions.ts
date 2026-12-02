@@ -285,33 +285,83 @@ export async function linkSponsorToTournament(formData: FormData) {
 
 // ── Contact ──
 
+const CONTACT_TYPES = [
+  "general", "sponsor_inquiry", "tournament_inquiry", "partnership", "recruitment", "other",
+] as const
+const CONTACT_STATUSES = ["new", "read", "responded", "spam"] as const
+
+/*
+  The public contact form. All 43 submissions it received from March to
+  November 2026 were bot spam (migration 085 marked them), because nothing
+  stopped a bot. Now:
+    - a honeypot field the form hides from people: filled means a bot, and the
+      bot is told it succeeded so it has no reason to adapt;
+    - the tenant is named, as every write does since b7334eb;
+    - the type is checked against the table's own vocabulary.
+  RLS lets this insert create only a 'new' row (085).
+*/
 export async function submitContactForm(formData: FormData) {
+  const honeypot = String(formData.get("website") ?? "").trim()
+  if (honeypot) return { success: true }
+
+  const name = String(formData.get("name") ?? "").trim()
+  const email = String(formData.get("email") ?? "").trim()
+  const message = String(formData.get("message") ?? "").trim()
+  if (!name || !email || !message) return { error: "Name, email and message are required." }
+
+  const rawType = String(formData.get("type") ?? "general")
+  const type = (CONTACT_TYPES as readonly string[]).includes(rawType) ? rawType : "general"
+
   const supabase = await createClient()
   const { error } = await supabase.from("contact_submissions").insert({
-    name: formData.get("name") as string,
-    email: formData.get("email") as string,
-    phone: formData.get("phone") as string || null,
-    subject: formData.get("subject") as string || null,
-    type: formData.get("type") as string || "general",
-    message: formData.get("message") as string,
+    tenant_id: MAJH_EVENTS_TENANT_ID,
+    name,
+    email,
+    phone: String(formData.get("phone") ?? "").trim() || null,
+    subject: String(formData.get("subject") ?? "").trim() || null,
+    type,
+    message,
   })
 
-  if (error) return { error: error.message }
+  if (error) return { error: "We could not send your message. Please try again." }
   return { success: true }
 }
 
-export async function getContactSubmissions() {
+/*
+  The inbox. Readable by whoever holds manage_tenant in MAJH Events (owner,
+  admin): RLS decides, not this function. Spam is hidden unless asked for.
+*/
+export async function getContactSubmissions(options: { includeSpam?: boolean } = {}) {
   const supabase = await createClient()
-  const { data } = await supabase
+  let query = supabase
     .from("contact_submissions")
     .select("*")
+    .eq("tenant_id", MAJH_EVENTS_TENANT_ID)
     .order("created_at", { ascending: false })
+  if (!options.includeSpam) query = query.neq("status", "spam")
+  const { data } = await query
   return data ?? []
 }
 
 export async function updateContactStatus(id: string, status: string) {
-  const { supabase } = await requireStaffAction("manager")
-  await supabase.from("contact_submissions").update({ status }).eq("id", id)
+  if (!(CONTACT_STATUSES as readonly string[]).includes(status)) {
+    return { error: `status must be one of ${CONTACT_STATUSES.join(", ")}` }
+  }
+  const supabase = await createClient()
+  const { data: auth } = await supabase.auth.getUser()
+  if (!auth.user) return { error: "Sign in required" }
+
+  // The old guard here, requireStaffAction("manager"), checked a legacy role
+  // the read policy could never match. The database now decides (085:
+  // manage_tenant on the enquiry's tenant), and a refused update reaches no
+  // row rather than throwing, so the row count is the answer.
+  const { data, error } = await supabase
+    .from("contact_submissions")
+    .update({ status })
+    .eq("id", id)
+    .select("id")
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: "Not updated: the enquiry does not exist or you cannot manage it" }
   revalidatePath("/dashboard/admin/contacts")
   return { success: true }
 }

@@ -40,6 +40,16 @@ export function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      {/*
+        Honeypot. Invisible to people and skipped by keyboard and screen
+        readers; form-filling bots fill every field they find. A submission
+        that fills it is dropped server-side (submitContactForm).
+      */}
+      <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
+        <label htmlFor="ct_website">Website</label>
+        <input id="ct_website" name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="ct_name">Name</Label>

@@ -46,6 +46,21 @@ export type TurnRecord = {
    */
   withheld?: string
   model: string
+  /**
+   * What the turn cost. Stored in `grounding.usage` so the monthly spend can
+   * be summed from the transcript itself (RALPH_BLUEPRINT §5.4) rather than
+   * from a second ledger that could disagree with it.
+   */
+  usage?: TurnUsage
+}
+
+export type TurnUsage = {
+  input_tokens: number
+  output_tokens: number
+  /** Null when token prices are not configured: metered, but not priced. */
+  cost_usd: number | null
+  tool_calls: number
+  rounds: number
 }
 
 export type TranscriptOutcome =
@@ -72,6 +87,7 @@ function groundingFor(turn: TurnRecord) {
     claims: turn.verdict.claims.map((c) => ({ kind: c.kind, why: c.why })),
     model: turn.model,
     identityReplaced: turn.identityViolations?.length ? turn.identityViolations : undefined,
+    usage: turn.usage,
   }
 
   if (turn.verdict.allowed) {

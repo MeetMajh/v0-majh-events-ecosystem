@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import ReactMarkdown from "react-markdown"
+import Link from "next/link"
 
 /*
   Ralph's front end.
@@ -63,12 +64,92 @@ type Grounding = {
   unspecifiedTools?: string[]
 }
 
+/** A proposal as /api/run returns it — taken from the tool result, not the model's text. */
+type Proposal = {
+  id: string
+  intent_type: string
+  tenant_id: string
+  status: string
+  payload: Record<string, unknown>
+  rationale: string | null
+  problems: string[]
+}
+
 type Message = {
   id: string
   role: "user" | "assistant" | "system"
   content: string
   grounding?: Grounding
   transcript?: { saved: boolean; reason?: string }
+  proposals?: Proposal[]
+  tools?: { tool: string; ok: boolean }[]
+}
+
+/*
+  An approval card. What Ralph proposed, read from the queue's own answer,
+  with the decision one click away. The database still decides: a person
+  without the capability gets the refusal it returns, shown as-is.
+*/
+function ProposalCard({ p }: { p: Proposal }) {
+  const [status, setStatus] = useState(p.status)
+  const [outcome, setOutcome] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function decide(approve: boolean) {
+    setBusy(true)
+    setOutcome(null)
+    try {
+      const res = await fetch(`/api/intents/${p.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approve }),
+      })
+      const data = await res.json().catch(() => null)
+      if (!res.ok) {
+        setOutcome(data?.error ?? `Request failed (${res.status})`)
+        return
+      }
+      setStatus(data?.intent?.status ?? status)
+      setOutcome(data?.outcome ?? null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const fields = Object.entries(p.payload ?? {})
+  return (
+    <div className="not-prose mt-3 rounded-md border border-border bg-background p-3 text-sm">
+      <div className="flex items-center gap-2">
+        <span className="font-mono font-medium text-foreground">{p.intent_type}</span>
+        <span className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground">{status}</span>
+        <Link href="/dashboard/admin/inbox" className="ml-auto text-xs text-primary hover:underline">
+          Open inbox
+        </Link>
+      </div>
+      {fields.length > 0 && (
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          {fields.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k.replace(/_/g, " ")}</dt>
+              <dd className="text-foreground">{typeof v === "object" ? JSON.stringify(v) : String(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {p.problems.length > 0 && <p className="mt-2 text-xs text-destructive">{p.problems.join("; ")}</p>}
+      {status === "proposed" && (
+        <div className="mt-3 flex gap-2">
+          <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" disabled={busy} onClick={() => decide(true)}>
+            Approve
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(false)}>
+            Reject
+          </Button>
+        </div>
+      )}
+      {outcome && <p className="mt-2 text-xs text-muted-foreground">{outcome}</p>}
+    </div>
+  )
 }
 
 let seq = 0
@@ -266,6 +347,8 @@ export default function AIAssistantClient() {
           content: answer || "_The route returned no text for this turn._",
           grounding,
           transcript: data?.transcript,
+          proposals: Array.isArray(data?.proposals) ? data.proposals : undefined,
+          tools: Array.isArray(data?.tools) ? data.tools : undefined,
         },
       ])
     } catch (err: any) {
@@ -375,6 +458,12 @@ export default function AIAssistantClient() {
               ) : (
                 <>
                   <ReactMarkdown>{m.content}</ReactMarkdown>
+                  {m.proposals?.map((p) => <ProposalCard key={p.id} p={p} />)}
+                  {m.tools && m.tools.length > 0 && (
+                    <p className="not-prose mt-2 text-[11px] text-muted-foreground">
+                      Tools: {m.tools.map((t) => `${t.tool}${t.ok ? "" : " (failed)"}`).join(", ")}
+                    </p>
+                  )}
                   {m.grounding && <GroundingPanel g={m.grounding} />}
                 </>
               )}
@@ -394,7 +483,7 @@ export default function AIAssistantClient() {
               <Loader2 className="h-4 w-4 text-primary animate-spin" />
             </div>
             <div className="px-4 py-3 rounded-lg bg-muted border border-border text-sm text-muted-foreground flex items-center">
-              Reading the schema, then checking the answer against it…
+              Working: reading what the question needs, then checking the answer against it…
             </div>
           </div>
         )}
