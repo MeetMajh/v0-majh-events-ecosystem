@@ -32,6 +32,8 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { requireStaffAction } from "@/lib/auth/require-staff"
 import { toStaffRoleValue } from "@/lib/auth/staff-roles"
 
+import { MAJH_EVENTS_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+
 // ── Menu Items ──
 
 export async function createMenuItem(formData: FormData) {
@@ -58,6 +60,7 @@ export async function createMenuItem(formData: FormData) {
   const threshold = parseInt(formData.get("low_stock_threshold") as string) || 5
 
   await supabase.from("inventory").insert({
+    tenant_id: MAJH_EVENTS_TENANT_ID,
     menu_item_id: data.id,
     quantity_on_hand: qty,
     low_stock_threshold: threshold,
@@ -146,6 +149,7 @@ export async function updateOrderStatus(formData: FormData) {
 
       if (pointsToAward > 0) {
         await supabase.from("points_transactions").insert({
+          tenant_id: MAJH_EVENTS_TENANT_ID,
           user_id: order.customer_id,
           order_id: orderId,
           amount: pointsToAward,
@@ -646,6 +650,7 @@ export async function createPosOrder(formData: FormData) {
   const { data: order, error } = await supabase
     .from("orders")
     .insert({
+      tenant_id: MAJH_EVENTS_TENANT_ID,
       customer_id: customerId,
       order_number: "",
       status: "confirmed",
@@ -671,7 +676,7 @@ export async function createPosOrder(formData: FormData) {
     total_cents: i.price_cents * i.quantity,
   }))
 
-  await supabase.from("order_items").insert(orderItems)
+  await supabase.from("order_items").insert(withTenant(orderItems, MAJH_EVENTS_TENANT_ID))
 
   for (const item of items) {
     const { error: decrementError } = await supabase.rpc("decrement_inventory", {

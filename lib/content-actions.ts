@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { requireStaffAction } from "@/lib/auth/require-staff"
 
+import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
+
 // ── News Articles ──
 
 export async function getNewsCategories() {
@@ -67,6 +69,7 @@ export async function createArticle(formData: FormData) {
   const categoryId = formData.get("category_id") as string
 
   const { error } = await supabase.from("news_articles").insert({
+    tenant_id: MAJH_EVENTS_TENANT_ID,
     title,
     slug,
     excerpt: formData.get("excerpt") as string,

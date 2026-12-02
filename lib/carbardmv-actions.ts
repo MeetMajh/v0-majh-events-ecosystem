@@ -11,6 +11,8 @@ import {
   sendAdminBookingNotification,
 } from "@/lib/booking-emails"
 
+import { CAR_BAR_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+
 // ════════════════════════════════════════════
 // STRIPE CHECKOUT SESSIONS
 // ════════════════════════════════════════════
@@ -84,6 +86,7 @@ export async function createEventBookingCheckout(bookingData: {
   const { data: booking, error: bookingError } = await supabase
     .from("cb_bookings")
     .insert({
+      tenant_id: CAR_BAR_TENANT_ID,
       client_id: user?.id ?? null,
       package_id: bookingData.packageId,
       contact_name: bookingData.contactName,
@@ -103,14 +106,13 @@ export async function createEventBookingCheckout(bookingData: {
   if (bookingError || !booking) throw new Error(bookingError?.message || "Failed to create booking")
 
   if (addonDetails.length > 0) {
-    await supabase.from("cb_booking_addons").insert(
+    await supabase.from("cb_booking_addons").insert(withTenant(
       addonDetails.map((a) => ({
         booking_id: booking.id,
         addon_id: a.id,
         quantity: 1,
         line_total_cents: a.price_cents,
-      }))
-    )
+      })), CAR_BAR_TENANT_ID))
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"
@@ -202,6 +204,7 @@ export async function createRentalCheckout(rentalData: {
   const { data: rental, error: rentalError } = await supabase
     .from("cb_rental_bookings")
     .insert({
+      tenant_id: CAR_BAR_TENANT_ID,
       client_id: user?.id ?? null,
       contact_name: rentalData.contactName,
       contact_email: rentalData.contactEmail,
@@ -217,15 +220,14 @@ export async function createRentalCheckout(rentalData: {
 
   if (rentalError || !rental) throw new Error(rentalError?.message || "Failed to create rental booking")
 
-  await supabase.from("cb_rental_booking_items").insert(
+  await supabase.from("cb_rental_booking_items").insert(withTenant(
     lineItems.map((li) => ({
       booking_id: rental.id,
       item_id: li.itemId,
       quantity: li.quantity,
       rate_type: li.rateType,
       line_total_cents: li.lineTotalCents,
-    }))
-  )
+    })), CAR_BAR_TENANT_ID))
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000"
   const session = await stripe.checkout.sessions.create({
@@ -274,7 +276,7 @@ export async function submitCateringInquiry(formData: FormData) {
     message: (formData.get("message") as string) || null,
   }
 
-  const { error } = await supabase.from("cb_catering_inquiries").insert(inquiry)
+  const { error } = await supabase.from("cb_catering_inquiries").insert(withTenant(inquiry, CAR_BAR_TENANT_ID))
   if (error) return { error: error.message }
 
   return { success: true }
@@ -388,7 +390,7 @@ export async function createClient_CRM(formData: FormData) {
     notes: (formData.get("notes") as string) || null,
   }
 
-  const { error } = await supabase.from("cb_clients").insert(client)
+  const { error } = await supabase.from("cb_clients").insert(withTenant(client, CAR_BAR_TENANT_ID))
   if (error) return { error: error.message }
 
   revalidatePath("/dashboard/carbardmv/clients")
@@ -434,7 +436,7 @@ export async function addClientInteraction(formData: FormData) {
     body: (formData.get("body") as string) || null,
   }
 
-  const { error } = await supabase.from("cb_client_interactions").insert(interaction)
+  const { error } = await supabase.from("cb_client_interactions").insert(withTenant(interaction, CAR_BAR_TENANT_ID))
   if (error) return { error: error.message }
 
   revalidatePath("/dashboard/carbardmv/clients")
@@ -462,6 +464,7 @@ export async function createProposal(formData: FormData) {
   const { data: proposal, error } = await supabase
     .from("cb_proposals")
     .insert({
+      tenant_id: CAR_BAR_TENANT_ID,
       proposal_number: proposalNumber,
       client_id: (formData.get("client_id") as string) || null,
       booking_id: (formData.get("booking_id") as string) || null,
@@ -480,7 +483,7 @@ export async function createProposal(formData: FormData) {
   if (error || !proposal) return { error: error?.message || "Failed to create proposal" }
 
   if (items.length > 0) {
-    await supabase.from("cb_proposal_items").insert(
+    await supabase.from("cb_proposal_items").insert(withTenant(
       items.map((item, idx) => ({
         proposal_id: proposal.id,
         description: item.description,
@@ -488,8 +491,7 @@ export async function createProposal(formData: FormData) {
         unit_price_cents: item.unitPriceCents,
         line_total_cents: item.unitPriceCents * item.quantity,
         sort_order: idx,
-      }))
-    )
+      })), CAR_BAR_TENANT_ID))
   }
 
   revalidatePath("/dashboard/carbardmv/proposals")
@@ -531,6 +533,7 @@ export async function createInvoice(formData: FormData) {
   const { data: invoice, error } = await supabase
     .from("cb_invoices")
     .insert({
+      tenant_id: CAR_BAR_TENANT_ID,
       invoice_number: invoiceNumber,
       client_id: (formData.get("client_id") as string) || null,
       booking_id: (formData.get("booking_id") as string) || null,
@@ -549,7 +552,7 @@ export async function createInvoice(formData: FormData) {
   if (error || !invoice) return { error: error?.message || "Failed to create invoice" }
 
   if (items.length > 0) {
-    await supabase.from("cb_invoice_items").insert(
+    await supabase.from("cb_invoice_items").insert(withTenant(
       items.map((item, idx) => ({
         invoice_id: invoice.id,
         description: item.description,
@@ -557,8 +560,7 @@ export async function createInvoice(formData: FormData) {
         unit_price_cents: item.unitPriceCents,
         line_total_cents: item.unitPriceCents * item.quantity,
         sort_order: idx,
-      }))
-    )
+      })), CAR_BAR_TENANT_ID))
   }
 
   revalidatePath("/dashboard/carbardmv/invoices")
@@ -623,7 +625,7 @@ export async function createStaffShift(formData: FormData) {
     status: "scheduled",
   }
 
-  const { error } = await supabase.from("cb_staff_shifts").insert(shift)
+  const { error } = await supabase.from("cb_staff_shifts").insert(withTenant(shift, CAR_BAR_TENANT_ID))
 
   if (error) {
     return { error: error.message }
@@ -681,7 +683,7 @@ export async function createPrepTask(data: {
     booking_id: data.booking_id || null,
   }
 
-  const { error } = await supabase.from("cb_prep_tasks").insert(task)
+  const { error } = await supabase.from("cb_prep_tasks").insert(withTenant(task, CAR_BAR_TENANT_ID))
 
   if (error) {
     return { error: error.message }
@@ -721,7 +723,7 @@ export async function createInventoryItem_CB(formData: FormData) {
     supplier: (formData.get("supplier") as string) || null,
   }
 
-  const { error } = await supabase.from("cb_inventory_items").insert(item)
+  const { error } = await supabase.from("cb_inventory_items").insert(withTenant(item, CAR_BAR_TENANT_ID))
   if (error) return { error: error.message }
 
   revalidatePath("/dashboard/carbardmv/inventory")
@@ -732,6 +734,7 @@ export async function adjustInventoryStock(itemId: string, changeQty: number, re
   const { supabase, userId } = await requireStaffAction("staff")
 
   const { error: logError } = await supabase.from("cb_inventory_log").insert({
+    tenant_id: CAR_BAR_TENANT_ID,
     item_id: itemId,
     change_qty: changeQty,
     reason,
@@ -777,7 +780,7 @@ export async function createEventPackage(formData: FormData) {
     category: formData.get("category") as string,
   }
 
-  const { error } = await supabase.from("cb_event_packages").insert(pkg)
+  const { error } = await supabase.from("cb_event_packages").insert(withTenant(pkg, CAR_BAR_TENANT_ID))
   if (error) return { error: error.message }
 
   revalidatePath("/dashboard/carbardmv/events")

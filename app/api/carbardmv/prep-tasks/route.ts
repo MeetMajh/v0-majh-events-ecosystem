@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
+import { CAR_BAR_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient()
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
 
     const { data, error } = await supabase
       .from("cb_prep_tasks")
-      .insert(task)
+      .insert(withTenant(task, CAR_BAR_TENANT_ID))
       .select()
       .single()
 

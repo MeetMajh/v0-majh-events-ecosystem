@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
+import { MAJH_EVENTS_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+
 export async function placeOnlineOrder(formData: FormData) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -55,6 +57,7 @@ export async function placeOnlineOrder(formData: FormData) {
   const { data: order, error } = await supabase
     .from("orders")
     .insert({
+      tenant_id: MAJH_EVENTS_TENANT_ID,
       customer_id: user.id,
       order_number: "",
       status: "pending",
@@ -83,11 +86,12 @@ export async function placeOnlineOrder(formData: FormData) {
     total_cents: i.price_cents * i.quantity,
   }))
 
-  await supabase.from("order_items").insert(orderItems)
+  await supabase.from("order_items").insert(withTenant(orderItems, MAJH_EVENTS_TENANT_ID))
 
   // Deduct points if used
   if (discountCents > 0) {
     await supabase.from("points_transactions").insert({
+      tenant_id: MAJH_EVENTS_TENANT_ID,
       user_id: user.id,
       order_id: order.id,
       amount: -discountCents,

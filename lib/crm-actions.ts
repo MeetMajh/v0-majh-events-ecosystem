@@ -4,6 +4,37 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaffAction } from "@/lib/auth/require-staff"
 
+import { MAJH_EVENTS_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+
+/*
+  AN OPEN QUESTION, recorded rather than decided.
+
+  This file is reached ONLY from components/carbardmv — new-segment-form,
+  new-campaign-form, new-template-form. It is, by every route into it, a Car
+  Bar surface. And crm_segment_members.client_id is a foreign key to
+  cb_clients: a segment groups CAR BAR clients.
+
+  But all three of its tables default to MAJH Events, and all seven rows that
+  exist today sit there — 2 segments, 1 campaign, 4 templates — while the
+  single cb_clients row they are about sits in Car Bar.
+
+  So either:
+    (a) this is Car Bar's marketing estate and the default is wrong, and
+        those seven rows are mis-filed; or
+    (b) it is a MAJH Events tool that happens to be surfaced inside the
+        CarBarDMV dashboard, and the default is right.
+
+  Code cannot answer that; it is a question about whose marketing lists those
+  are. So this keeps MAJH_EVENTS_TENANT_ID — which is what the database
+  default produces and where every existing row already is — and changes
+  nothing. Flipping it is one constant here plus an UPDATE of seven rows.
+
+  What it does fix either way: before this, a user who belongs ONLY to Car
+  Bar got Car Bar from core.default_tenant_for_insert's single-tenant branch,
+  while everyone else got MAJH Events. Two people using the same form were
+  splitting this table between two tenants. It is consistent now, whichever
+  answer turns out to be right.
+*/
 // ════════════════════════════════════════════
 // SEGMENTS
 // ════════════════════════════════════════════
@@ -41,6 +72,7 @@ export async function createSegment(formData: FormData) {
   const { data: segment, error } = await supabase
     .from("crm_segments")
     .insert({
+      tenant_id: MAJH_EVENTS_TENANT_ID,
       name: formData.get("name") as string,
       description: (formData.get("description") as string) || null,
       criteria,
@@ -90,12 +122,11 @@ export async function refreshSegmentMembers(segmentId: string, criteria: Record<
   await supabase.from("crm_segment_members").delete().eq("segment_id", segmentId)
 
   if (clients && clients.length > 0) {
-    await supabase.from("crm_segment_members").insert(
+    await supabase.from("crm_segment_members").insert(withTenant(
       clients.map((c: { id: string }) => ({
         segment_id: segmentId,
         client_id: c.id,
-      }))
-    )
+      })), MAJH_EVENTS_TENANT_ID))
 
     await supabase
       .from("crm_segments")
@@ -127,6 +158,7 @@ export async function createCampaign(formData: FormData) {
   const { data: campaign, error } = await supabase
     .from("marketing_campaigns")
     .insert({
+      tenant_id: MAJH_EVENTS_TENANT_ID,
       name: formData.get("name") as string,
       type: (formData.get("type") as string) || "email",
       template_id: (formData.get("template_id") as string) || null,
@@ -189,6 +221,7 @@ export async function createTemplate(formData: FormData) {
   const variables = [...new Set(variableMatches.map((v) => v.replace(/\{\{|\}\}/g, "")))]
 
   const { error } = await supabase.from("marketing_templates").insert({
+    tenant_id: MAJH_EVENTS_TENANT_ID,
     name: formData.get("name") as string,
     type: (formData.get("type") as string) || "email",
     subject: (formData.get("subject") as string) || null,

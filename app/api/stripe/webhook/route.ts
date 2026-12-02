@@ -4,6 +4,8 @@ import { getStripe } from "@/lib/stripe"
 import { createClient } from "@supabase/supabase-js"
 import type Stripe from "stripe"
 
+import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
+
 /*
   SCOPE BUG FIXED 2026-11-18.
 
@@ -386,6 +388,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
         // Optionally create a points transaction for registering
         if (player_id) {
           await supabaseAdmin.from("points_transactions").insert({
+            tenant_id: MAJH_EVENTS_TENANT_ID,
             user_id: player_id,
             amount: 10, // Award 10 points for tournament registration
             type: "tournament_registration",

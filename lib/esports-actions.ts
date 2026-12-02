@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { generateBracket, type TournamentFormat } from "@/lib/bracket-utils"
 
+import { MAJH_EVENTS_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+
 async function requireStaffRole(allowed: string[]) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -332,6 +334,7 @@ export async function registerForTournament(tournamentId: string) {
     const { error: participantError } = await supabase
       .from("tournament_participants")
       .insert({
+        tenant_id: MAJH_EVENTS_TENANT_ID,
         tournament_id: tournamentId,
         user_id: user.id,
         status: "registered",
@@ -359,6 +362,7 @@ export async function registerForTournament(tournamentId: string) {
   const { error } = await supabase
     .from("tournament_participants")
     .insert({
+      tenant_id: MAJH_EVENTS_TENANT_ID,
       tournament_id: tournamentId,
       user_id: user.id,
       status: "registered",
@@ -495,7 +499,7 @@ export async function generateTournamentBracket(tournamentId: string) {
 
   const { data: inserted, error } = await supabase
     .from("matches")
-    .insert(insertData)
+    .insert(withTenant(insertData, MAJH_EVENTS_TENANT_ID))
     .select("id")
 
   if (error || !inserted) return { error: error?.message || "Failed to create matches" }
