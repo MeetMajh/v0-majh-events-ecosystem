@@ -27,6 +27,8 @@ type ContextData = {
   schema: TableSchema[]
   rls: RLSPolicy[]
   counts: Record<string, number>
+  /** Tables that could not be counted, with why. Never mixed into `counts`. */
+  countErrors?: Record<string, string>
 }
 
 function buildMarkdown(data: ContextData): string {
@@ -72,7 +74,10 @@ function buildMarkdown(data: ContextData): string {
   lines.push("| Table | Rows |")
   lines.push("|-------|------|")
   for (const [table, count] of Object.entries(data.counts ?? {}).sort((a, b) => b[1] - a[1])) {
-    lines.push(`| ${table} | ${count === -1 ? "error" : count.toLocaleString()} |`)
+    lines.push(`| ${table} | ${count.toLocaleString()} |`)
+  }
+  for (const [table, why] of Object.entries(data.countErrors ?? {}).sort()) {
+    lines.push(`| ${table} | count failed: ${why} |`)
   }
 
   return lines.join("\n")
@@ -268,7 +273,17 @@ export default function ArchitectClient() {
                       <tr key={table} className="border-b border-border hover:bg-muted/30">
                         <td className="px-2 py-1 font-mono text-foreground">{table}</td>
                         <td className="px-2 py-1 text-right text-muted-foreground font-mono">
-                          {count === -1 ? "error" : count.toLocaleString()}
+                          {count.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  {Object.entries(data.countErrors ?? {})
+                    .sort()
+                    .map(([table, why]) => (
+                      <tr key={`err-${table}`} className="border-b border-border">
+                        <td className="px-2 py-1 font-mono text-foreground">{table}</td>
+                        <td className="px-2 py-1 text-right text-destructive font-mono" title={why}>
+                          count failed
                         </td>
                       </tr>
                     ))}

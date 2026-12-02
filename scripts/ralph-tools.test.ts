@@ -27,7 +27,7 @@ function fakeDb(answer: (fn: string, args: any) => { data?: any; error?: any }) 
 }
 
 async function main() {
-  const mounted = ["introspect_schema", ...RALPH_TOOL_NAMES]
+  const mounted = [...RALPH_TOOL_NAMES]
   const { capabilities, unspecified } = manifestFor(mounted)
   const prompt = ralphSystemPrompt(capabilities)
 
@@ -37,7 +37,49 @@ async function main() {
     assert.match(prompt, /- propose_intent:/)
     assert.match(prompt, /- read_intent_catalogue:/)
   })
-  await t("the prompt still describes no unmounted tool (read_file)", () => assert.doesNotMatch(prompt, /- read_file:/))
+  await t("the prompt still describes no unmounted tool (read_file, introspect_schema)", () => {
+    assert.doesNotMatch(prompt, /- read_file:/)
+    assert.doesNotMatch(prompt, /- introspect_schema:/)
+  })
+  await t("the four mounted tools are exactly the registry", () =>
+    assert.deepEqual([...RALPH_TOOL_NAMES].sort(), ["get_platform_context", "propose_intent", "query_intents", "read_intent_catalogue"]))
+
+  await t("get_platform_context refuses counts without named tables", async () => {
+    const out = await runRalphTool("get_platform_context", { scope: ["counts"] }, { db: fakeDb(() => ({})), userId: "u", conversationKey: "c" })
+    assert.equal(out.ok, false)
+    assert.match(out.content, /counts need `tables`/)
+  })
+  await t("get_platform_context refuses things that are not table names", async () => {
+    const out = await runRalphTool("get_platform_context", { scope: ["counts"], tables: ["bookings; drop table x"] }, { db: fakeDb(() => ({})), userId: "u", conversationKey: "c" })
+    assert.equal(out.ok, false)
+  })
+  await t("get_platform_context counts under the caller's client, and a failed count is an error, never -1", async () => {
+    const seen: string[] = []
+    const db = {
+      from: (table: string) => ({
+        select: async () => {
+          seen.push(table)
+          return table === "core_secret" ? { count: null, error: { message: "permission denied" } } : { count: 7, error: null }
+        },
+      }),
+      rpc: async () => ({ data: null, error: null }),
+    } as any
+    const out = await runRalphTool("get_platform_context", { scope: ["counts"], tables: ["bookings", "core_secret"] }, { db, userId: "u", conversationKey: "c" })
+    const body = JSON.parse(out.content)
+    assert.deepEqual(seen.sort(), ["bookings", "core_secret"])
+    assert.deepEqual(body.counts, { bookings: 7 })
+    assert.equal(body.countErrors.core_secret, "permission denied")
+    assert.ok(!out.content.includes("-1"))
+    assert.match(body.counts_visible_to, /signed-in person/)
+  })
+  await t("query_intents reads recent_intents with the caller's filters", async () => {
+    const db = fakeDb((fn, args) => ({ data: [{ id: "i", status: args.p_status }] }))
+    const out = await runRalphTool("query_intents", { tenant_id: CB, status: "proposed" }, { db, userId: "u", conversationKey: "c" })
+    assert.equal(out.ok, true)
+    assert.equal(db.calls[0].fn, "recent_intents")
+    assert.equal(db.calls[0].args.p_tenant, CB)
+    assert.equal(db.calls[0].args.p_status, "proposed")
+  })
   await t("tool definitions and manifest names agree", () =>
     assert.deepEqual(RALPH_TOOL_DEFINITIONS.map((d) => d.name), [...RALPH_TOOL_NAMES]))
 
