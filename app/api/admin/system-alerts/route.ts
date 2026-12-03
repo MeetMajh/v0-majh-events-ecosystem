@@ -48,7 +48,7 @@ const AlertSchema = z.object({
   severity: z.enum(["info", "warning", "critical", "emergency"]),
   source: z.string(),
   message: z.string(),
-  details: z.record(z.any()).optional(),
+  details: z.record(z.string(), z.any()).optional(),
   triggerLockdown: z.boolean().optional().default(false),
 })
 

@@ -100,7 +100,7 @@ export async function reportIntegrityFailure(
 export async function reportValidationFailure(
   source: string,
   schemaName: string,
-  issues: Array<{ path: (string | number)[]; message: string }>,
+  issues: Array<{ path: PropertyKey[]; message: string }>,
   rawData?: unknown
 ): Promise<void> {
   await reportSystemAlert({

@@ -30,7 +30,7 @@ export const TransactionSchema = z.object({
   description: z.string().nullable().optional(),
   stripe_payment_intent_id: z.string().nullable().optional(),
   tournament_id: z.string().uuid().nullable().optional(),
-  metadata: z.record(z.any()).nullable().optional(),
+  metadata: z.record(z.string(), z.any()).nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
 })
