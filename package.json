@@ -124,7 +124,13 @@
   },
   "pnpm": {
     "overrides": {
-      "@vercel/cli-config>zod": "^4.6.7"
+      "@vercel/cli-config>zod": "^4.6.7",
+      "tar@<8.0.2": "^8.0.2",
+      "@xmldom/xmldom@<0.8.15": "^0.8.15",
+      "brace-expansion@>=3.0.0 <5.0.12": "^5.0.12",
+      "minimatch@>=7.0.0 <11.0.8": "^11.0.8",
+      "glob@>=9.0.0 <14.0.6": "^14.0.6",
+      "cross-spawn@>=7.0.0 <7.1.0": "^7.1.2"
     }
   }
 }
