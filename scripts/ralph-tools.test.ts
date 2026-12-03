@@ -42,7 +42,7 @@ async function main() {
     assert.doesNotMatch(prompt, /- introspect_schema:/)
   })
   await t("the four mounted tools are exactly the registry", () =>
-    assert.deepEqual([...RALPH_TOOL_NAMES].sort(), ["get_platform_context", "propose_intent", "query_intents", "read_intent_catalogue"]))
+    assert.deepEqual([...RALPH_TOOL_NAMES].sort(), ["get_platform_context", "propose_intent", "query_intents", "read_enquiries", "read_intent_catalogue"]))
 
   await t("get_platform_context refuses counts without named tables", async () => {
     const out = await runRalphTool("get_platform_context", { scope: ["counts"] }, { db: fakeDb(() => ({})), userId: "u", conversationKey: "c" })
@@ -79,6 +79,17 @@ async function main() {
     assert.equal(db.calls[0].fn, "recent_intents")
     assert.equal(db.calls[0].args.p_tenant, CB)
     assert.equal(db.calls[0].args.p_status, "proposed")
+  })
+  await t("read_enquiries reads recent_enquiries, defaulting to the new queue", async () => {
+    const db = fakeDb(() => ({ data: [{ id: "e1", status: "new" }] }))
+    const out = await runRalphTool("read_enquiries", { tenant_id: CB }, { db, userId: "u", conversationKey: "c" })
+    assert.equal(out.ok, true)
+    assert.equal(db.calls[0].fn, "recent_enquiries")
+    assert.equal(db.calls[0].args.p_tenant, CB)
+    assert.equal(db.calls[0].args.p_status, "new")
+    assert.equal(JSON.parse(out.content).count, 1)
+    const bad = await runRalphTool("read_enquiries", { tenant_id: "nope" }, { db, userId: "u", conversationKey: "c" })
+    assert.equal(bad.ok, false)
   })
   await t("tool definitions and manifest names agree", () =>
     assert.deepEqual(RALPH_TOOL_DEFINITIONS.map((d) => d.name), [...RALPH_TOOL_NAMES]))

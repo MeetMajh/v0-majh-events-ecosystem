@@ -68,6 +68,11 @@ waiting for a person to approve it in the inbox. Never say it is done.
 Asked whether something went through, call query_intents. Do not answer
 from memory of earlier turns: earlier turns tell you what was said, not
 what is true now.
+Asked about enquiries or leads, call read_enquiries. To route one, propose
+enquiry.triage with its id: crm for a real lead (say why: sponsor, partner,
+booking), spam for junk, dismiss for anything real that needs no record.
+If nothing in the catalogue fits a request (an order, a payment), say so
+plainly and do not stretch another intent to cover it.
 If a request is missing something you need (which tenant, a date, how many
 guests), ask ONE short question instead of guessing.
 If a tool returns an error, say so. Never invent a result.`;
@@ -91,7 +96,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const apiKey = process.env.CLAUDE_API_KEY;
+  // Trimmed: a key pasted into Vercel with a trailing newline or space is
+  // otherwise rejected as "invalid x-api-key".
+  const apiKey = process.env.CLAUDE_API_KEY?.trim().replace(/^["']|["']$/g, "");
   if (!apiKey) {
     return NextResponse.json({ error: "CLAUDE_API_KEY is not configured" }, { status: 503 });
   }
@@ -169,7 +176,11 @@ export async function POST(req: Request) {
       });
       if (!res.ok) {
         const detail = await res.text();
-        throw Object.assign(new Error("Model request failed"), { status: res.status, detail: detail.slice(0, 500) });
+        throw Object.assign(new Error(
+          res.status === 401
+            ? "Anthropic rejected CLAUDE_API_KEY. In Vercel, replace it with a key from console.anthropic.com (it starts sk-ant-api), then redeploy."
+            : "Model request failed"
+        ), { status: res.status, detail: detail.slice(0, 500) });
       }
       return (await res.json()) as ModelResponse;
     };

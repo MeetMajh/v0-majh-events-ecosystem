@@ -125,6 +125,10 @@ export const SPECIFIED: Capability[] = [
   // `proposed` and cannot commit without a recorded human decision; that is
   // enforced by core.intents_guard, not by this description. Not evidence:
   // proposing something says nothing about what is true.
+  // Backed by public.recent_enquiries (090). Caller-rights: contact_submissions
+  // RLS (manage_tenant) decides what shows. A read of real data: evidence.
+  { tool: "read_enquiries",    wired: false, grounds: ["platform"], isEvidence: true,
+    describes: "read contact-form enquiries waiting to be triaged, so you can propose routing each one (CRM client, spam or dismiss)" },
   { tool: "propose_intent",    wired: false, grounds: ["proposal"], isEvidence: false,
     describes: "propose a business change (e.g. open or advance a booking) as an intent; it waits for a person to approve, and you report the status it returns" },
 ];

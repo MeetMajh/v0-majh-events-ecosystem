@@ -276,6 +276,37 @@ export const RALPH_TOOLS: RalphTool[] = [
       return { ok: true, content: json({ intents: data ?? [] }) }
     },
   },
+
+  {
+    name: "read_enquiries",
+    description:
+      "Read contact-form enquiries, newest first. Default status 'new' = still waiting to be triaged. " +
+      "Each has id, name, email, type (general, sponsor_inquiry, tournament_inquiry, partnership, recruitment, other), " +
+      "subject and message. To route one, propose an enquiry.triage intent with submission_id = its id and " +
+      "route crm (file the sender as a CRM client), spam, or dismiss. Only people who manage the tenant can see these; " +
+      "an empty list for someone else is permissions, not an empty inbox — say so.",
+    input_schema: {
+      type: "object",
+      properties: {
+        tenant_id: { type: "string" },
+        status: { type: "string", enum: ["new", "read", "responded", "triaged", "spam"] },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+      },
+      additionalProperties: false,
+    },
+    async execute(input, ctx) {
+      const tenant = typeof input.tenant_id === "string" ? input.tenant_id : null
+      if (tenant && !UUID_RE.test(tenant)) return fail("tenant_id must be a uuid")
+      const { data, error } = await ctx.db.rpc("recent_enquiries", {
+        p_tenant: tenant,
+        p_status: typeof input.status === "string" ? input.status : "new",
+        p_limit: typeof input.limit === "number" ? input.limit : 20,
+      })
+      if (error) return fail(error.message)
+      const enquiries = data ?? []
+      return { ok: true, content: json({ count: enquiries.length, enquiries }) }
+    },
+  },
 ]
 
 export const RALPH_TOOL_NAMES = RALPH_TOOLS.map((t) => t.name)
