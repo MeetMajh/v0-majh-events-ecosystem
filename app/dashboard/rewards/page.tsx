@@ -1,132 +1,51 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { Gift, ShoppingBag, Ticket, CreditCard } from "lucide-react"
+import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
+import RewardsClient, { type CatalogReward, type MyRewards, type WaitingClaim } from "./rewards-client"
 
-export const metadata = { title: "Points & Rewards" }
+export const dynamic = "force-dynamic"
+export const metadata = { title: "MAJH Points & Rewards" }
 
-const REWARDS_CATALOG = [
-  {
-    icon: CreditCard,
-    title: "$5 Gift Card",
-    description: "Redeem for a $5 digital gift card",
-    cost: 500,
-  },
-  {
-    icon: ShoppingBag,
-    title: "10% Bar Discount",
-    description: "Get 10% off your next bar/cafe purchase",
-    cost: 200,
-  },
-  {
-    icon: Ticket,
-    title: "Free Tournament Entry",
-    description: "One free entry to any standard tournament",
-    cost: 1000,
-  },
-  {
-    icon: Gift,
-    title: "MAJH Swag Pack",
-    description: "Exclusive MAJH EVENTS merchandise bundle",
-    cost: 2500,
-  },
-]
+/*
+  The player's side of REWARDS-001 (majh-foundry 00-governance/REWARDS-001-POLICY.md).
 
-const EARN_METHODS = [
-  { label: "Tournament participation", points: "+50 per event" },
-  { label: "Tournament win", points: "+200 - 500" },
-  { label: "Bar/Cafe purchase", points: "+1 per $1 spent" },
-  { label: "Event booking", points: "+100 per booking" },
-  { label: "Refer a friend", points: "+150" },
-  { label: "Birthday bonus", points: "+100" },
-]
-
+  Everything shown comes from the points ledger, read with the player's own
+  session: `my_rewards()` (balance, what can be spent now, what is pending,
+  vouchers, history) and `reward_catalog_for()` (the fixed reward list).
+  Claiming a reward is an intent the player proposes for themselves; a MAJH
+  owner or manager approves it, and only then is a voucher issued.
+*/
 export default async function RewardsPage() {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  const { data: profile } = await supabase
-    .from("my_profile")
-    .select("points_balance")
-    .eq("id", user.id)
-    .single()
+  const [{ data: mine }, { data: catalog }, { data: claims }] = await Promise.all([
+    supabase.rpc("my_rewards"),
+    supabase.rpc("reward_catalog_for", { p_issuer: MAJH_EVENTS_TENANT_ID }),
+    supabase.rpc("recent_intents", { p_tenant: MAJH_EVENTS_TENANT_ID, p_status: "proposed", p_limit: 20 }),
+  ])
 
-  const points = profile?.points_balance ?? 0
+  // The player's own claims still waiting for approval (RLS: a player reads only intents they proposed).
+  const waiting: WaitingClaim[] = ((claims ?? []) as {
+    id: string
+    intent_type: string
+    actor_id: string
+    payload: { catalog_id?: unknown }
+    created_at: string
+  }[])
+    .filter((i) => i.intent_type === "reward.claim" && i.actor_id === user.id && typeof i.payload?.catalog_id === "string")
+    .map((i) => ({ id: i.id, catalog_id: i.payload.catalog_id as string, created_at: i.created_at }))
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="text-2xl font-bold tracking-tight text-foreground">Points & Rewards</h2>
-        <p className="text-muted-foreground">Earn and redeem points across the MAJH ecosystem</p>
-      </div>
-
-      {/* Balance */}
-      <div className="rounded-xl border border-primary/20 bg-primary/5 p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">Current Balance</p>
-            <p className="mt-1 text-5xl font-bold text-primary">{points.toLocaleString()}</p>
-            <p className="mt-1 text-sm text-muted-foreground">MAJH Points</p>
-          </div>
-          <Gift className="h-12 w-12 text-primary/40" />
-        </div>
-      </div>
-
-      {/* Rewards Catalog */}
-      <div>
-        <h3 className="mb-4 text-lg font-semibold text-foreground">Rewards Catalog</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {REWARDS_CATALOG.map((reward) => (
-            <div key={reward.title} className="flex items-start gap-4 rounded-xl border border-border bg-card p-5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary">
-                <reward.icon className="h-5 w-5 text-primary" />
-              </div>
-              <div className="flex-1">
-                <h4 className="font-medium text-foreground">{reward.title}</h4>
-                <p className="text-xs text-muted-foreground">{reward.description}</p>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-primary">{reward.cost.toLocaleString()} pts</span>
-                  <button
-                    disabled={points < reward.cost}
-                    className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground transition-opacity disabled:opacity-30"
-                  >
-                    {points >= reward.cost ? "Redeem" : "Not enough points"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* How to Earn */}
-      <div>
-        <h3 className="mb-4 text-lg font-semibold text-foreground">How to Earn Points</h3>
-        <div className="rounded-xl border border-border bg-card">
-          {EARN_METHODS.map((method, i) => (
-            <div
-              key={method.label}
-              className={`flex items-center justify-between px-5 py-3 ${
-                i < EARN_METHODS.length - 1 ? "border-b border-border" : ""
-              }`}
-            >
-              <span className="text-sm text-foreground">{method.label}</span>
-              <span className="text-sm font-medium text-primary">{method.points}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Redemption History Placeholder */}
-      <div>
-        <h3 className="mb-4 text-lg font-semibold text-foreground">Redemption History</h3>
-        <div className="rounded-xl border border-dashed border-border p-8 text-center">
-          <p className="text-sm text-muted-foreground">
-            {"No redemptions yet. Earn points and redeem them for real rewards!"}
-          </p>
-        </div>
-      </div>
-    </div>
+    <RewardsClient
+      userId={user.id}
+      issuerTenantId={MAJH_EVENTS_TENANT_ID}
+      mine={(mine as MyRewards | null) ?? { balance: 0, redeemable: 0, pending: 0, vouchers: [], history: [], policy: null }}
+      catalog={(catalog ?? []) as CatalogReward[]}
+      waiting={waiting}
+    />
   )
 }

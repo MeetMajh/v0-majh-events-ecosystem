@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 import { MAJH_EVENTS_TENANT_ID, withTenant } from "@/lib/tenant-brands"
@@ -38,17 +38,15 @@ export async function placeOnlineOrder(formData: FormData) {
 
   const subtotal = validatedItems.reduce((sum, i) => sum + i.price_cents * i.quantity, 0)
 
-  // Validate points redemption
+  // Validate points redemption. Only REDEEMABLE points can be spent
+  // (REWARDS-001 §5.3, §7.7): purchase points stay pending until the
+  // accountant's valuation is approved, and profiles.points_balance counts
+  // them too. 100 points = $1, so 1 point = 1 cent of discount.
   let discountCents = 0
   if (pointsToRedeem > 0) {
-    const { data: profile } = await supabase
-      .from("my_profile")
-      .select("points_balance")
-      .eq("id", user.id)
-      .single()
-
-    const maxRedeem = Math.min(pointsToRedeem, profile?.points_balance ?? 0, Math.floor(subtotal / 2))
-    discountCents = maxRedeem // 1 point = 1 cent discount
+    const { data: rewards } = await supabase.rpc("my_rewards")
+    const redeemable = Number((rewards as { redeemable?: number } | null)?.redeemable ?? 0)
+    discountCents = Math.max(0, Math.min(pointsToRedeem, redeemable, Math.floor(subtotal / 2)))
   }
 
   const total = subtotal - discountCents
@@ -101,7 +99,15 @@ export async function placeOnlineOrder(formData: FormData) {
       description: `Redeemed for order ${order.order_number}`,
     })
     if (pointsError) {
-      console.error("[shop] points redemption was not recorded:", pointsError.message)
+      // The discount was given on the strength of these points. If they could
+      // not be spent (spent elsewhere a moment ago, say), the order must not
+      // stand with a discount nobody paid for: cancel it and say why.
+      console.error("[shop] points redemption refused; cancelling order", order.id, pointsError.message)
+      await createAdminClient()
+        .from("orders")
+        .update({ status: "cancelled", notes: `Cancelled: points could not be spent (${pointsError.message})` })
+        .eq("id", order.id)
+      return { error: "Your points could not be applied, so the order was not placed. Please try again." }
     }
   }
 

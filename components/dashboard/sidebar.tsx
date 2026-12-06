@@ -213,6 +213,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { label: "Financial Overview", href: "/dashboard/admin/financials", icon: DollarSign },
       { label: "Reconciliation", href: "/dashboard/admin/reconciliation", icon: ShieldCheck },
+      { label: "Rewards & Points", href: "/dashboard/admin/rewards", icon: Gift },
       { label: "Compliance", href: "/dashboard/admin/compliance", icon: ShieldCheck },
       { label: "Control Panel", href: "/dashboard/admin/control-panel", icon: Sliders },
       { label: "Stream Sources", href: "/dashboard/admin/streams", icon: Tv },
