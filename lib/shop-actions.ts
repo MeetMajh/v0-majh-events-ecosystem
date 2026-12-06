@@ -88,9 +88,11 @@ export async function placeOnlineOrder(formData: FormData) {
 
   await supabase.from("order_items").insert(withTenant(orderItems, MAJH_EVENTS_TENANT_ID))
 
-  // Deduct points if used
+  // Deduct points if used. The points ledger is the record and the database
+  // keeps points_balance in step with it (migration 091); a balance is never
+  // edited by hand, and a redemption that would go below zero is refused.
   if (discountCents > 0) {
-    await supabase.from("points_transactions").insert({
+    const { error: pointsError } = await supabase.from("points_transactions").insert({
       tenant_id: MAJH_EVENTS_TENANT_ID,
       user_id: user.id,
       order_id: order.id,
@@ -98,18 +100,8 @@ export async function placeOnlineOrder(formData: FormData) {
       type: "redemption",
       description: `Redeemed for order ${order.order_number}`,
     })
-
-    const { data: profile } = await supabase
-      .from("my_profile")
-      .select("points_balance")
-      .eq("id", user.id)
-      .single()
-
-    if (profile) {
-      await supabase
-        .from("profiles")
-        .update({ points_balance: Math.max(0, profile.points_balance - discountCents) })
-        .eq("id", user.id)
+    if (pointsError) {
+      console.error("[shop] points redemption was not recorded:", pointsError.message)
     }
   }
 

@@ -42,7 +42,7 @@ async function main() {
     assert.doesNotMatch(prompt, /- introspect_schema:/)
   })
   await t("the four mounted tools are exactly the registry", () =>
-    assert.deepEqual([...RALPH_TOOL_NAMES].sort(), ["get_platform_context", "propose_intent", "query_intents", "read_enquiries", "read_intent_catalogue"]))
+    assert.deepEqual([...RALPH_TOOL_NAMES].sort(), ["find_player", "get_platform_context", "propose_intent", "query_intents", "read_enquiries", "read_intent_catalogue"]))
 
   await t("get_platform_context refuses counts without named tables", async () => {
     const out = await runRalphTool("get_platform_context", { scope: ["counts"] }, { db: fakeDb(() => ({})), userId: "u", conversationKey: "c" })
@@ -89,6 +89,23 @@ async function main() {
     assert.equal(db.calls[0].args.p_status, "new")
     assert.equal(JSON.parse(out.content).count, 1)
     const bad = await runRalphTool("read_enquiries", { tenant_id: "nope" }, { db, userId: "u", conversationKey: "c" })
+    assert.equal(bad.ok, false)
+  })
+  await t("find_player searches username and display name, and refuses filter syntax", async () => {
+    const seen: string[] = []
+    const q: any = {
+      select: () => q,
+      or: (f: string) => { seen.push(f); return q },
+      limit: async () => ({ data: [{ id: "p1", username: "ace_99" }], error: null }),
+    }
+    const db: any = { from: (t: string) => { seen.push(t); return q } }
+    const out = await runRalphTool("find_player", { query: "ace_99" }, { db, userId: "u", conversationKey: "c" })
+    assert.equal(out.ok, true)
+    assert.equal(seen[0], "profiles")
+    assert.equal(seen[1], "username.ilike.*ace\\_99*,display_name.ilike.*ace\\_99*")
+    assert.equal(JSON.parse(out.content).count, 1)
+    assert.ok(!out.content.includes("points_balance"))
+    const bad = await runRalphTool("find_player", { query: "a),id.eq.x" }, { db, userId: "u", conversationKey: "c" })
     assert.equal(bad.ok, false)
   })
   await t("tool definitions and manifest names agree", () =>

@@ -129,6 +129,10 @@ export const SPECIFIED: Capability[] = [
   // RLS (manage_tenant) decides what shows. A read of real data: evidence.
   { tool: "read_enquiries",    wired: false, grounds: ["platform"], isEvidence: true,
     describes: "read contact-form enquiries waiting to be triaged, so you can propose routing each one (CRM client, spam or dismiss)" },
+  // Reads public.profiles' public columns under the caller's session. Points
+  // balances are not readable that way and are not returned.
+  { tool: "find_player",       wired: false, grounds: ["platform"], isEvidence: true,
+    describes: "look up players by username or display name to get the user_id a points award needs" },
   { tool: "propose_intent",    wired: false, grounds: ["proposal"], isEvidence: false,
     describes: "propose a business change (e.g. open or advance a booking) as an intent; it waits for a person to approve, and you report the status it returns" },
 ];

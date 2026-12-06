@@ -278,6 +278,38 @@ export const RALPH_TOOLS: RalphTool[] = [
   },
 
   {
+    name: "find_player",
+    description:
+      "Look up players by username or display name to get their user_id (needed for loyalty.earn). " +
+      "Returns up to 10 matches with id, username, display name and career record. If several match, " +
+      "ask which one; never pick for the person. Points balances are private and are not returned.",
+    input_schema: {
+      type: "object",
+      properties: { query: { type: "string", minLength: 2, maxLength: 40 } },
+      required: ["query"],
+      additionalProperties: false,
+    },
+    async execute(input, ctx) {
+      const q = typeof input.query === "string" ? input.query.trim() : ""
+      // Letters, digits, spaces, dot, dash and underscore only: the value is
+      // placed inside a PostgREST or() filter, where commas and brackets
+      // would change its meaning.
+      if (!/^[\p{L}\p{N} ._-]{2,40}$/u.test(q)) {
+        return fail("query must be 2-40 letters, digits, spaces, dots, dashes or underscores")
+      }
+      const pattern = `*${q.replace(/[_]/g, "\\_")}*`
+      const { data, error } = await ctx.db
+        .from("profiles")
+        .select("id, username, display_name, first_name, last_name, career_wins, career_tournaments")
+        .or(`username.ilike.${pattern},display_name.ilike.${pattern}`)
+        .limit(10)
+      if (error) return fail(error.message)
+      const players = data ?? []
+      return { ok: true, content: json({ count: players.length, players }) }
+    },
+  },
+
+  {
     name: "read_enquiries",
     description:
       "Read contact-form enquiries, newest first. Default status 'new' = still waiting to be triaged. " +

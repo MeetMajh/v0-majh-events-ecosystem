@@ -148,7 +148,13 @@ export async function updateOrderStatus(formData: FormData) {
       const pointsToAward = Math.floor(order.total_cents / 100)
 
       if (pointsToAward > 0) {
-        await supabase.from("points_transactions").insert({
+        // The SERVICE acting: staff marking a cash order paid earns the
+        // CUSTOMER points. Guarded by requireStaffAction("staff"). The points
+        // ledger is the record; the database keeps points_balance in step
+        // (migration 091). Previously this inserted as the staff member,
+        // which RLS refused silently, then called an increment_points RPC
+        // that does not exist.
+        const { error: pointsError } = await createAdminClient().from("points_transactions").insert({
           tenant_id: MAJH_EVENTS_TENANT_ID,
           user_id: order.customer_id,
           order_id: orderId,
@@ -156,29 +162,8 @@ export async function updateOrderStatus(formData: FormData) {
           type: "purchase_earn",
           description: `Earned from order ${order.order_number}`,
         })
-
-        const { error: pointsError } = await supabase.rpc("increment_points", {
-          uid: order.customer_id,
-          pts: pointsToAward,
-        })
         if (pointsError) {
-          // Fallback for a deployment where the RPC is absent. The inner
-          // queries are now awaited; previously they were floating thenables
-          // that may never have been sent.
-          // The SERVICE acting: a staff member adjusting a CUSTOMER's points.
-          // Guarded by requireStaffAction("staff"); the read of someone
-          // else's balance belongs to the service.
-          const { data: profile } = await createAdminClient()
-            .from("profiles")
-            .select("points_balance")
-            .eq("id", order.customer_id)
-            .single()
-          if (profile) {
-            await supabase
-              .from("profiles")
-              .update({ points_balance: profile.points_balance + pointsToAward })
-              .eq("id", order.customer_id)
-          }
+          console.error("[orders] points earn was not recorded:", pointsError.message)
         }
       }
     }

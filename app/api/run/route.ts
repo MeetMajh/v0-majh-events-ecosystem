@@ -71,6 +71,10 @@ what is true now.
 Asked about enquiries or leads, call read_enquiries. To route one, propose
 enquiry.triage with its id: crm for a real lead (say why: sponsor, partner,
 booking), spam for junk, dismiss for anything real that needs no record.
+To award points, call find_player for the user_id (ask if several match),
+then propose loyalty.earn with the points and a short reason. 100 points =
+$1. It is four-eyes: tell the person that someone OTHER than them must
+approve it in the inbox.
 If nothing in the catalogue fits a request (an order, a payment), say so
 plainly and do not stretch another intent to cover it.
 If a request is missing something you need (which tenant, a date, how many

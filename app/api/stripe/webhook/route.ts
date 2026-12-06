@@ -387,27 +387,19 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
 
         // Optionally create a points transaction for registering
         if (player_id) {
-          await supabaseAdmin.from("points_transactions").insert({
+          // The points ledger is the record; the database keeps
+          // points_balance in step (migration 091). This used to write type
+          // "tournament_registration" and a reference_id column, neither of
+          // which exists, so no registration points were ever recorded.
+          const { error: pointsError } = await supabaseAdmin.from("points_transactions").insert({
             tenant_id: MAJH_EVENTS_TENANT_ID,
             user_id: player_id,
-            amount: 10, // Award 10 points for tournament registration
-            type: "tournament_registration",
-            description: "Points earned for tournament registration",
-            reference_id: tournament_id,
+            amount: 10, // 10 points for registering for a tournament
+            type: "bonus",
+            description: `Tournament registration${tournament_id ? ` (${tournament_id})` : ""}`,
           })
-
-          // Update profile points balance
-          const { data: profile } = await supabaseAdmin
-            .from("profiles")
-            .select("points_balance")
-            .eq("id", player_id)
-            .single()
-
-          if (profile) {
-            await supabaseAdmin
-              .from("profiles")
-              .update({ points_balance: (profile.points_balance ?? 0) + 10 })
-              .eq("id", player_id)
+          if (pointsError) {
+            console.error("[Stripe Webhook] registration points were not recorded:", pointsError.message)
           }
         }
       }
