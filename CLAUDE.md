@@ -1,0 +1,47 @@
+# v0-majh-events-ecosystem — rules for anyone (person or agent) changing this code
+
+## Binding policy: REWARDS-001 (MAJH Points, vouchers, settlement)
+
+`MeetMajh/majh-foundry` → `00-governance/REWARDS-001-POLICY.md` (decision D-015)
+governs every MAJH Point, reward, voucher, redemption and settlement, in this
+app, the Car Bar close-out app, and Ralph. Where code disagrees with it, the
+code is the defect. Implementation and proof:
+`majh-foundry/04-evidence/rewards-001-implementation.md`.
+
+What that means in this repository:
+
+- **Points move only through intents.** Awards (`loyalty.earn`), claims
+  (`reward.claim`), pools, valuations, voids and statements are proposed to
+  `/api/intents` (or `public.propose_intent`) and approved by a second person
+  in `/dashboard/admin/inbox`. Never insert promotion, prize, goodwill or
+  claim rows into `points_transactions` directly — the database refuses them.
+  The only direct writes allowed are the server's purchase/attendance earns
+  (service role: Stripe webhook, POS) and a player's own shop redemption.
+- **Spendable = `my_rewards().redeemable`, never `profiles.points_balance`.**
+  The balance includes purchase points that are *pending* (no value, not
+  spendable) until the accountant's valuation is approved.
+- **100 points = $1.** Points are not cash: no withdrawal, transfer or sale.
+  Points do not expire; vouchers last 90 days and return as points.
+- **Ranking points are not MAJH Points.** `tournament_results.points_awarded`
+  and `tournament_player_stats.points` are standings, never converted.
+- **No figure is invented.** Tax rates, 1099 thresholds and valuations live in
+  `core.tax_rates`, `core.tax_reporting_thresholds` and `core.reward_valuation`
+  with their sources. If one is missing, the operation is refused — that is
+  correct behaviour, not a bug to work around.
+
+- **Tax is multi-component** (migration 100): rates are PROVISIONAL until a
+  person verifies them (`tax.rate_verify`, four eyes, finance page → Tax); a
+  voucher needs a verified rate and a recorded registration for every tax at
+  the event's locality. Caribbean profiles are stored but not chargeable until
+  multi-currency settlement exists; planning rates are never charged.
+- **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
+
+Screens: player `/dashboard/rewards`; finance `/dashboard/admin/rewards`;
+journal CSV `/api/admin/rewards/journal`. Venue side: carbar-closeout `/rewards`.
+
+## Migrations
+
+The migration ledger for the shared Supabase project lives in
+`MeetMajh/carbar-closeout` → `supabase/migrations/` (with `LEDGER.md5`). A fix
+is a new migration; applied migrations are never edited. After any change to a
+rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
