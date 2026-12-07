@@ -47,9 +47,13 @@ interface Props {
   taxForm: TaxForm | null
   profile: Profile | null
   yearlyEarnings: number
+  /** Tournament prizes this year, in cents (part of yearlyEarnings). */
+  prizeCents?: number
+  /** none | request | reminder | required | on_file — from my_rewards().w9 */
+  prizeStage?: string
 }
 
-export function TaxFormCard({ taxForm, profile, yearlyEarnings }: Props) {
+export function TaxFormCard({ taxForm, profile, yearlyEarnings, prizeCents = 0, prizeStage = "none" }: Props) {
   const [isPending, startTransition] = useTransition()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formData, setFormData] = useState({
@@ -71,7 +75,8 @@ export function TaxFormCard({ taxForm, profile, yearlyEarnings }: Props) {
 
   const threshold = 60000 // $600 in cents
   const progressPercent = Math.min((yearlyEarnings / threshold) * 100, 100)
-  const thresholdReached = yearlyEarnings >= threshold
+  const prizesHeld = prizeStage === "required"
+  const thresholdReached = yearlyEarnings >= threshold || ["request", "reminder", "required"].includes(prizeStage)
 
   const handleSubmitForm = () => {
     if (!formData.certificationAccepted) {
@@ -160,7 +165,9 @@ export function TaxFormCard({ taxForm, profile, yearlyEarnings }: Props) {
         {/* Earnings Progress */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{new Date().getFullYear()} Earnings</span>
+            <span className="text-muted-foreground">
+              {new Date().getFullYear()} Earnings{prizeCents > 0 ? ` (incl. ${formatCurrency(prizeCents)} in prizes)` : ""}
+            </span>
             <span className="font-medium">{formatCurrency(yearlyEarnings)} / $600</span>
           </div>
           <Progress value={progressPercent} className="h-2" />
@@ -207,7 +214,9 @@ export function TaxFormCard({ taxForm, profile, yearlyEarnings }: Props) {
               <div>
                 <p className="font-medium text-red-500">W-9 Required</p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  You have earned over $600 this year. Please submit a W-9 form to continue receiving payouts.
+                  {prizesHeld
+                    ? "Your prizes this year have reached $1,800. Further prizes are held until your W-9 is on file."
+                    : "You have earned over $600 this year. Please submit a W-9 form to continue receiving payouts and prizes. Prizes are held from $1,800 until a W-9 is on file."}
                 </p>
               </div>
             </div>
@@ -216,7 +225,8 @@ export function TaxFormCard({ taxForm, profile, yearlyEarnings }: Props) {
 
         {/* Action buttons */}
         <div className="flex gap-3">
-          {(!taxForm || taxForm.status === "rejected") && thresholdReached && (
+          {/* A W-9 can be sent at any time, not only once it is required. */}
+          {(!taxForm || taxForm.status === "rejected") && (
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button className="flex-1">

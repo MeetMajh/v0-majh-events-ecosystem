@@ -31,7 +31,8 @@ export type Finance = {
   pending_exposure: { accounting_treatment: string; points: number; lots: number; face_value_cents: number }[]
   valuations: { id: string; accounting_treatment: string; cents_per_point: number; status: string; basis: string; approved_by: string | null; approved_on: string | null; effective_from: string }[]
   pools: { pool_id: string; name: string; funder_kind: string; sponsor_id: string | null; funder_tenant_id: string | null; tournament_id: string | null; reward_funding_cents: number; campaign_fee_cents: number; points_total: number; points_awarded: number; points_remaining: number; status: string; unused_terms: string }[]
-  prizes: { user_id: string; tax_year: number; prizes: number; total_fmv_cents: number; threshold_cents: number; reporting_status: string; w9_on_file: boolean }[]
+  prizes: { user_id: string; tax_year: number; prizes: number; total_fmv_cents: number; threshold_cents: number; reporting_status: string; w9_on_file: boolean; w9_stage?: string }[]
+  w9_policy?: { request_cents: number; reminder_cents: number; required_cents: number; decision_ref: string; effective_from: string } | null
   owed: { payee_tenant_id: string; settlement_kind: string; status: string; lines: number; amount_cents: number; tax_cents: number }[]
   statements: { id: string; payer_tenant_id: string; payee_tenant_id: string; settlement_kind: string; period_start: string; period_end: string; lines: number; total_cents: number; item_cents: number; tax_cents: number; fee_cents: number; status: string; confirmed_at: string | null; paid_on: string | null; payment_reference: string | null }[]
   policy: { key: string; version: string; status: string } | null
@@ -281,7 +282,7 @@ export default function RewardsFinanceClient({
       {canWrite && (
         <Section
           title="Award points"
-          hint="Prizes, promotions, attendance and goodwill. Tournament prizes go in the prize register for 1099 reporting; a W-9 is required before an award that would cross the threshold. Purchase points come only from the shop and POS."
+          hint="Prizes, promotions, attendance and goodwill. Tournament prizes go in the prize register for 1099 reporting; the player is asked for a W-9 at $600 and reminded at $1,200, and a prize that would take them to $1,800 waits until it is on file. Purchase points come only from the shop and POS."
         >
           <form
             className="grid gap-3 sm:grid-cols-3"
@@ -565,7 +566,7 @@ export default function RewardsFinanceClient({
       {/* ------------------------------------------------------------ prize register */}
       <Section
         title="Prize register"
-        hint="Tournament prize points per player, per paying company, per year, at 1¢ a point. 1099-MISC box 3 threshold for 2026: $2,000; flagged at 75%. A W-9 is required before an award that would cross it (§6)."
+        hint={`Tournament prize points per player, per paying company, per year, at 1¢ a point. 1099-MISC box 3 threshold for 2026: $2,000; flagged at 75%. W-9 (${finance.w9_policy?.decision_ref ?? "D-018"}): asked at ${money(finance.w9_policy?.request_cents ?? 60000)}, reminded at ${money(finance.w9_policy?.reminder_cents ?? 120000)}; from ${money(finance.w9_policy?.required_cents ?? 180000)} a prize is refused until the W-9 is on file (§6). A refused prize is proposed again once it is.`}
       >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -580,7 +581,19 @@ export default function RewardsFinanceClient({
                   <td className="py-2 pr-4 text-right tabular-nums">{p.prizes}</td>
                   <td className="py-2 pr-4 text-right tabular-nums">{money(p.total_fmv_cents)} <span className="text-muted-foreground">of {money(p.threshold_cents)}</span></td>
                   <td className="py-2 pr-4"><Badge variant="outline" className={p.reporting_status === "reportable" ? "border-destructive/30 text-destructive" : p.reporting_status === "approaching" ? "border-amber-500/30 text-amber-600" : ""}>{p.reporting_status}</Badge></td>
-                  <td className="py-2">{p.w9_on_file ? "on file" : "—"}</td>
+                  <td className="py-2">
+                    {p.w9_on_file ? (
+                      "on file"
+                    ) : p.w9_stage === "required" ? (
+                      <Badge variant="outline" className="border-destructive/30 text-destructive">required — prizes held</Badge>
+                    ) : p.w9_stage === "reminder" ? (
+                      <Badge variant="outline" className="border-amber-500/30 text-amber-600">reminded</Badge>
+                    ) : p.w9_stage === "request" ? (
+                      <Badge variant="outline">asked</Badge>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
               ))}
               {finance.prizes.length === 0 && <tr><td colSpan={6} className="py-3 text-muted-foreground">No prizes awarded yet.</td></tr>}
