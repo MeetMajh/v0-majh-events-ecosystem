@@ -252,7 +252,7 @@ export default function RewardsFinanceClient({
                 {Object.entries(TREATMENT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </Field>
-            <Field label="Cents per point (0.0001–1.0000)">
+            <Field label="CENTS per point (0.0001–1.0000): $0.0099 is 0.9900">
               <Input value={val.cents_per_point} onChange={(e) => setVal({ ...val, cents_per_point: e.target.value })} placeholder="0.6500" inputMode="decimal" required pattern="^(0(\.\d{1,4})?|1(\.0{1,4})?)$" />
             </Field>
             <Field label="Status">

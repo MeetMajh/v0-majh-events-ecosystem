@@ -29,6 +29,13 @@ What that means in this repository:
   with their sources. If one is missing, the operation is refused — that is
   correct behaviour, not a bug to work around.
 
+- **Tax is multi-component** (migration 100): rates are PROVISIONAL until a
+  person verifies them (`tax.rate_verify`, four eyes, finance page → Tax); a
+  voucher needs a verified rate and a recorded registration for every tax at
+  the event's locality. Caribbean profiles are stored but not chargeable until
+  multi-currency settlement exists; planning rates are never charged.
+- **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
+
 Screens: player `/dashboard/rewards`; finance `/dashboard/admin/rewards`;
 journal CSV `/api/admin/rewards/journal`. Venue side: carbar-closeout `/rewards`.
 

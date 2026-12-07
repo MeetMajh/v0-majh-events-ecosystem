@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
 import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
 import RewardsFinanceClient, { type Finance } from "./rewards-finance-client"
+import TaxConfigClient, { type TaxConfig } from "./tax-config-client"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Rewards & Points - MAJH OS" }
@@ -21,7 +22,7 @@ export default async function RewardsFinancePage() {
   const supabase = await createClient()
   const core = supabase.schema("core")
 
-  const [{ data: tenants }, finance, { data: tournaments }, { data: sponsors }, { data: agreements }, { data: vouchers }] =
+  const [{ data: tenants }, finance, { data: tournaments }, { data: sponsors }, { data: agreements }, { data: vouchers }, { data: taxConfig }] =
     await Promise.all([
       supabase.rpc("my_tenants"),
       supabase.rpc("rewards_finance", { p_tenant: MAJH_EVENTS_TENANT_ID }),
@@ -35,6 +36,7 @@ export default async function RewardsFinancePage() {
         .eq("status", "issued")
         .order("expires_at")
         .limit(100),
+      supabase.rpc("tax_configuration"),
     ])
 
   const me = ((tenants ?? []) as { tenant_id: string; name: string; capabilities: string[] | null }[]).find(
@@ -100,6 +102,9 @@ export default async function RewardsFinancePage() {
           playerNames={names}
           tenantNames={tenantNames}
         />
+      )}
+      {taxConfig && (
+        <TaxConfigClient issuerTenantId={MAJH_EVENTS_TENANT_ID} canWrite={caps.has("write_finance")} config={taxConfig as TaxConfig} />
       )}
     </div>
   )
