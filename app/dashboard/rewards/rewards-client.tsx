@@ -2,9 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Clock, Gift, Hourglass, Loader2, MapPin, Ticket } from "lucide-react"
+import { Clock, FileText, Gift, Hourglass, Loader2, MapPin, Ticket } from "lucide-react"
 
 /*
   REWARDS-001 for the player. Points are spent only through a claim the
@@ -40,7 +41,56 @@ export type MyRewards = {
   pending: number
   vouchers: Voucher[]
   history: HistoryRow[]
+  w9?: W9Status | null
   policy: { key: string; version: string } | null
+}
+
+/** The player's W-9 position for this year (REWARDS-001 §6, decision D-018). */
+export type W9Status = {
+  tax_year: number
+  prize_total_cents: number
+  on_file: boolean
+  stage: "none" | "request" | "reminder" | "required" | "on_file" | "no_policy"
+  request_cents: number | null
+  reminder_cents: number | null
+  required_cents: number | null
+}
+
+const usd = (cents: number | null | undefined) =>
+  ((cents ?? 0) / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+
+/*
+  Asked at $600, reminded at $1,200, and at $1,800 a prize waits until the
+  W-9 is on file, so nobody reaches the $2,000 1099-MISC threshold without
+  one. The database enforces the hold; this only tells the player in time.
+*/
+function W9Banner({ w9 }: { w9: W9Status }) {
+  if (w9.stage === "none" || w9.stage === "on_file" || w9.stage === "no_policy") return null
+  const urgent = w9.stage !== "request"
+  return (
+    <div
+      className={`flex items-start gap-3 rounded-xl border p-4 ${
+        urgent ? "border-amber-500/40 bg-amber-500/10" : "border-primary/30 bg-primary/5"
+      }`}
+    >
+      <FileText className={`mt-0.5 h-5 w-5 shrink-0 ${urgent ? "text-amber-600" : "text-primary"}`} />
+      <div className="space-y-1 text-sm">
+        <p className="font-medium text-foreground">
+          {w9.stage === "request" && "Please submit a W-9 for your prizes"}
+          {w9.stage === "reminder" && "Reminder: we still need your W-9"}
+          {w9.stage === "required" && "A W-9 is required before your next prize"}
+        </p>
+        <p className="text-muted-foreground">
+          Your tournament prizes for {w9.tax_year} total {usd(w9.prize_total_cents)}. Prizes are reported to the IRS once
+          they reach the reporting threshold, so we need a W-9 on file. Once your prizes reach {usd(w9.required_cents)},
+          further prizes are held until it is.
+        </p>
+        <Link href="/dashboard/settings/verification" className="inline-block font-medium text-primary underline">
+          Submit your W-9
+        </Link>
+      </div>
+    </div>
+  )
 }
 
 export type CatalogReward = {
@@ -169,6 +219,8 @@ export default function RewardsClient({
         <h2 className="text-2xl font-bold tracking-tight text-foreground">MAJH Points & Rewards</h2>
         <p className="text-muted-foreground">100 points = $1 of rewards. Points are not cash and cannot be withdrawn or transferred.</p>
       </div>
+
+      {mine.w9 && <W9Banner w9={mine.w9} />}
 
       {/* Balance */}
       <div className="grid gap-4 sm:grid-cols-3">

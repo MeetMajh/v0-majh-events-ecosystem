@@ -58,8 +58,18 @@ export default async function VerificationPage() {
     .eq("status", "completed")
     .gte("created_at", `${new Date().getFullYear()}-01-01`)
 
-  const yearlyEarnings = earnings?.reduce((sum, e) => sum + e.gross_amount_cents, 0) ?? 0
-  const needsTaxForm = (profile?.country === "US" || profile?.country === "United States") && yearlyEarnings >= 60000 // $600
+  const payoutCents = earnings?.reduce((sum, e) => sum + e.gross_amount_cents, 0) ?? 0
+
+  // Tournament prizes (MAJH Points at face value) count too: REWARDS-001 §6 asks for a
+  // W-9 at $600 of prizes, reminds at $1,200, and holds prizes from $1,800 (D-018).
+  const { data: mine } = await supabase.rpc("my_rewards")
+  const w9 = (mine as { w9?: { prize_total_cents?: number; stage?: string } } | null)?.w9 ?? null
+  const prizeCents = Number(w9?.prize_total_cents ?? 0)
+  const prizeStage = w9?.stage ?? "none"
+  const yearlyEarnings = payoutCents + prizeCents
+  const needsTaxForm =
+    ((profile?.country === "US" || profile?.country === "United States") && payoutCents >= 60000) || // $600
+    ["request", "reminder", "required"].includes(prizeStage)
 
   return (
     <div className="space-y-8">
@@ -88,6 +98,8 @@ export default async function VerificationPage() {
           taxForm={taxForm}
           profile={profile}
           yearlyEarnings={yearlyEarnings}
+          prizeCents={prizeCents}
+          prizeStage={prizeStage}
         />
       )}
     </div>

@@ -34,6 +34,11 @@ What that means in this repository:
   voucher needs a verified rate and a recorded registration for every tax at
   the event's locality. Caribbean profiles are stored but not chargeable until
   multi-currency settlement exists; planning rates are never charged.
+- **W-9 tiers** (migration 102, D-018): asked at $600 of prizes, reminded at
+  $1,200, and from $1,800 a prize is refused until the W-9 is on file.
+  `my_rewards().w9` drives the player banner and the verification page;
+  `rewards_finance().prizes[].w9_stage` drives the prize register. Tiers live in
+  `core.w9_policy` and are never edited in code.
 - **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
 
 Screens: player `/dashboard/rewards`; finance `/dashboard/admin/rewards`;
