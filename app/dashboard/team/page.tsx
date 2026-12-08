@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { activeBusiness } from "@/lib/business"
 import { NoBusiness } from "@/components/business/no-business"
+import { BusinessSwitcher } from "@/components/business/business-switcher"
 import { TeamManagement } from "@/components/team/team-management"
 
 export const metadata = {
@@ -31,7 +32,8 @@ export default async function TeamPage() {
     .single()
   
   return (
-    <div className="container mx-auto py-6">
+    <div className="container mx-auto space-y-4 py-6">
+      <div className="flex justify-end"><BusinessSwitcher /></div>
       <TeamManagement 
         tenantId={tenantId} 
         tenantName={tenant?.name || "Organization"}

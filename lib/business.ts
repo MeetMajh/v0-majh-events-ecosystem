@@ -77,5 +77,8 @@ export async function activeBusiness(
   } catch {
     fromCookie = undefined
   }
-  return pick(requested) ?? pick(fromCookie) ?? list.find((b) => b.role !== "platform") ?? list[0]
+  // Default: the site's home business (NEXT_PUBLIC_HOME_BUSINESS_SLUG, per deployment), else the
+  // first business the person belongs to.
+  const home = process.env.NEXT_PUBLIC_HOME_BUSINESS_SLUG ?? "majh-events"
+  return pick(requested) ?? pick(fromCookie) ?? pick(home) ?? list.find((b) => b.role !== "platform") ?? list[0]
 }

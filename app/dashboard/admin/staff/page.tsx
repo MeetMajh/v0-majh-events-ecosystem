@@ -42,7 +42,7 @@ export default async function StaffAdminPage({
     .is("revoked_at", null)
     .order("created_at")
 
-  const { data: authUsers } = await createAdminClient().auth.admin.listUsers()
+  const { data: authUsers } = await createAdminClient().auth.admin.listUsers({ perPage: 1000 })
   const emailMap = new Map(authUsers?.users?.map((u) => [u.id, u.email]) ?? [])
 
   const { data: pendingInvitations } = await supabase
