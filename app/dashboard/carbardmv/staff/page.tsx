@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
 import { formatDate } from "@/lib/format"
@@ -40,7 +41,7 @@ export default async function StaffSchedulePage() {
           <h1 className="text-2xl font-bold text-foreground">Staff Schedule</h1>
           <p className="text-sm text-muted-foreground">Manage shifts for events and operations</p>
         </div>
-        <NewShiftForm staffMembers={staffMembers ?? []} />
+        <NewShiftForm staffMembers={(staffMembers ?? []).map((m) => ({ ...m, profiles: one(m.profiles) }))} />
       </div>
 
       <div className="space-y-3">

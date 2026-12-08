@@ -56,7 +56,7 @@ interface Withdrawal {
     ledger_accounts: {
       account_type: string
       reference_id: string | null
-    }
+    } | null // a many-to-one embed; null if the account row is not visible
   }[]
 }
 

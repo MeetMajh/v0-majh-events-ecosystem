@@ -1,5 +1,6 @@
 "use server"
 
+import { one } from "@/lib/supabase/one"
 import { generateText, Output } from "ai"
 import { z } from "zod"
 import { createClient } from "@/lib/supabase/server"
@@ -108,8 +109,10 @@ export async function analyzeMatchForHighlights(
   )
   
   // Build match context
-  const tournament = match.tournament_rounds?.[0]?.tournament_phases?.[0]?.tournaments
-  const game = tournament?.games
+  const round = one(match.tournament_rounds)
+  const phase = one(round?.tournament_phases)
+  const tournament = one(phase?.tournaments)
+  const game = one(tournament?.games)
   const matchContext = {
     tournament_name: tournament?.name || "Unknown Tournament",
     game_name: game?.name || "Unknown Game",
@@ -185,8 +188,10 @@ Identify highlight-worthy moments and rate overall match excitement.`
     })
     
     // Filter by confidence
-    const analysis = result.object
-    analysis.highlights = analysis.highlights.filter(h => h.confidence >= minConfidence)
+    // generateText with `output: Output.object(...)` returns the parsed object as `output`
+    // (AI SDK v6). `result.object` was undefined, so every analysis threw and fell to the catch.
+    const analysis = result.output
+    analysis.highlights = analysis.highlights.filter((h) => h.confidence >= minConfidence)
     analysis.has_highlights = analysis.highlights.length > 0
     
     return analysis

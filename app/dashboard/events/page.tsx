@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { DashboardHeader } from "@/components/dashboard/dashboard-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -50,10 +49,10 @@ export default async function MyEventsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <DashboardHeader
-        title="My Events"
-        description="View and manage your event bookings"
-      />
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">My Events</h1>
+        <p className="text-muted-foreground">View and manage your event bookings</p>
+      </div>
 
       {bookings?.length === 0 && (
         <Card>

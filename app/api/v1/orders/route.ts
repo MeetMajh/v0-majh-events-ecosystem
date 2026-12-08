@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
       .range(offset, offset + limit - 1)
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     return apiSuccess({

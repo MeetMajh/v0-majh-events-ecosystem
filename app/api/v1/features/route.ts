@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     })
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     return apiSuccess({
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     })
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     return apiSuccess({

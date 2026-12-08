@@ -149,7 +149,8 @@ export async function requestPushPermissions(): Promise<'granted' | 'denied' | '
     try {
       const { PushNotifications } = await import('@capacitor/push-notifications')
       const result = await PushNotifications.requestPermissions()
-      return result.receive
+      // Capacitor's PermissionState also has "prompt-with-rationale" (Android): still a prompt.
+      return result.receive === 'granted' ? 'granted' : result.receive === 'denied' ? 'denied' : 'prompt'
     } catch {
       return 'denied'
     }

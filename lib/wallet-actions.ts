@@ -951,15 +951,8 @@ export async function reverseTransaction(transactionId: string, reason: string) 
 
   // Update wallet balance (subtract the original amount)
   if (transaction.user_id) {
-    const { error: walletError } = await supabase
-      .from("wallets")
-      .update({ 
-        balance_cents: supabase.rpc ? undefined : undefined, // Will use raw SQL below
-        updated_at: new Date().toISOString()
-      })
-      .eq("user_id", transaction.user_id)
-
-    // Use RPC or direct update for atomic balance change
+    // Atomic balance change through the RPC. (An update here that set balance_cents to
+    // `undefined` did nothing and has been removed.)
     const { error: adjustError } = await createAdminClient().rpc("adjust_wallet_balance", {
       p_user_id: transaction.user_id,
       p_amount: reversalAmount,

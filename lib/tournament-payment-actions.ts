@@ -1,5 +1,6 @@
 "use server"
 
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { redirect } from "next/navigation"
@@ -84,6 +85,7 @@ export async function createTournamentCheckoutSession(
     if (regError) return { error: regError.message }
     registration = newReg
   }
+  if (!registration) return { error: "Could not create the registration" }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
   const successUrl = options?.successUrl || `${baseUrl}/esports/tournaments/${tournament.slug}?payment=success`
@@ -99,7 +101,7 @@ export async function createTournamentCheckoutSession(
           currency: "usd",
           product_data: {
             name: `${tournament.name} - Tournament Entry`,
-            description: `Entry fee for ${tournament.name}${tournament.games?.name ? ` (${tournament.games.name})` : ""}`,
+            description: `Entry fee for ${tournament.name}${one(tournament.games)?.name ? ` (${one(tournament.games)?.name})` : ""}`,
           },
           unit_amount: tournament.entry_fee_cents,
         },
@@ -212,7 +214,7 @@ export async function refundTournamentRegistration(
   if (!registration) return { error: "Registration not found" }
 
   // Tournament creator OR manager+ can refund
-  const isCreator = registration.tournaments?.created_by === user.id
+  const isCreator = one(registration.tournaments)?.created_by === user.id
   const isStaff = await isManagerOrAbove()
 
   if (!isStaff && !isCreator) {
@@ -338,7 +340,7 @@ export async function markPaymentManually(
   if (!registration) return { error: "Registration not found" }
 
   // Tournament creator OR organizer+ can mark payment
-  const isCreator = registration.tournaments?.created_by === user.id
+  const isCreator = one(registration.tournaments)?.created_by === user.id
   const isStaff = await isOrganizerOrAbove()
 
   if (!isStaff && !isCreator) {

@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { PayoutsManager } from "@/components/financial/payouts-manager"
@@ -66,7 +67,7 @@ export default async function PayoutsPage() {
   return (
     <PayoutsManager
       availableBalanceCents={Number(walletBalance?.balance_cents || 0)}
-      withdrawals={pendingWithdrawals || []}
+      withdrawals={(pendingWithdrawals || []).map((t) => ({ ...t, ledger_entries: (t.ledger_entries ?? []).map((e) => ({ ...e, ledger_accounts: one(e.ledger_accounts) })) }))}
       payoutMethods={payoutMethods || []}
       userId={user.id}
       tenantId={membership.tenant_id}

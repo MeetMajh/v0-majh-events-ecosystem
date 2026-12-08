@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
       .order("sort_order", { ascending: true })
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     // Calculate availability for each type
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const supabase = await createClient()
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (!event) {
-      return apiError("not_found", "Event not found", 404)
+      return apiError("resource_not_found", "Event not found", { code: "not_found" })
     }
 
     const { data: ticketType, error } = await supabase
@@ -131,10 +131,10 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
-    return apiSuccess(ticketType, {}, 201)
+    return apiSuccess(ticketType, { status: 201 })
   } catch (error) {
     console.error("[API] Ticket Types POST error:", error)
     return apiError("internal_error", "An unexpected error occurred")

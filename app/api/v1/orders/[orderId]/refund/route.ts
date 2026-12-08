@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { validateApiKey } from "@/lib/middleware/api-auth"
-import { checkIdempotency, storeIdempotentResponse } from "@/lib/middleware/idempotency"
+import { checkIdempotency, replayIdempotent, storeIdempotentResponse } from "@/lib/middleware/idempotency"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
 import { getStripe } from "@/lib/stripe"
 
@@ -18,15 +18,16 @@ export async function POST(
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
-    // Check idempotency
+    // Check idempotency: a retry with the same Idempotency-Key gets the stored response back.
+    const startedAt = Date.now()
     const idempotencyKey = req.headers.get("idempotency-key")
     if (idempotencyKey) {
-      const cached = await checkIdempotency(authResult.tenant_id, idempotencyKey)
-      if (cached) {
-        return apiSuccess(cached, { "Idempotent-Replayed": "true" })
+      const cached = await checkIdempotency(req, authResult.tenant_id)
+      if (cached.found) {
+        return replayIdempotent(cached)
       }
     }
 
@@ -44,7 +45,7 @@ export async function POST(
       .single()
 
     if (!order) {
-      return apiError("not_found", "Order not found", 404)
+      return apiError("resource_not_found", "Order not found", { code: "not_found" })
     }
 
     if (!["paid", "partially_refunded"].includes(order.status)) {
@@ -68,7 +69,7 @@ export async function POST(
         })
       } catch (stripeError) {
         console.error("[API] Stripe refund error:", stripeError)
-        return apiError("payment_error", "Failed to process refund with Stripe", 500)
+        return apiError("internal_error", "Failed to process refund with Stripe", { code: "payment_error" })
       }
     }
 
@@ -80,7 +81,7 @@ export async function POST(
     })
 
     if (refundError || !refundResult?.success) {
-      return apiError("refund_error", refundResult?.error || refundError?.message || "Refund failed", 500)
+      return apiError("internal_error", refundResult?.error || refundError?.message || "Refund failed", { code: "refund_error" })
     }
 
     const response = {
@@ -91,7 +92,7 @@ export async function POST(
     }
 
     if (idempotencyKey) {
-      await storeIdempotentResponse(authResult.tenant_id, idempotencyKey, response)
+      await storeIdempotentResponse(req, authResult.tenant_id, authResult.api_key_id, { status: 200, body: response }, Date.now() - startedAt)
     }
 
     return apiSuccess(response)

@@ -38,7 +38,7 @@ export default async function TournamentControllerPage({
     .single()
 
    const ALLOWED_STAFF_ROLES = ["owner", "manager", "organizer", "PLATFORM_OWNER", "PLATFORM_ADMIN", "TENANT_OWNER", "TENANT_SUPER_ADMIN", "TENANT_ADMIN", "TENANT_MANAGER"]
-   const isStaff = staffRole && ALLOWED_STAFF_ROLES.includes(staffRole.role)  
+   const isStaff = !!staffRole && ALLOWED_STAFF_ROLES.includes(staffRole.role)  
    const isCreator = tournament.created_by === user.id
 
   if (!isStaff && !isCreator) {

@@ -551,7 +551,10 @@ export function MultiStreamViewer({
             {streams.length > 1 && (
               <Select
                 value={chatStream?.id}
-                onValueChange={(id) => setChatStream(streams.find((s) => s.id === id))}
+                onValueChange={(id) => {
+                  const next = streams.find((s) => s.id === id)
+                  if (next) setChatStream(next)
+                }}
               >
                 <SelectTrigger className="h-7 w-32 text-xs">
                   <SelectValue />

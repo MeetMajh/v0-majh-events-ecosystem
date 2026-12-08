@@ -29,7 +29,7 @@ interface LedgerEntry {
     account_type: string
     name: string
     reference_id: string | null
-  }
+  } | null // a many-to-one embed; null if the account row is not visible
 }
 
 interface Transaction {

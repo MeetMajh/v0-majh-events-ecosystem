@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { FileText, Calendar, CheckCircle, XCircle, Clock, Download } from "lucide-react"
 import { AcceptProposalButton } from "@/components/carbardmv/accept-proposal-button"
-import Image from "next/image"
 import { IMAGES } from "@/lib/images"
 
 const STATUS_CONFIG: Record<string, { label: string; icon: React.ElementType; color: string }> = {
@@ -47,13 +46,10 @@ export default async function ProposalPage({ params }: { params: Promise<{ token
       <header className="border-b bg-card">
         <div className="container mx-auto flex items-center justify-between px-4 py-4">
           <div className="flex items-center gap-3">
-            <Image
-              src={IMAGES.logo}
-              alt="CARBARDMV"
-              width={40}
-              height={40}
-              className="rounded-lg"
-            />
+            {/* No Car Bar image logo exists yet (IMAGES has no "logo"); a missing src made next/image throw. */}
+            <span aria-hidden className="flex items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground" style={{ width: 40, height: 40 }}>
+              CB
+            </span>
             <span className="text-xl font-bold">CARBARDMV</span>
           </div>
           <Badge variant="outline" className={status.color}>

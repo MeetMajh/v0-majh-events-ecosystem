@@ -410,7 +410,7 @@ export async function withdrawFromTournament(tournamentId: string) {
   }
 
   // If paid, refund to wallet
-  if (participant.payment_status === "paid" && tournament?.entry_fee_cents > 0) {
+  if (tournament && participant.payment_status === "paid" && tournament.entry_fee_cents > 0) {
     // Get current wallet
     const { data: wallet } = await supabase
       .from("wallets")

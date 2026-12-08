@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const rateLimitResult = await checkRateLimit(authResult.api_key_id, 120) // Higher limit for check-ins
@@ -35,31 +35,32 @@ export async function POST(req: NextRequest) {
       // Scan by QR code
       const { data, error } = await supabase.rpc("scan_ticket_qr", {
         p_qr_code: qr_code,
-        p_performed_by: performed_by || authResult.user_id,
+        p_performed_by: performed_by || authResult.created_by || null,
         p_location: location || null,
       })
 
       if (error) {
-        return apiError("database_error", error.message, 500)
+        return apiError("internal_error", error.message, { code: "database_error" })
       }
       result = data
     } else {
       // Check in by ticket ID
       const { data, error } = await supabase.rpc("check_in_ticket", {
         p_ticket_id: ticket_id,
-        p_performed_by: performed_by || authResult.user_id,
+        p_performed_by: performed_by || authResult.created_by || null,
         p_location: location || null,
       })
 
       if (error) {
-        return apiError("database_error", error.message, 500)
+        return apiError("internal_error", error.message, { code: "database_error" })
       }
       result = data
     }
 
     if (!result?.success) {
-      return apiError("check_in_failed", result?.error || "Check-in failed", 400, {}, {
-        checked_in_at: result?.checked_in_at,
+      return apiError("invalid_request", result?.error || "Check-in failed", {
+        code: "check_in_failed",
+        details: { checked_in_at: result?.checked_in_at },
       })
     }
 
@@ -86,7 +87,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const supabase = await createClient()
@@ -106,7 +107,7 @@ export async function PUT(req: NextRequest) {
       ticket_ids.map(async (ticketId: string) => {
         const { data } = await supabase.rpc("check_in_ticket", {
           p_ticket_id: ticketId,
-          p_performed_by: performed_by || authResult.user_id,
+          p_performed_by: performed_by || authResult.created_by || null,
           p_location: location || null,
         })
         return { ticket_id: ticketId, ...data }

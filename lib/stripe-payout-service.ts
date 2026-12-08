@@ -359,11 +359,11 @@ export async function processAllTournamentPayouts(tournamentId: string) {
 
   for (const payout of payouts) {
     const result = await executeStripePayout(payout.id)
-    if (result.success) {
+    if ("success" in result && result.success) {
       results.processed++
     } else {
       results.failed++
-      results.errors.push(`Payout ${payout.id}: ${result.error}`)
+      results.errors.push(`Payout ${payout.id}: ${"error" in result ? result.error : "failed"}`)
     }
   }
 

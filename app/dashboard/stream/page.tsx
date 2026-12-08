@@ -226,7 +226,9 @@ export default function GoLivePage() {
         console.error("[v0] Error checking status:", result.error)
       } else {
         const status = result.data
-        if (status.autoDetected) {
+        if (!status) {
+          toast.info("No stream status came back. Try again in a moment.")
+        } else if (status.autoDetected) {
           toast.success("Stream detected and marked as live!")
           console.log("[v0] Stream auto-detected:", status)
         } else if (status.isActive) {

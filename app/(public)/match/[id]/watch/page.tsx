@@ -525,8 +525,8 @@ export default function MatchWatchPage({ params }: { params: Promise<{ id: strin
             {/* Predictions */}
             <MatchPredictions
               matchId={matchId}
-              player1={match.player1}
-              player2={match.player2}
+              player1={match.player1 ?? null}
+              player2={match.player2 ?? null}
               matchStatus={match.status}
             />
             
@@ -572,13 +572,21 @@ export default function MatchWatchPage({ params }: { params: Promise<{ id: strin
                   </TabsContent>
                   <TabsContent value="games" className="mt-0 space-y-3">
                     {/* Game-by-game history */}
+                    {/* Only the totals are stored (player1_wins / player2_wins), not each game,
+                        so the bar shows the tally: one segment per game won. */}
                     <GameHistoryBar
                       player1Id={match.player1_id}
                       player2Id={match.player2_id}
-                      player1Wins={match.player1_wins}
-                      player2Wins={match.player2_wins}
-                      player1Name={getPlayerName(match.player1)}
-                      player2Name={getPlayerName(match.player2)}
+                      gamesToWin={Math.max(2, Math.ceil((match.player1_wins + match.player2_wins + 1) / 2))}
+                      games={[
+                        ...Array.from({ length: match.player1_wins }, () => match.player1_id),
+                        ...Array.from({ length: match.player2_wins }, () => match.player2_id),
+                      ].map((winner_id, i) => ({
+                        game_number: i + 1,
+                        winner_id,
+                        player1_score: winner_id === match.player1_id ? 1 : 0,
+                        player2_score: winner_id === match.player2_id ? 1 : 0,
+                      }))}
                     />
                     <div className="text-center text-sm text-muted-foreground">
                       {match.player1_wins + match.player2_wins === 0 

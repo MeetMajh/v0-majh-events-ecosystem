@@ -15,11 +15,7 @@ export async function GET(req: NextRequest) {
     // Rate limit
     const rateLimitResult = await checkRateLimit(authResult.api_key_id, 60)
     if (!rateLimitResult.allowed) {
-      return apiError("rate_limit_exceeded", "Rate limit exceeded", 429, {
-        "X-RateLimit-Limit": rateLimitResult.limit.toString(),
-        "X-RateLimit-Remaining": "0",
-        "X-RateLimit-Reset": rateLimitResult.reset.toString(),
-      })
+      return apiError("rate_limit_exceeded", "Rate limit exceeded", { rateLimit: rateLimitResult })
     }
 
     const supabase = await createClient()
@@ -65,7 +61,7 @@ export async function GET(req: NextRequest) {
       .range(offset, offset + limit - 1)
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     return apiSuccess({
@@ -73,10 +69,7 @@ export async function GET(req: NextRequest) {
       data: events,
       has_more: (count || 0) > offset + limit,
       total_count: count,
-    }, {
-      "X-RateLimit-Limit": rateLimitResult.limit.toString(),
-      "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
-    })
+    }, { rateLimit: rateLimitResult })
   } catch (error) {
     console.error("[API] Events GET error:", error)
     return apiError("internal_error", "An unexpected error occurred")
@@ -91,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const rateLimitResult = await checkRateLimit(authResult.api_key_id, 60)
@@ -155,19 +148,19 @@ export async function POST(req: NextRequest) {
         age_restriction,
         tags: tags || [],
         status: "draft",
-        created_by: authResult.user_id || authResult.tenant_id, // Use tenant owner if no user
+        created_by: authResult.created_by, // the key's creator (migration 104); a tenant id is not a user
       })
       .select()
       .single()
 
     if (error) {
       if (error.code === "23505") {
-        return apiError("duplicate_error", "An event with this slug already exists", 409)
+        return apiError("conflict", "An event with this slug already exists", { code: "duplicate_error" })
       }
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
-    return apiSuccess(event, {}, 201)
+    return apiSuccess(event, { status: 201 })
   } catch (error) {
     console.error("[API] Events POST error:", error)
     return apiError("internal_error", "An unexpected error occurred")

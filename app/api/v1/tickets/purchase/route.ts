@@ -2,7 +2,7 @@ import { NextRequest } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { validateApiKey } from "@/lib/middleware/api-auth"
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
-import { checkIdempotency, storeIdempotentResponse } from "@/lib/middleware/idempotency"
+import { checkIdempotency, replayIdempotent, storeIdempotentResponse } from "@/lib/middleware/idempotency"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
 import { getStripe } from "@/lib/stripe"
 
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const rateLimitResult = await checkRateLimit(authResult.api_key_id, 30) // Lower limit for purchases
@@ -23,12 +23,13 @@ export async function POST(req: NextRequest) {
       return apiError("rate_limit_exceeded", "Rate limit exceeded")
     }
 
-    // Check idempotency
+    // Check idempotency: a retry with the same Idempotency-Key gets the stored response back.
+    const startedAt = Date.now()
     const idempotencyKey = req.headers.get("idempotency-key")
     if (idempotencyKey) {
-      const cached = await checkIdempotency(authResult.tenant_id, idempotencyKey)
-      if (cached) {
-        return apiSuccess(cached, { "Idempotent-Replayed": "true" })
+      const cached = await checkIdempotency(req, authResult.tenant_id)
+      if (cached.found) {
+        return replayIdempotent(cached)
       }
     }
 
@@ -59,7 +60,7 @@ export async function POST(req: NextRequest) {
       .single()
 
     if (!event) {
-      return apiError("not_found", "Event not found", 404)
+      return apiError("resource_not_found", "Event not found", { code: "not_found" })
     }
 
     if (event.status !== "published") {
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
       })
 
       if (!availability?.available) {
-        return apiError("inventory_error", availability?.error || "Tickets not available", 400)
+        return apiError("invalid_request", availability?.error || "Tickets not available", { code: "inventory_error" })
       }
     }
 
@@ -92,7 +93,7 @@ export async function POST(req: NextRequest) {
     })
 
     if (orderError || !orderResult?.success) {
-      return apiError("order_error", orderResult?.error || orderError?.message || "Failed to create order", 400)
+      return apiError("invalid_request", orderResult?.error || orderError?.message || "Failed to create order", { code: "order_error" })
     }
 
     // If order is free, complete immediately
@@ -112,10 +113,10 @@ export async function POST(req: NextRequest) {
       }
 
       if (idempotencyKey) {
-        await storeIdempotentResponse(authResult.tenant_id, idempotencyKey, response)
+        await storeIdempotentResponse(req, authResult.tenant_id, authResult.api_key_id, { status: 201, body: response }, Date.now() - startedAt)
       }
 
-      return apiSuccess(response, {}, 201)
+      return apiSuccess(response, { status: 201 })
     }
 
     // Create Stripe Checkout Session
@@ -178,10 +179,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (idempotencyKey) {
-      await storeIdempotentResponse(authResult.tenant_id, idempotencyKey, response)
+      await storeIdempotentResponse(req, authResult.tenant_id, authResult.api_key_id, { status: 201, body: response }, Date.now() - startedAt)
     }
 
-    return apiSuccess(response, {}, 201)
+    return apiSuccess(response, { status: 201 })
   } catch (error) {
     console.error("[API] Ticket Purchase error:", error)
     return apiError("internal_error", "An unexpected error occurred")

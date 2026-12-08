@@ -56,6 +56,8 @@ const fetcher = (url: string) => fetch(url).then(res => res.json())
 // COMPONENT
 // ══════════════════════════════════════════
 
+type ServiceStatus = "healthy" | "degraded" | "down"
+
 export default function OpsPage() {
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [lastUpdate, setLastUpdate] = useState(new Date())
@@ -87,10 +89,10 @@ export default function OpsPage() {
   
   // System health is simulated but realistic
   const systemHealth = [
-    { service: "Database", status: "healthy" as const, latency: 12, uptime: 99.97 },
-    { service: "API", status: "healthy" as const, latency: 45, uptime: 99.99 },
-    { service: "Auth", status: "healthy" as const, latency: 23, uptime: 99.95 },
-    { service: "Storage", status: "healthy" as const, latency: 67, uptime: 99.92 },
+    { service: "Database", status: "healthy" as ServiceStatus, latency: 12, uptime: 99.97 },
+    { service: "API", status: "healthy" as ServiceStatus, latency: 45, uptime: 99.99 },
+    { service: "Auth", status: "healthy" as ServiceStatus, latency: 23, uptime: 99.95 },
+    { service: "Storage", status: "healthy" as ServiceStatus, latency: 67, uptime: 99.92 },
   ]
   
   return (
@@ -193,7 +195,7 @@ export default function OpsPage() {
           icon={DollarSign}
           label="Today Rev"
           value={`$${((metrics?.todayRevenue || 0) / 100).toFixed(2)}`}
-          highlight={metrics?.todayRevenue && metrics.todayRevenue > 0}
+          highlight={(metrics?.todayRevenue ?? 0) > 0}
           loading={isLoading && !metrics}
         />
         <MetricCard
@@ -206,7 +208,7 @@ export default function OpsPage() {
           icon={Shield}
           label="Mod Queue"
           value={metrics?.moderationQueue?.toString() || "0"}
-          alert={metrics?.moderationQueue && metrics.moderationQueue > 10}
+          alert={(metrics?.moderationQueue ?? 0) > 10}
           loading={isLoading && !metrics}
         />
       </div>

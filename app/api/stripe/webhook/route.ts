@@ -155,15 +155,13 @@ export async function POST(req: Request) {
     }
 
     // ── Transfer Events (for payouts) ──
-    case "transfer.paid": {
+    // Stripe removed transfer.paid / transfer.failed: a transfer to a connected
+    // account settles when it is created, and a failure comes back as a reversal.
+    // Listening for the removed events meant payouts were never marked completed.
+    // (The webhook endpoint in Stripe must be subscribed to transfer.created.)
+    case "transfer.created": {
       const transfer = event.data.object as Stripe.Transfer
       await handleTransferCompleted(transfer)
-      break
-    }
-
-    case "transfer.failed": {
-      const transfer = event.data.object as Stripe.Transfer
-      await handleTransferFailed(transfer)
       break
     }
 
@@ -864,6 +862,8 @@ async function handleTransferCompleted(transfer: Stripe.Transfer) {
   }
 }
 
+// Kept for a future failure signal; Stripe currently reports failed transfers as reversals.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function handleTransferFailed(transfer: Stripe.Transfer) {
   const supabaseAdmin = getSupabaseAdmin()
   const metadata = transfer.metadata

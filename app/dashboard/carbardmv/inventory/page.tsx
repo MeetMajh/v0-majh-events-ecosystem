@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
-import { DashboardHeader } from "@/components/dashboard/dashboard-header"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { NewInventoryItemForm } from "@/components/carbardmv/new-inventory-item-form"
@@ -32,10 +31,10 @@ export default async function InventoryPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <DashboardHeader
-        title="CARBARDMV Inventory"
-        description="Track supplies, equipment, and stock levels"
-      />
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">CARBARDMV Inventory</h1>
+        <p className="text-muted-foreground">Track supplies, equipment, and stock levels</p>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>

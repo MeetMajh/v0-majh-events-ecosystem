@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import Stripe from "stripe"
@@ -187,7 +188,7 @@ export async function GET() {
       walletMismatches,
       escrows: escrows?.map(e => ({
         tournamentId: e.tournament_id,
-        tournamentName: (e.tournaments as { title: string } | null)?.title || "Unknown",
+        tournamentName: one(e.tournaments as { title: string } | { title: string }[] | null)?.title || "Unknown",
         fundedAmount: e.funded_amount_cents,
         participantCount: participantsByTournament[e.tournament_id] || 0,
         status: e.status,

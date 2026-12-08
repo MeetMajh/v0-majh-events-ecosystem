@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
 import { formatDate } from "@/lib/format"
@@ -83,7 +84,7 @@ export default async function PrepListsPage() {
             )}
           </p>
         </div>
-        <NewPrepTaskForm staffMembers={staffMembers ?? []} bookings={bookings ?? []} />
+        <NewPrepTaskForm staffMembers={(staffMembers ?? []).map((m) => ({ ...m, profiles: one(m.profiles) }))} bookings={bookings ?? []} />
       </div>
 
       {/* Kanban-style columns */}

@@ -59,3 +59,14 @@ The migration ledger for the shared Supabase project lives in
 `MeetMajh/carbar-closeout` → `supabase/migrations/` (with `LEDGER.md5`). A fix
 is a new migration; applied migrations are never edited. After any change to a
 rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
+
+## Types
+
+- `tsc --noEmit` is clean (0 errors) and `.typecheck-baseline.json` is empty, so
+  the gate (`pnpm run typecheck:gate`) fails on ANY new error. Keep it at zero.
+- A Supabase embed such as `tournaments(...)` or `player:profiles(...)` is typed as
+  an array unless the client can prove it is one-to-one. Read it with
+  `one()` from `lib/supabase/one.ts`, never with a cast.
+- `public.tournaments.status` is draft | registration | in_progress | completed |
+  cancelled (`TournamentStatus`); anything else is refused by the database.
+

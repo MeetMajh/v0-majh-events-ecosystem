@@ -407,6 +407,9 @@ function CollapsiblePanel({
 }
 
 // ── Current Match Section ──
+// tournament_matches.player1_id / player2_id hold user ids, so the player is
+// identified by userId here. These sections used to read an out-of-scope
+// `playerId`, which threw as soon as a player had a match.
 
 function CurrentMatchSection({ 
   match, 
@@ -439,7 +442,7 @@ function CurrentMatchSection({
     )
   }
 
-  const isPlayer1 = match.player1_id === playerId
+  const isPlayer1 = match.player1_id === userId
   const opponent = isPlayer1 ? match.player2 : match.player1
   const opponentName = opponent ? getPlayerDisplayName(opponent) : "BYE"
 
@@ -467,7 +470,7 @@ function CurrentMatchSection({
       {(match.status === "pending" || match.status === "in_progress") && !match.is_bye && (
         <MatchResultReporter
           matchId={match.id}
-          playerId={playerId}
+          playerId={userId}
           isPlayer1={isPlayer1}
           opponentName={opponentName}
         />
@@ -484,7 +487,7 @@ function CurrentMatchSection({
           {match.status !== (isPlayer1 ? "player1_reported" : "player2_reported") && (
             <MatchResultReporter
               matchId={match.id}
-              playerId={playerId}
+              playerId={userId}
               isPlayer1={isPlayer1}
               opponentName={opponentName}
               prefillWins={isPlayer1 ? match.player1_wins : match.player2_wins}
@@ -857,7 +860,7 @@ function SeatingsSection({ matches, userId }: { matches: any[], userId: string }
   return (
     <div className="space-y-2">
       {matches.map((match, index) => {
-        const isPlayer1 = match.player1_id === playerId
+        const isPlayer1 = match.player1_id === userId
         const opponent = isPlayer1 ? match.player2 : match.player1
         const opponentName = opponent ? getPlayerDisplayName(opponent) : "BYE"
         

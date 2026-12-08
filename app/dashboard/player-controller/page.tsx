@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import Link from "next/link"
@@ -75,7 +76,18 @@ export default async function PlayerControllerPage() {
     .or(`player1_id.eq.${user.id},player2_id.eq.${user.id}`)
     .order("created_at", { ascending: false })
   
-  const userMatches = matchData || []
+  // Opponents' names: matches hold user ids, so their profiles are fetched once.
+  const opponentIds = [...new Set((matchData || []).flatMap((m) => [m.player1_id, m.player2_id]).filter(Boolean))] as string[]
+  const { data: opponentProfiles } = opponentIds.length
+    ? await adminClient.from("profiles").select("id, first_name, last_name").in("id", opponentIds)
+    : { data: [] as { id: string; first_name: string | null; last_name: string | null }[] }
+  const profileById = new Map((opponentProfiles || []).map((p) => [p.id, p]))
+  const userMatches = (matchData || []).map((m) => ({
+    ...m,
+    tournament_rounds: one(m.tournament_rounds),
+    player1: m.player1_id ? profileById.get(m.player1_id) ?? null : null,
+    player2: m.player2_id ? profileById.get(m.player2_id) ?? null : null,
+  }))
 
   // Step 2: Get registrations for additional context
   const { data: registrationRecords, error: registrationsError } = await adminClient
@@ -142,8 +154,6 @@ export default async function PlayerControllerPage() {
         format,
         start_date,
         end_date,
-        venue_name,
-        location,
         max_participants,
         current_round,
         games (name, icon_url)
@@ -527,12 +537,6 @@ export default async function PlayerControllerPage() {
                       <Calendar className="h-4 w-4" />
                       {tournament.start_date ? format(new Date(tournament.start_date), "MMM d, yyyy 'at' h:mm a") : "TBD"}
                     </div>
-                    {tournament.venue_name && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <MapPin className="h-4 w-4" />
-                        {tournament.venue_name}
-                      </div>
-                    )}
                     <Link href={`/esports/tournaments/${tournament.slug}`}>
                       <Button variant="outline" className="w-full">View Tournament</Button>
                     </Link>

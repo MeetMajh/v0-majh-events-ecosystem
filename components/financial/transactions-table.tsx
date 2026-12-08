@@ -52,7 +52,7 @@ interface LedgerEntry {
   direction: "debit" | "credit"
   amount_cents: number
   created_at: string
-  ledger_accounts: LedgerAccount
+  ledger_accounts: LedgerAccount | null // many-to-one embed; null if the account row is not visible
 }
 
 interface Transaction {

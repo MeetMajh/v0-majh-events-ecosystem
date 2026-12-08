@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { sendEventReminderEmail, sendPostEventFollowUpEmail } from "@/lib/booking-emails"
@@ -65,7 +66,7 @@ export async function GET(req: Request) {
             contactName: booking.contact_name,
             contactEmail: booking.contact_email,
             contactPhone: booking.contact_phone || undefined,
-            packageName: booking.cb_event_packages?.name || "Event",
+            packageName: one(booking.cb_event_packages)?.name || "Event",
             eventDate: booking.event_date,
             startTime: booking.start_time || undefined,
             guestCount: booking.guest_count,
@@ -127,7 +128,7 @@ export async function GET(req: Request) {
             contactName: booking.contact_name,
             contactEmail: booking.contact_email,
             contactPhone: booking.contact_phone || undefined,
-            packageName: booking.cb_event_packages?.name || "Event",
+            packageName: one(booking.cb_event_packages)?.name || "Event",
             eventDate: booking.event_date,
             startTime: booking.start_time || undefined,
             guestCount: booking.guest_count,

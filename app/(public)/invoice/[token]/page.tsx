@@ -4,7 +4,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { FileText, Calendar, CheckCircle, Clock, AlertCircle, Download } from "lucide-react"
-import Image from "next/image"
 import { IMAGES } from "@/lib/images"
 import { InvoicePayment } from "@/components/carbardmv/invoice-payment"
 
@@ -46,13 +45,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ token:
       <header className="border-b bg-card">
         <div className="container mx-auto flex items-center justify-between px-4 py-4">
           <div className="flex items-center gap-3">
-            <Image
-              src={IMAGES.logo}
-              alt="CARBARDMV"
-              width={40}
-              height={40}
-              className="rounded-lg"
-            />
+            {/* No Car Bar image logo exists yet (IMAGES has no "logo"); a missing src made next/image throw. */}
+            <span aria-hidden className="flex items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground" style={{ width: 40, height: 40 }}>
+              CB
+            </span>
             <span className="text-xl font-bold">CARBARDMV</span>
           </div>
           <Badge variant={isOverdue ? "destructive" : status.variant}>
