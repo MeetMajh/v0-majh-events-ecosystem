@@ -43,7 +43,9 @@ export type Finance = {
     status: "held" | "released" | "cancelled"; tax_year: number; created_at: string
     released_at: string | null; cancelled_at: string | null; cancel_reason: string | null
   }[]
-  statements: { id: string; payer_tenant_id: string; payee_tenant_id: string; settlement_kind: string; period_start: string; period_end: string; lines: number; total_cents: number; item_cents: number; tax_cents: number; fee_cents: number; status: string; confirmed_at: string | null; paid_on: string | null; payment_reference: string | null }[]
+  statements: { id: string; payer_tenant_id: string; payee_tenant_id: string; settlement_kind: string; period_start: string; period_end: string; lines: number; total_cents: number; item_cents: number; tax_cents: number; fee_cents: number; status: string; confirmed_at: string | null; paid_on: string | null; payment_reference: string | null
+    by_currency?: { currency: string; lines: number; usd_cents: number; local_minor: number | null }[] | null
+    paid_currency?: string | null; paid_amount_minor?: number | null; fx_difference_cents?: number | null }[]
   policy: { key: string; version: string; status: string } | null
 }
 
@@ -138,7 +140,7 @@ export default function RewardsFinanceClient({
   const [award, setAward] = useState({ query: "", player: null as PlayerMatch | null, matches: [] as PlayerMatch[], points: "", reason: "", point_source: "tournament_prize", tournament_id: "", placement: "", pool_id: "" })
   const [pool, setPool] = useState({ name: "", funder_kind: "sponsor", sponsor_id: "", funder_tenant_id: "", tournament_id: "", funding: "", cash: "", cash_received_on: today(), payment_reference: "", unused_terms: "sponsor_credit_12m_then_community_pool" })
   const [stmt, setStmt] = useState({ payee_tenant_id: venues[0]?.venue_tenant_id ?? "", period_start: "", period_end: "" })
-  const [paid, setPaid] = useState<Record<string, { paid_on: string; payment_reference: string }>>({})
+  const [paid, setPaid] = useState<Record<string, { paid_on: string; payment_reference: string; currency?: string; amount?: string }>>({})
   const [voids, setVoids] = useState<Record<string, string>>({})
   const [holdCancel, setHoldCancel] = useState<Record<string, string>>({})
   const [searching, startSearch] = useTransition()
@@ -539,16 +541,53 @@ export default function RewardsFinanceClient({
               <p className="tabular-nums text-muted-foreground">
                 {money(s.item_cents)} + tax {money(s.tax_cents)}{Number(s.fee_cents) ? ` + fee ${money(s.fee_cents)}` : ""} = <span className="font-medium text-foreground">{money(s.total_cents)}</span>
                 {s.paid_on ? ` · paid ${s.paid_on} (${s.payment_reference})` : ""}
+                {s.paid_currency && s.paid_currency !== "USD" && s.paid_amount_minor != null
+                  ? ` in ${s.paid_currency} ${(s.paid_amount_minor / 100).toFixed(2)}${s.fx_difference_cents ? `, exchange difference ${money(s.fx_difference_cents)}` : ""}`
+                  : ""}
               </p>
+              {(s.by_currency ?? []).some((c) => c.currency !== "USD") && (
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  Sold in: {(s.by_currency ?? []).map((c) => c.currency === "USD"
+                    ? `USD ${money(c.usd_cents)} (${c.lines})`
+                    : `${c.currency} ${((c.local_minor ?? 0) / 100).toFixed(2)} = ${money(c.usd_cents)} (${c.lines})`).join(" · ")}
+                </p>
+              )}
               {s.status === "open" && <p className="text-xs text-muted-foreground">Waiting for the venue&apos;s owner to confirm it in Car Bar Close-out → Rewards.</p>}
               {s.status === "confirmed" && canWrite && s.payer_tenant_id === issuerTenantId && (
                 <div className="flex flex-wrap gap-2">
                   <Input type="date" className="h-9 w-40" value={paid[s.id]?.paid_on ?? today()} onChange={(e) => setPaid({ ...paid, [s.id]: { paid_on: e.target.value, payment_reference: paid[s.id]?.payment_reference ?? "" } })} />
-                  <Input className="h-9 w-56" placeholder="Transfer reference" value={paid[s.id]?.payment_reference ?? ""} onChange={(e) => setPaid({ ...paid, [s.id]: { paid_on: paid[s.id]?.paid_on ?? today(), payment_reference: e.target.value } })} />
+                  <Input className="h-9 w-56" placeholder="Transfer reference" value={paid[s.id]?.payment_reference ?? ""} onChange={(e) => setPaid({ ...paid, [s.id]: { ...paid[s.id], paid_on: paid[s.id]?.paid_on ?? today(), payment_reference: e.target.value } })} />
+                  {(s.by_currency ?? []).some((c) => c.currency !== "USD") && (
+                    <>
+                      <select
+                        className={selectClass + " h-9 w-28"}
+                        value={paid[s.id]?.currency ?? "USD"}
+                        onChange={(e) => {
+                          const cur = e.target.value
+                          const only = (s.by_currency ?? []).length === 1 ? (s.by_currency ?? [])[0] : null
+                          setPaid({ ...paid, [s.id]: { paid_on: paid[s.id]?.paid_on ?? today(), payment_reference: paid[s.id]?.payment_reference ?? "", currency: cur,
+                            amount: cur !== "USD" && only?.currency === cur && only.local_minor != null ? (only.local_minor / 100).toFixed(2) : "" } })
+                        }}
+                      >
+                        {["USD", ...new Set((s.by_currency ?? []).map((c) => c.currency).filter((c) => c !== "USD"))].map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                      {(paid[s.id]?.currency ?? "USD") !== "USD" && (
+                        <Input className="h-9 w-32" inputMode="decimal" placeholder="Amount paid" value={paid[s.id]?.amount ?? ""}
+                          onChange={(e) => setPaid({ ...paid, [s.id]: { ...paid[s.id], paid_on: paid[s.id]?.paid_on ?? today(), payment_reference: paid[s.id]?.payment_reference ?? "", amount: e.target.value } })} />
+                      )}
+                    </>
+                  )}
                   <Button
                     size="sm"
-                    disabled={busy || !(paid[s.id]?.payment_reference ?? "").trim()}
-                    onClick={() => submit("settlement.statement_paid", { statement_id: s.id, paid_on: paid[s.id]?.paid_on ?? today(), payment_reference: paid[s.id]?.payment_reference })}
+                    disabled={busy || !(paid[s.id]?.payment_reference ?? "").trim()
+                      || ((paid[s.id]?.currency ?? "USD") !== "USD" && !(Number(paid[s.id]?.amount) > 0))}
+                    onClick={() => {
+                      const cur = paid[s.id]?.currency ?? "USD"
+                      submit("settlement.statement_paid", {
+                        statement_id: s.id, paid_on: paid[s.id]?.paid_on ?? today(), payment_reference: paid[s.id]?.payment_reference,
+                        ...(cur !== "USD" ? { paid_currency: cur, paid_amount_minor: Math.round(Number(paid[s.id]?.amount) * 100) } : {}),
+                      })
+                    }}
                   >
                     Record payment
                   </Button>

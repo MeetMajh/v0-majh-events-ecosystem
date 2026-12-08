@@ -70,3 +70,18 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - `public.tournaments.status` is draft | registration | in_progress | completed |
   cancelled (`TournamentStatus`); anything else is refused by the database.
 
+## Tags (migration 106)
+
+- One platform tag table: `public.tags` + `public.content_tags`. Write only through
+  `set_content_tags` (`lib/tag-actions.ts`); read `content_tags` (RLS shows tags on
+  public items, or your own).
+- To make a new feature taggable (streams, music, vendors...), add a row to
+  `public.tag_entity_types` in a migration: its table, owner column, and public
+  predicate. Do not add a `tags text[]` column to a new table.
+
+## Platform, not one tenant
+
+- Rewards admin pages still read `MAJH_EVENTS_TENANT_ID` as the issuer. New code
+  takes the tenant from the route or session; do not add more uses of the constants
+  in `lib/tenant-brands.ts`.
+

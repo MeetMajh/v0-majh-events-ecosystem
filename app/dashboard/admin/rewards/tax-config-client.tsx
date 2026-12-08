@@ -31,7 +31,7 @@ export type TaxConfig = {
   /** Exchange rates for places priced in another currency (migration 103). */
   fx_rates?: FxRate[]
   planning: { key: string; rate: number; purpose: string; basis: string }[]
-  gates: { key: string; title: string; requires: string; cleared: boolean; decision_ref: string | null }[]
+  gates: { key: string; title: string; requires: string; clearances: { tenant_id: string; tenant: string; jurisdictions: string[] | null; decision_ref: string; cleared_at: string }[] }[]
 }
 
 type FxRate = {
@@ -267,7 +267,10 @@ export default function TaxConfigClient({ issuerTenantId, canWrite, config }: { 
           <p className="font-medium text-foreground">Program gates</p>
           {config.gates.map((g) => (
             <p key={g.key} className="text-xs text-muted-foreground">
-              {g.title}: {g.cleared ? `open (${g.decision_ref})` : "closed"} — needs {g.requires}
+              {g.title}: {g.clearances.length === 0
+                ? "closed for every business"
+                : g.clearances.map((c) => `open for ${c.tenant}${c.jurisdictions ? ` in ${c.jurisdictions.join(", ")}` : " everywhere"} (${c.decision_ref})`).join("; ")}
+              {" "}— each business clears it for itself: {g.requires}
             </p>
           ))}
         </div>
