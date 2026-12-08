@@ -39,6 +39,15 @@ What that means in this repository:
   `my_rewards().w9` drives the player banner and the verification page;
   `rewards_finance().prizes[].w9_stage` drives the prize register. Tiers live in
   `core.w9_policy` and are never edited in code.
+- **Held prizes and W-9 review** (migration 103, D-019): a prize that would take a
+  player without a W-9 to $1,800 is HELD (`core.prize_holds`, points reserved in
+  the pool) and released automatically when the W-9 arrives; finance can cancel
+  a hold (`loyalty.prize_hold_cancel`, four eyes). Staff list and review W-9s only
+  through `tax_forms_for_review` / `review_tax_form` — forms are private to the
+  player, so direct table reads return nothing.
+- **Other currencies** (migration 103): rewards keep their US-dollar value;
+  outside the US it is converted at a VERIFIED rate (`core.reward_fx_rates`,
+  `fx.rate_verify`, four eyes) and local tax is added on top. Books stay in USD.
 - **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
 
 Screens: player `/dashboard/rewards`; finance `/dashboard/admin/rewards`;

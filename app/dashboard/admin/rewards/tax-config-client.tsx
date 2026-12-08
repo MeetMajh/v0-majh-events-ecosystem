@@ -28,8 +28,15 @@ export type TaxJurisdiction = {
 export type TaxConfig = {
   jurisdictions: TaxJurisdiction[]
   registrations: { id: string; authority: string; tax_type: string; status: string; registration_number: string | null; effective_from: string; effective_to: string | null }[]
+  /** Exchange rates for places priced in another currency (migration 103). */
+  fx_rates?: FxRate[]
   planning: { key: string; rate: number; purpose: string; basis: string }[]
   gates: { key: string; title: string; requires: string; cleared: boolean; decision_ref: string | null }[]
+}
+
+type FxRate = {
+  id: string; currency: string; units_per_usd: number; kind: "peg" | "market"; from: string; to: string | null
+  status: string; source_url: string; note: string | null; verified_checked_by: string | null; verified_checked_on: string | null
 }
 
 const pct = (r: number) => `${(Number(r) * 100).toFixed(Number(r) * 100 % 1 ? 2 : 0)}%`
@@ -46,19 +53,20 @@ export default function TaxConfigClient({ issuerTenantId, canWrite, config }: { 
   const [open, setOpen] = useState<string | null>(null)
   const [form, setForm] = useState({ evidence_url: "", checked_by_name: "", checked_on: today() })
 
-  function verify(jurisdiction: string, tax_type: string) {
+  // Both kinds of check go the same way: a request that someone else approves in the Inbox.
+  function propose(type: "tax.rate_verify" | "fx.rate_verify", payload: Record<string, string>, done: string) {
     setFlash(null)
     start(async () => {
       try {
         const res = await fetch("/api/intents", {
           method: "POST",
-          headers: { "content-type": "application/json", "idempotency-key": `tax.rate_verify-${crypto.randomUUID()}` },
-          body: JSON.stringify({ tenant_id: issuerTenantId, type: "tax.rate_verify", channel: "web", payload: { jurisdiction, tax_type, ...form } }),
+          headers: { "content-type": "application/json", "idempotency-key": `${type}-${crypto.randomUUID()}` },
+          body: JSON.stringify({ tenant_id: issuerTenantId, type, channel: "web", payload: { ...payload, ...form } }),
         })
         const body = await res.json().catch(() => ({}))
         const problems: string[] = body?.intent?.validation?.problems ?? []
         if (res.status === 202) {
-          setFlash({ kind: "ok", text: `Recorded your check of ${jurisdiction} ${tax_type}. A second person approves it in the Inbox; then these rates can be charged.` })
+          setFlash({ kind: "ok", text: done })
           setOpen(null)
         } else setFlash({ kind: "error", text: problems.join("; ") || body?.error || "Refused." })
       } finally {
@@ -66,6 +74,13 @@ export default function TaxConfigClient({ issuerTenantId, canWrite, config }: { 
       }
     })
   }
+  const verify = (jurisdiction: string, tax_type: string) =>
+    propose("tax.rate_verify", { jurisdiction, tax_type },
+      `Recorded your check of ${jurisdiction} ${tax_type}. A second person approves it in the Inbox; then these rates can be charged.`)
+  const verifyFx = (currency: string) =>
+    propose("fx.rate_verify", { currency },
+      `Recorded your check of the ${currency} rate. A second person approves it in the Inbox; then rewards can be converted at it.`)
+  const fxFor = (currency: string) => (config.fx_rates ?? []).filter((f) => f.currency === currency)
 
   const byParent = (parent: string | null) => config.jurisdictions.filter((j) => j.parent_code === parent && j.code !== "US")
   const ordered = [
@@ -105,7 +120,16 @@ export default function TaxConfigClient({ issuerTenantId, canWrite, config }: { 
                 <p className="font-medium text-foreground">
                   {j.name} <span className="text-xs text-muted-foreground">{j.code} · {j.currency}{j.prices_include_tax ? " · prices include tax" : ""}</span>
                 </p>
-                {j.currency !== "USD" && <Badge variant="outline" className="text-amber-600 border-amber-500/30">Stored; not chargeable until multi-currency settlement</Badge>}
+                {j.currency !== "USD" && (() => {
+                  const fx = fxFor(j.currency).find((f) => !f.to || f.to > today())
+                  return fx ? (
+                    <Badge variant="outline" className={fx.status === "verified" ? "border-emerald-500/30 text-emerald-600" : "border-amber-500/30 text-amber-600"}>
+                      US$1 = {j.currency} {Number(fx.units_per_usd).toFixed(2)} · {fx.status}
+                    </Badge>
+                  ) : (
+                    <Badge variant="outline" className="border-amber-500/30 text-amber-600">no {j.currency} exchange rate</Badge>
+                  )
+                })()}
               </div>
               {j.note && <p className="text-xs text-muted-foreground">{j.note}</p>}
               {j.components.map((c) => {
@@ -170,6 +194,61 @@ export default function TaxConfigClient({ issuerTenantId, canWrite, config }: { 
                   </div>
                 )
               })}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Exchange rates: a voucher's US-dollar value is converted at a verified rate for the day,
+          then local tax is added on top. Pegs are open-ended; floating currencies need a dated rate. */}
+      <div className="rounded-lg border border-border p-3 space-y-2">
+        <div>
+          <p className="font-medium text-foreground">Exchange rates</p>
+          <p className="text-xs text-muted-foreground">
+            Outside the US a reward keeps its US-dollar value, converted at the central bank&apos;s rate for the day; local tax is added on
+            top and remitted in local currency; Car Bar is settled in US dollars at that rate. Only verified rates are used.
+          </p>
+        </div>
+        {(config.fx_rates ?? []).length === 0 && <p className="text-xs text-muted-foreground">No exchange rates recorded.</p>}
+        {Array.from(new Set((config.fx_rates ?? []).map((f) => f.currency))).map((cur) => {
+          const rows = fxFor(cur)
+          const provisional = rows.some((r) => r.status === "provisional")
+          const key = `fx:${cur}`
+          return (
+            <div key={cur} className="border-t border-border pt-2 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-medium">{cur}</span>
+                <Badge variant="outline" className={provisional ? "border-amber-500/30 text-amber-600" : "border-emerald-500/30 text-emerald-600"}>
+                  {provisional ? "provisional" : "verified"}
+                </Badge>
+              </div>
+              {rows.map((r) => (
+                <p key={r.id} className="text-xs text-muted-foreground">
+                  US$1 = {cur} {Number(r.units_per_usd).toFixed(r.kind === "peg" ? 2 : 4)} · {r.kind === "peg" ? `fixed since ${r.from}` : `${r.from} to ${r.to}`}{" "}
+                  <a href={r.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-primary hover:underline">
+                    source <ExternalLink className="h-3 w-3" />
+                  </a>
+                  {r.note ? <span className="block italic">{r.note}</span> : null}
+                  {r.verified_checked_by ? <span className="block">Checked by {r.verified_checked_by} on {r.verified_checked_on}.</span> : null}
+                </p>
+              ))}
+              {canWrite && provisional && (open === key ? (
+                <div className="grid gap-2 sm:grid-cols-4">
+                  <Input placeholder="Central bank page (https://…)" value={form.evidence_url} onChange={(e) => setForm({ ...form, evidence_url: e.target.value })} className="sm:col-span-2" />
+                  <Input placeholder="Your name" value={form.checked_by_name} onChange={(e) => setForm({ ...form, checked_by_name: e.target.value })} />
+                  <Input type="date" value={form.checked_on} onChange={(e) => setForm({ ...form, checked_on: e.target.value })} />
+                  <div className="sm:col-span-4 flex gap-2">
+                    <Button size="sm" disabled={busy || !form.evidence_url || !form.checked_by_name} onClick={() => verifyFx(cur)}>
+                      I checked this rate against the central bank
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setOpen(null)}>Cancel</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => { setOpen(key); setForm({ ...form, evidence_url: rows[0]?.source_url ?? "" }) }}>
+                  Verify this rate
+                </Button>
+              ))}
             </div>
           )
         })}

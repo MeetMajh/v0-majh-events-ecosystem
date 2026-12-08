@@ -1,68 +1,34 @@
-import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { requireStaffRoute } from "@/lib/auth/require-staff-route"
 
+/*
+  W-9s awaiting review. A player's tax form is visible only to that player, so
+  this reads through public.tax_forms_for_review (migration 103): a definer
+  function that admits managers and above and returns the forms with their
+  counts. The route's tier check is a courtesy; the function is the boundary.
+*/
 export async function GET(req: Request) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  // Tier: "manager". Technical/operational authority; financial reads.
+  // Tier: "manager". Operational authority; financial reads.
   const guard = await requireStaffRoute("manager")
   if (!guard.ok) return guard.response
+  const { supabase } = guard
+
   const { searchParams } = new URL(req.url)
   const status = searchParams.get("status") || "submitted"
   const year = searchParams.get("year") || "all"
   const search = searchParams.get("search") || ""
 
-  let query = supabase
-    .from("tax_forms")
-    .select(`
-      id,
-      user_id,
-      form_type,
-      tax_year,
-      legal_name,
-      business_name,
-      address_line1,
-      address_line2,
-      city,
-      state,
-      postal_code,
-      country,
-      ssn_last_four,
-      signature_date,
-      certification_accepted,
-      status,
-      created_at,
-      verified_at,
-      profiles!inner(username, display_name)
-    `)
-    .order("created_at", { ascending: false })
-    .limit(50)
-
-  if (status !== "all") {
-    query = query.eq("status", status)
-  }
-
-  if (year !== "all") {
-    query = query.eq("tax_year", parseInt(year))
-  }
-
-  if (search) {
-    // email dropped from the search for the same reason as the select above.
-    query = query.or(`legal_name.ilike.%${search}%,profiles.username.ilike.%${search}%`)
-  }
-
-  const { data: forms, error } = await query
+  const { data, error } = await supabase.rpc("tax_forms_for_review", {
+    p_status: status,
+    p_year: year === "all" ? null : Number.parseInt(year, 10),
+    p_search: search || null,
+  })
 
   if (error) {
     console.error("[Admin Tax Forms] Error:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    return NextResponse.json({ error: error.message }, { status: error.code === "42501" ? 403 : 500 })
   }
 
-  return NextResponse.json({ forms: forms || [] })
+  const result = (data ?? {}) as { forms?: unknown[]; counts?: Record<string, number> }
+  return NextResponse.json({ forms: result.forms ?? [], counts: result.counts ?? {} })
 }
