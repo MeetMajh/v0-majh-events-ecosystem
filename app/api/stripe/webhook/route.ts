@@ -128,12 +128,6 @@ export async function POST(req: Request) {
       break
     }
 
-    case "transfer.created": {
-      const transfer = event.data.object as Stripe.Transfer
-      console.log("[Stripe Webhook] Transfer created:", transfer.id, transfer.amount)
-      break
-    }
-
     // ── Identity Verification Events ──
     case "identity.verification_session.verified": {
       const session = event.data.object as Stripe.Identity.VerificationSession
