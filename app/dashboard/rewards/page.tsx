@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
+import { homeBusinessTenantId } from "@/lib/business"
 import RewardsClient, { type CatalogReward, type MyRewards, type WaitingClaim } from "./rewards-client"
 
 export const dynamic = "force-dynamic"
@@ -22,10 +22,12 @@ export default async function RewardsPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
+  // The site's own business issues the points shown here (NEXT_PUBLIC_HOME_BUSINESS_SLUG).
+  const ISSUER = await homeBusinessTenantId()
   const [{ data: mine }, { data: catalog }, { data: claims }] = await Promise.all([
     supabase.rpc("my_rewards"),
-    supabase.rpc("reward_catalog_for", { p_issuer: MAJH_EVENTS_TENANT_ID }),
-    supabase.rpc("recent_intents", { p_tenant: MAJH_EVENTS_TENANT_ID, p_status: "proposed", p_limit: 20 }),
+    supabase.rpc("reward_catalog_for", { p_issuer: ISSUER }),
+    supabase.rpc("recent_intents", { p_tenant: ISSUER, p_status: "proposed", p_limit: 20 }),
   ])
 
   // The player's own claims still waiting for approval (RLS: a player reads only intents they proposed).
@@ -42,7 +44,7 @@ export default async function RewardsPage() {
   return (
     <RewardsClient
       userId={user.id}
-      issuerTenantId={MAJH_EVENTS_TENANT_ID}
+      issuerTenantId={ISSUER}
       mine={(mine as MyRewards | null) ?? { balance: 0, redeemable: 0, pending: 0, vouchers: [], history: [], policy: null }}
       catalog={(catalog ?? []) as CatalogReward[]}
       waiting={waiting}

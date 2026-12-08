@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
-import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
+import { activeBusiness } from "@/lib/business"
 
 export const dynamic = "force-dynamic"
 
@@ -27,7 +27,9 @@ function cell(v: unknown): string {
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
-  const tenant = url.searchParams.get("tenant") ?? MAJH_EVENTS_TENANT_ID
+  const supabase = await createClient()
+  // The business the person is acting for, unless ?tenant= names one (RLS still decides).
+  const tenant = url.searchParams.get("tenant") ?? (await activeBusiness(supabase))?.tenantId ?? ""
   const from = url.searchParams.get("from")
   const to = url.searchParams.get("to")
   if (!UUID_RE.test(tenant)) return NextResponse.json({ error: "tenant must be a uuid" }, { status: 422 })
@@ -35,7 +37,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "from and to are YYYY-MM-DD" }, { status: 422 })
   }
 
-  const supabase = await createClient()
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) return NextResponse.json({ error: "Sign in required" }, { status: 401 })
 
