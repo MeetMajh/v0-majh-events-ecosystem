@@ -25,7 +25,8 @@ export function PosTerminal({ categories, menuItems }: PosTerminalProps) {
   const [customerEmail, setCustomerEmail] = useState("")
   const [notes, setNotes] = useState("")
   const [isPending, startTransition] = useTransition()
-  const [success, setSuccess] = useState(false)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
 
   const filteredItems = activeCategory
     ? menuItems.filter((i: any) => i.category_id === activeCategory)
@@ -39,7 +40,7 @@ export function PosTerminal({ categories, menuItems }: PosTerminalProps) {
       }
       return [...prev, { id: item.id, name: item.name, price_cents: item.price_cents, quantity: 1 }]
     })
-    setSuccess(false)
+    setSuccess(null)
   }
 
   const updateQty = (id: string, delta: number) => {
@@ -61,17 +62,24 @@ export function PosTerminal({ categories, menuItems }: PosTerminalProps) {
     if (cart.length === 0) return
 
     const formData = new FormData()
-    formData.set("items", JSON.stringify(cart.map((c) => ({ id: c.id, quantity: c.quantity, price_cents: c.price_cents }))))
+    // Prices are not sent: the database takes them from the menu.
+    formData.set("items", JSON.stringify(cart.map((c) => ({ id: c.id, quantity: c.quantity }))))
     formData.set("payment_method", paymentMethod)
     if (customerEmail) formData.set("customer_email", customerEmail)
     if (notes) formData.set("notes", notes)
 
     startTransition(async () => {
-      await createPosOrder(formData)
+      const result = await createPosOrder(formData)
+      if ("error" in result && result.error) {
+        setFailure(result.error)
+        setSuccess(null)
+        return
+      }
       setCart([])
       setCustomerEmail("")
       setNotes("")
-      setSuccess(true)
+      setFailure(null)
+      setSuccess("order" in result && result.order ? `Order ${result.order.order_number} sent to the kitchen` : "Order placed")
     })
   }
 
@@ -140,9 +148,12 @@ export function PosTerminal({ categories, menuItems }: PosTerminalProps) {
 
         {/* Cart Items */}
         <div className="flex-1 overflow-y-auto p-3">
+          {failure && (
+            <p className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{failure}</p>
+          )}
           {cart.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              {success ? "Order placed successfully!" : "Tap items to add to order"}
+              {success ?? "Tap items to add to order"}
             </p>
           ) : (
             <div className="space-y-2">

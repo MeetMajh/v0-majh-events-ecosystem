@@ -191,6 +191,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Inventory", href: "/dashboard/admin/inventory", icon: Warehouse },
       { label: "Orders", href: "/dashboard/admin/orders", icon: ClipboardList },
       { label: "POS Terminal", href: "/dashboard/pos", icon: CreditCard },
+      { label: "Kitchen Display", href: "/dashboard/kds", icon: ClipboardList },
       { label: "All Users", href: "/dashboard/admin/users", icon: UserCheck },
       { label: "Staff", href: "/dashboard/admin/staff", icon: Users },
     ],

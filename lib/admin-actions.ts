@@ -33,13 +33,18 @@ import { requireStaffAction } from "@/lib/auth/require-staff"
 import { toStaffRoleValue } from "@/lib/auth/staff-roles"
 
 import { MAJH_EVENTS_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+import { activeBusiness } from "@/lib/business"
 
 // ── Menu Items ──
 
 export async function createMenuItem(formData: FormData) {
   const { supabase } = await requireStaffAction("manager")
+  // A menu belongs to a business (migration 110): the one the person is acting for.
+  const business = await activeBusiness(supabase)
+  if (!business) redirect(`/dashboard/admin/menu?error=${encodeURIComponent("Choose the business this item belongs to")}`)
 
   const item = {
+    tenant_id: business.tenantId,
     category_id: formData.get("category_id") as string,
     name: formData.get("name") as string,
     description: formData.get("description") as string,
@@ -60,7 +65,7 @@ export async function createMenuItem(formData: FormData) {
   const threshold = parseInt(formData.get("low_stock_threshold") as string) || 5
 
   await supabase.from("inventory").insert({
-    tenant_id: MAJH_EVENTS_TENANT_ID,
+    tenant_id: business.tenantId,
     menu_item_id: data.id,
     quantity_on_hand: qty,
     low_stock_threshold: threshold,
@@ -85,10 +90,15 @@ export async function updateMenuItem(formData: FormData) {
     is_featured: formData.get("is_featured") === "on",
   }
 
-  const { error } = await supabase.from("menu_items").update(updates).eq("id", id)
+  // .select() so a refused update is seen: RLS returns no rows instead of an error, and the
+  // old code redirected as if the new price had been saved.
+  const { data: saved, error } = await supabase.from("menu_items").update(updates).eq("id", id).select("id")
 
   if (error) {
     redirect(`/dashboard/admin/menu?error=${encodeURIComponent(error.message)}`)
+  }
+  if (!saved || saved.length === 0) {
+    redirect(`/dashboard/admin/menu?error=${encodeURIComponent("Not saved: you cannot change this business's menu (needs catalog permission for it).")}`)
   }
 
   revalidatePath("/dashboard/admin/menu")
@@ -111,13 +121,34 @@ export async function updateInventory(formData: FormData) {
   const menuItemId = formData.get("menu_item_id") as string
   const quantity = parseInt(formData.get("quantity_on_hand") as string)
   const threshold = parseInt(formData.get("low_stock_threshold") as string)
+  const priceText = (formData.get("price") as string | null)?.trim()
 
-  await supabase
+  const { data: saved, error } = await supabase
     .from("inventory")
-    .update({ quantity_on_hand: quantity, low_stock_threshold: threshold })
+    .update({ quantity_on_hand: quantity, low_stock_threshold: threshold, updated_at: new Date().toISOString() })
     .eq("menu_item_id", menuItemId)
+    .select("id")
+  if (error || !saved || saved.length === 0) {
+    redirect(`/dashboard/admin/inventory?error=${encodeURIComponent(error?.message ?? "Not saved: you cannot change this business's stock.")}`)
+  }
+
+  // The selling price lives on the menu item; changing it here changes it everywhere it is sold.
+  if (priceText) {
+    const priceCents = Math.round(parseFloat(priceText) * 100)
+    if (!Number.isFinite(priceCents) || priceCents < 0) {
+      redirect(`/dashboard/admin/inventory?error=${encodeURIComponent("Price must be a number of dollars, e.g. 4.50")}`)
+    }
+    const { data: priced, error: priceError } = await supabase
+      .from("menu_items").update({ price_cents: priceCents }).eq("id", menuItemId).select("id")
+    if (priceError || !priced || priced.length === 0) {
+      redirect(`/dashboard/admin/inventory?error=${encodeURIComponent(priceError?.message ?? "Stock saved, but the price was not: you cannot change this business's menu.")}`)
+    }
+  }
 
   revalidatePath("/dashboard/admin/inventory")
+  revalidatePath("/dashboard/admin/menu")
+  revalidatePath("/dashboard/pos")
+  redirect("/dashboard/admin/inventory?success=Saved")
 }
 
 // ── Orders ──
@@ -615,75 +646,25 @@ export async function submitOrganizerRequest(formData: FormData) {
 
 export async function createPosOrder(formData: FormData) {
   const { supabase } = await requireStaffAction("staff")
+  const business = await activeBusiness(supabase)
+  if (!business) return { error: "Choose the business this till belongs to" }
 
-  const itemsJson = formData.get("items") as string
-  const items: Array<{ id: string; quantity: number; price_cents: number }> = JSON.parse(itemsJson)
-  const paymentMethod = formData.get("payment_method") as string
-  const customerEmail = formData.get("customer_email") as string | null
-  const notes = formData.get("notes") as string | null
-
-  const subtotal = items.reduce((sum, i) => sum + i.price_cents * i.quantity, 0)
-  const total = subtotal
-
-  let customerId: string | null = null
-  if (customerEmail) {
-    const { data: users } = await createAdminClient().auth.admin.listUsers()
-    const found = users?.users?.find((u) => u.email === customerEmail)
-    customerId = found?.id ?? null
-  }
-
-  const { data: order, error } = await supabase
-    .from("orders")
-    .insert({
-      tenant_id: MAJH_EVENTS_TENANT_ID,
-      customer_id: customerId,
-      order_number: "",
-      status: "confirmed",
-      type: "in_store",
-      subtotal_cents: subtotal,
-      total_cents: total,
-      payment_method: paymentMethod,
-      payment_status: paymentMethod === "cash" ? "pending" : "pending",
-      notes,
-    })
-    .select()
-    .single()
-
-  if (error || !order) {
-    return { error: error?.message || "Failed to create order" }
-  }
-
-  const orderItems = items.map((i) => ({
-    order_id: order.id,
-    menu_item_id: i.id,
-    quantity: i.quantity,
-    unit_price_cents: i.price_cents,
-    total_cents: i.price_cents * i.quantity,
-  }))
-
-  await supabase.from("order_items").insert(withTenant(orderItems, MAJH_EVENTS_TENANT_ID))
-
-  for (const item of items) {
-    const { error: decrementError } = await supabase.rpc("decrement_inventory", {
-      item_id: item.id,
-      qty: item.quantity,
-    })
-    if (decrementError) {
-      const { data: inv } = await supabase
-        .from("inventory")
-        .select("quantity_on_hand")
-        .eq("menu_item_id", item.id)
-        .single()
-      if (inv) {
-        await supabase
-          .from("inventory")
-          .update({ quantity_on_hand: Math.max(0, inv.quantity_on_hand - item.quantity) })
-          .eq("menu_item_id", item.id)
-      }
-    }
-  }
+  // Only ids, quantities and notes come from the till. Prices, the order, its lines and the
+  // stock change are taken from the menu and recorded together by public.pos_place_order
+  // (migration 110), so a tampered price or a half-saved order is not possible.
+  const raw: Array<{ id: string; quantity: number; notes?: string }> = JSON.parse((formData.get("items") as string) || "[]")
+  const { data, error } = await supabase.rpc("pos_place_order", {
+    p_tenant: business.tenantId,
+    p_items: raw.map((i) => ({ menu_item_id: i.id, quantity: i.quantity, notes: i.notes ?? null })),
+    p_payment_method: (formData.get("payment_method") as string) || "cash",
+    p_customer_email: (formData.get("customer_email") as string) || null,
+    p_notes: (formData.get("notes") as string) || null,
+  })
+  if (error) return { error: error.message }
 
   revalidatePath("/dashboard/pos")
   revalidatePath("/dashboard/admin/orders")
   revalidatePath("/dashboard/admin/inventory")
+  revalidatePath("/dashboard/kds")
+  return { order: data as { order_id: string; order_number: string; total_cents: number } }
 }

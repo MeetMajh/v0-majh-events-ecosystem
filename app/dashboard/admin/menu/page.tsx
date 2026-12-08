@@ -4,16 +4,27 @@ import { formatCents } from "@/lib/format"
 import { deleteMenuItem } from "@/lib/admin-actions"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
+import { activeBusiness } from "@/lib/business"
+import { NoBusiness } from "@/components/business/no-business"
+import { BusinessSwitcher } from "@/components/business/business-switcher"
 import { Plus, Pencil, Trash2, Star } from "lucide-react"
 
-export default async function MenuAdminPage() {
+export default async function MenuAdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
+  const { error: saveError } = await searchParams
   await requireStaff("manager")
   const supabase = await createClient()
+  const business = await activeBusiness(supabase)
+  if (!business) return <NoBusiness what="the menu" />
 
-  const { data: categories } = await supabase.from("categories").select("*").order("sort_order")
+  const { data: categories } = await supabase.from("categories").select("*").eq("tenant_id", business.tenantId).order("sort_order")
   const { data: items } = await supabase
     .from("menu_items")
     .select("*, categories(name, slug)")
+    .eq("tenant_id", business.tenantId)
     .order("sort_order")
 
   return (
@@ -21,7 +32,9 @@ export default async function MenuAdminPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Menu Management</h1>
-          <p className="text-sm text-muted-foreground">{items?.length ?? 0} items across {categories?.length ?? 0} categories</p>
+          <p className="text-sm text-muted-foreground">{business.name} · {items?.length ?? 0} items across {categories?.length ?? 0} categories</p>
+          <BusinessSwitcher />
+          {saveError && <p className="mt-2 text-sm text-destructive">{saveError}</p>}
         </div>
         <Button asChild>
           <Link href="/dashboard/admin/menu/new">
