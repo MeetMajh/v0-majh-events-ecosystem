@@ -10,6 +10,7 @@ export type ApiErrorType =
   | "idempotency_error"
   | "insufficient_funds"
   | "validation_error"
+  | "conflict"
   | "internal_error"
 
 interface ApiError {
@@ -17,6 +18,7 @@ interface ApiError {
   message: string
   code?: string
   param?: string
+  details?: Record<string, unknown>
 }
 
 interface ApiErrorResponse {
@@ -32,6 +34,7 @@ const STATUS_CODES: Record<ApiErrorType, number> = {
   idempotency_error: 409,
   insufficient_funds: 402,
   validation_error: 422,
+  conflict: 409,
   internal_error: 500,
 }
 
@@ -44,6 +47,7 @@ export function apiError(
   options?: {
     code?: string
     param?: string
+    details?: Record<string, unknown>
     rateLimit?: RateLimitResult
   }
 ): NextResponse<ApiErrorResponse> {
@@ -61,6 +65,7 @@ export function apiError(
         message,
         ...(options?.code && { code: options.code }),
         ...(options?.param && { param: options.param }),
+        ...(options?.details && { details: options.details }),
       },
     },
     { status, headers }

@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { redirect, notFound } from "next/navigation"
 import { EventDetailView } from "@/components/ticketing/event-detail-view"
@@ -110,7 +111,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
         event={event}
         stats={stats}
         recentOrders={recentOrders || []}
-        checkIns={checkIns || []}
+        checkIns={(checkIns || []).map((c) => ({ ...c, ticket: one(c.ticket) }))}
         tenantId={membership.tenant_id}
         userRole={membership.role}
       />

@@ -1,5 +1,7 @@
 "use server"
 
+import { getUserPermissions } from "@/lib/authorization"
+import { STAFF_TIERS } from "@/lib/auth/require-staff"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -9,7 +11,8 @@ import { notifyTournamentRegistration } from "@/lib/notification-actions"
 // ── Types ──
 
 export type PhaseType = "swiss" | "single_elimination" | "double_elimination" | "round_robin"
-export type TournamentStatus = "draft" | "published" | "registration_closed" | "in_progress" | "complete" | "cancelled"
+// Matches the CHECK on public.tournaments.status.
+export type TournamentStatus = "draft" | "registration" | "in_progress" | "completed" | "cancelled"
 export type MatchStatus = "pending" | "in_progress" | "player1_reported" | "player2_reported" | "confirmed" | "disputed"
 export type RoundStatus = "pending" | "active" | "paused" | "complete"
 
@@ -34,21 +37,30 @@ export interface PlayerStanding {
 
 // ── Auth Helpers ──
 
-async function requireTournamentOrganizer(tournamentId: string) {
+type OrganizerAuth =
+  | { error: string }
+  | { supabase: Awaited<ReturnType<typeof createClient>>; userId: string; role: string | null }
+
+/*
+  Who may run a tournament: its creator, or staff at organizer tier or above.
+  The tier comes from getUserPermissions()/STAFF_TIERS, the same source as every
+  staff page and route. The old literal ["owner", "manager", "organizer"] never
+  matched the stored roles (PLATFORM_OWNER, TENANT_*), so platform owners were
+  refused on tournaments they had not created themselves.
+
+  The return type is declared so `"error" in auth` narrows: inferred, the success
+  branch carried `error?: undefined`, and every action's result type absorbed the
+  guard object (supabase client included).
+*/
+async function requireTournamentOrganizer(tournamentId: string): Promise<OrganizerAuth> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
 
-  // Check if staff with organizer permissions
-  const { data: staffRole } = await supabase
-    .from("staff_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .single()
+  const permissions = await getUserPermissions()
+  const role = permissions?.unifiedRole ?? null
+  const isStaff = !!permissions && (permissions.isPlatformLevel || STAFF_TIERS.organizer.includes(role ?? ""))
 
-  const isStaff = staffRole && ["owner", "manager", "organizer"].includes(staffRole.role)
-
-  // Check if tournament creator
   const { data: tournament } = await supabase
     .from("tournaments")
     .select("created_by")
@@ -61,7 +73,7 @@ async function requireTournamentOrganizer(tournamentId: string) {
     return { error: "Not authorized to manage this tournament" }
   }
 
-  return { supabase, userId: user.id, role: staffRole?.role }
+  return { supabase, userId: user.id, role }
 }
 
 // ── Tournament Phase Management ──
@@ -986,7 +998,6 @@ export async function updateTournamentStatus(tournamentId: string, status: Tourn
   // Create announcement for significant status changes
   const statusMessages: Record<string, string> = {
     registration: "Registration is now OPEN. New players can join the tournament.",
-    registration_closed: "Registration is now CLOSED. No new players can join.",
     in_progress: "The tournament is now IN PROGRESS.",
     cancelled: "The tournament has been CANCELLED.",
     completed: "The tournament has been marked as COMPLETE.",
@@ -3256,7 +3267,7 @@ export async function getDisputedMatches(tournamentId: string): Promise<{
   return {
     matches: matches?.map(m => ({
       id: m.id,
-      round_number: (m.tournament_rounds as { round_number: number })?.round_number ?? 0,
+      round_number: (Array.isArray(m.tournament_rounds) ? m.tournament_rounds[0] : m.tournament_rounds)?.round_number ?? 0,
       table_number: m.table_number ?? 0,
       player1_id: m.player1_id,
       player2_id: m.player2_id,

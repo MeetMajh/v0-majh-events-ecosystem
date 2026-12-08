@@ -90,7 +90,9 @@ export default function MediaModerationPage() {
 
   const handleModerate = async (mediaId: string, action: "approved" | "rejected") => {
     setActionLoading(mediaId)
-    const result = await moderateMedia(mediaId, action)
+    // moderateMedia takes "approve" | "reject" and treats anything else as a rejection,
+    // so passing the status name ("approved") made the Approve button reject the clip.
+    const result = await moderateMedia(mediaId, action === "approved" ? "approve" : "reject")
     if (result.success) {
       // Remove from list or update status
       setMedia(prev => 

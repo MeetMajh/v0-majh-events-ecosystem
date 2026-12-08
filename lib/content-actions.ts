@@ -135,9 +135,11 @@ export async function toggleArticleFeatured(id: string, featured: boolean) {
   return { success: true }
 }
 
-export async function deleteArticle(id: string) {
+export async function deleteArticle(id: string): Promise<{ success?: boolean; error?: string }> {
   const { supabase } = await requireStaffAction("manager")
-  await supabase.from("news_articles").delete().eq("id", id)
+  // The error was ignored, so the form said "Article deleted" even when the delete was refused.
+  const { error } = await supabase.from("news_articles").delete().eq("id", id)
+  if (error) return { error: error.message }
   revalidatePath("/news")
   revalidatePath("/dashboard/admin/news")
   return { success: true }

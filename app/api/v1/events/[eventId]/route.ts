@@ -48,7 +48,7 @@ export async function GET(
       .single()
 
     if (error || !event) {
-      return apiError("not_found", "Event not found", 404)
+      return apiError("resource_not_found", "Event not found", { code: "not_found" })
     }
 
     // Get event stats
@@ -57,9 +57,7 @@ export async function GET(
     return apiSuccess({
       ...event,
       stats,
-    }, {
-      "X-RateLimit-Remaining": rateLimitResult.remaining.toString(),
-    })
+    }, { rateLimit: rateLimitResult })
   } catch (error) {
     console.error("[API] Event GET error:", error)
     return apiError("internal_error", "An unexpected error occurred")
@@ -78,7 +76,7 @@ export async function PATCH(
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const supabase = await createClient()
@@ -93,7 +91,7 @@ export async function PATCH(
       .single()
 
     if (!existing) {
-      return apiError("not_found", "Event not found", 404)
+      return apiError("resource_not_found", "Event not found", { code: "not_found" })
     }
 
     const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() }
@@ -124,7 +122,7 @@ export async function PATCH(
       .single()
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     return apiSuccess(event)
@@ -146,7 +144,7 @@ export async function DELETE(
     }
 
     if (!authResult.scopes?.includes("write")) {
-      return apiError("permission_denied", "API key does not have write permission", 403)
+      return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
     const supabase = await createClient()
@@ -159,7 +157,7 @@ export async function DELETE(
       .in("status", ["valid", "checked_in"])
 
     if (soldTickets && soldTickets > 0) {
-      return apiError("conflict", "Cannot delete event with sold tickets. Cancel tickets first.", 409)
+      return apiError("conflict", "Cannot delete event with sold tickets. Cancel tickets first.")
     }
 
     const { error } = await supabase
@@ -169,7 +167,7 @@ export async function DELETE(
       .eq("tenant_id", authResult.tenant_id)
 
     if (error) {
-      return apiError("database_error", error.message, 500)
+      return apiError("internal_error", error.message, { code: "database_error" })
     }
 
     return apiSuccess({ deleted: true, id: eventId })

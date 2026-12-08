@@ -72,7 +72,19 @@ interface UsageBillingDashboardProps {
   invoices: Invoice[]
 }
 
-const PLANS = [
+/** What the page shows for a plan: dollars per month (null = custom) and optional limits. */
+type DisplayPlan = {
+  name: string
+  slug: string
+  price: number | null
+  features: string[]
+  popular?: boolean
+  max_api_calls?: number
+  max_events?: number
+  max_users?: number
+}
+
+const PLANS: DisplayPlan[] = [
   {
     name: "Free",
     slug: "free",
@@ -108,7 +120,19 @@ export function UsageBillingDashboard({
   invoices,
 }: UsageBillingDashboardProps) {
   const currentTier = tenant?.subscription_tier || "free"
-  const currentPlan = plan || PLANS.find(p => p.slug === currentTier) || PLANS[0]
+  // The plan row from the database is in cents with its limits; the built-in list is in dollars.
+  // Before this conversion a database plan had no `price`, so every paid plan read "Custom".
+  const currentPlan: DisplayPlan = plan
+    ? {
+        name: plan.name,
+        slug: plan.slug,
+        price: plan.price_monthly_cents / 100,
+        features: plan.features,
+        max_api_calls: plan.max_api_calls,
+        max_events: plan.max_events,
+        max_users: plan.max_users,
+      }
+    : PLANS.find((p) => p.slug === currentTier) || PLANS[0]
 
   const maxApiCalls = tenant?.max_api_calls || currentPlan.max_api_calls || 1000
   const maxEvents = tenant?.max_events || currentPlan.max_events || 5

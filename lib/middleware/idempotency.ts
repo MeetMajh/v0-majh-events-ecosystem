@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 
 export interface IdempotencyResult {
@@ -42,6 +43,17 @@ export async function checkIdempotency(
       body: data.response_body,
     },
   }
+}
+
+/**
+ * The stored response, sent again for a retried request with the same
+ * Idempotency-Key, marked so the caller can tell it is a replay.
+ */
+export function replayIdempotent(result: IdempotencyResult): NextResponse {
+  return NextResponse.json(result.response?.body ?? null, {
+    status: result.response?.status ?? 200,
+    headers: { "Idempotent-Replayed": "true" },
+  })
 }
 
 /**

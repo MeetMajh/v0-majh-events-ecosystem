@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
 import { OrganizerFinancialDashboard } from "@/components/organizer/financial-dashboard"
@@ -72,7 +73,7 @@ export default async function OrganizerFinancialsPage() {
     <OrganizerFinancialDashboard
       dashboardData={dashboardData}
       liabilityData={liabilityData}
-      payoutRequests={payoutRequests ?? []}
+      payoutRequests={(payoutRequests ?? []).map((p) => ({ ...p, tournaments: one(p.tournaments) }))}
       disputes={disputes ?? []}
       profile={profile}
       dashboardError={dashboardError?.message}

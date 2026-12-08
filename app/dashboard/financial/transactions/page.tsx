@@ -1,3 +1,4 @@
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { TransactionsTable } from "@/components/financial/transactions-table"
@@ -57,7 +58,7 @@ export default async function TransactionsPage() {
 
   return (
     <TransactionsTable 
-      transactions={transactions || []} 
+      transactions={(transactions || []).map((t) => ({ ...t, ledger_entries: (t.ledger_entries ?? []).map((e) => ({ ...e, ledger_accounts: one(e.ledger_accounts) })) }))} 
       userId={user.id}
       tenantId={membership.tenant_id}
     />

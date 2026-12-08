@@ -345,12 +345,12 @@ export function RealtimeAlertsPanel({ tenantId }: RealtimeAlertsPanelProps) {
                               </div>
                               {alert.metadata && Object.keys(alert.metadata).length > 0 && (
                                 <div className="mt-2 p-2 bg-background/50 rounded text-xs font-mono">
-                                  {alert.metadata.amount_cents && (
+                                  {alert.metadata.amount_cents != null && (
                                     <span className="mr-3">
                                       Amount: ${(Number(alert.metadata.amount_cents) / 100).toFixed(2)}
                                     </span>
                                   )}
-                                  {alert.metadata.fraud_score && (
+                                  {alert.metadata.fraud_score != null && (
                                     <span className="mr-3">
                                       Fraud Score: {String(alert.metadata.fraud_score)}
                                     </span>

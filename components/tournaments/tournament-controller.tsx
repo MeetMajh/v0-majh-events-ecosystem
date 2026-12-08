@@ -172,6 +172,11 @@ currentRound: {
       player1_wins: number | null
       player2_wins: number | null
       winner_id: string | null
+      draws?: number | null
+      is_feature_match?: boolean | null
+      dispute_reason?: string | null
+      reported_player1_draws?: number | null
+      reported_player2_draws?: number | null
       player1: { id: string; display_name: string; avatar_url: string | null } | null
       player2: { id: string; display_name: string; avatar_url: string | null } | null
     }>
@@ -196,6 +201,11 @@ currentRound: {
       loser_id: string | null
       reported_player1_wins: number | null
       reported_player2_wins: number | null
+      draws?: number | null
+      is_feature_match?: boolean | null
+      dispute_reason?: string | null
+      reported_player1_draws?: number | null
+      reported_player2_draws?: number | null
       player1: { id: string; display_name: string; avatar_url: string | null } | null
       player2: { id: string; display_name: string; avatar_url: string | null } | null
     }>
@@ -606,11 +616,6 @@ const handleAddPlayer = () => {
   if ("error" in result) {
   toast.error(result.error)
   // Don't close dialog on error so user can retry
-  } else if ("isPreregistration" in result && result.isPreregistration) {
-  toast.success(result.message || `Preregistration created for ${newPlayerEmail}`)
-  setNewPlayerEmail("")
-  setShowAddPlayerDialog(false)
-  router.refresh()
   } else {
   toast.success(`${result.playerName} added to tournament!`)
   setNewPlayerEmail("")
@@ -761,23 +766,14 @@ const handleAddPlayer = () => {
                   })}>
                     Draft
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => startTransition(async () => {
-                    await updateTournamentStatus(tournament.id, "published")
-                    router.refresh()
-                  })}>
-                    Published / Registration Open
-                  </DropdownMenuItem>
+                  {/* public.tournaments.status allows draft | registration | in_progress | completed | cancelled.
+                      "Published" and "Registration closed" were offered here but the database refuses them,
+                      so those clicks silently did nothing. */}
                   <DropdownMenuItem onClick={() => startTransition(async () => {
                     await updateTournamentStatus(tournament.id, "registration")
                     router.refresh()
                   })}>
-                    Registration (Re-open)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => startTransition(async () => {
-                    await updateTournamentStatus(tournament.id, "registration_closed")
-                    router.refresh()
-                  })}>
-                    Registration Closed
+                    Registration Open
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => startTransition(async () => {

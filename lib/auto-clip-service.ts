@@ -1,5 +1,6 @@
 "use server"
 
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -314,8 +315,8 @@ export async function publishClipFromJob(job: ClipJob): Promise<ClipGenerationRe
   // Generate title based on highlight type
   let title = "Highlight"
   if (match) {
-    const p1 = match.player1?.display_name || "Player 1"
-    const p2 = match.player2?.display_name || "Player 2"
+    const p1 = one(match.player1)?.display_name || "Player 1"
+    const p2 = one(match.player2)?.display_name || "Player 2"
     
     switch (job.highlight_type) {
       case "clutch_moment":
@@ -336,7 +337,7 @@ export async function publishClipFromJob(job: ClipJob): Promise<ClipGenerationRe
   const { data: clip, error } = await supabase
     .from("player_media")
     .insert({
-      player_id: match?.player1?.id || null,
+      player_id: one(match?.player1)?.id || null,
       title,
       media_type: "clip",
       media_url: job.output_url,
@@ -369,7 +370,7 @@ export async function publishClipFromJob(job: ClipJob): Promise<ClipGenerationRe
     .eq("id", job.id)
   
   // Send notifications to followers
-  await notifyFollowersOfHighlight(match?.player1?.id, clip.id, title)
+  await notifyFollowersOfHighlight(one(match?.player1)?.id, clip.id, title)
   
   return { success: true, clipId: clip.id, jobId: job.id }
 }

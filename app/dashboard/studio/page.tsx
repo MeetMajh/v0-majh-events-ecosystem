@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, Suspense } from "react"
 import useSWR from "swr"
-import { ErrorBoundary } from "react-error-boundary"
+import { ErrorBoundary, type FallbackProps } from "react-error-boundary"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -78,12 +78,13 @@ const fetcher = (url: string) => fetch(url).then(res => res.json())
 type StreamSource = "screen" | "camera" | "both"
 type LayoutType = "fullscreen" | "picture_in_picture" | "side_by_side"
 
-function StudioErrorFallback({ error, resetErrorBoundary }: { error: Error; resetErrorBoundary: () => void }) {
+// react-error-boundary v6 passes `error: unknown` (anything can be thrown).
+function StudioErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center">
       <div className="text-center max-w-md mx-auto p-6">
         <h2 className="text-2xl font-bold mb-4">Something went wrong</h2>
-        <p className="text-muted-foreground mb-4">{error.message || "An error occurred loading MAJH Studio"}</p>
+        <p className="text-muted-foreground mb-4">{(error instanceof Error && error.message) || "An error occurred loading MAJH Studio"}</p>
         <Button onClick={resetErrorBoundary}>Try Again</Button>
       </div>
     </div>
@@ -418,6 +419,8 @@ function MajhStudioContent() {
         return
       }
     }
+
+    if (!currentSession) return
 
     // Now start the stream
     try {

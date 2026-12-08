@@ -105,48 +105,26 @@ export async function approveWithdrawal(withdrawalId: string) {
 export async function rejectWithdrawal(withdrawalId: string, reason: string) {
   const { supabase, userId } = await requireStaffAction("manager")
 
-  const { data: withdrawal } = await supabase
-    .from("financial_transactions")
-    .select("*")
-    .eq("id", withdrawalId)
-    .eq("type", "withdrawal")
-    .eq("status", "pending")
-    .single()
+  /*
+    public.reject_withdrawal does the whole thing in one transaction: locks the
+    withdrawal, marks it rejected, returns the money to the wallet, records the
+    refund transaction and the audit entry. The previous version marked the
+    withdrawal failed and then called `supabase.sql`, which does not exist, so it
+    threw before the funds were returned.
+  */
+  const { data, error } = await supabase.rpc("reject_withdrawal", {
+    p_withdrawal_id: withdrawalId,
+    p_admin_id: userId,
+    p_reason: reason,
+  })
 
-  if (!withdrawal) throw new Error("Withdrawal not found")
-
-  await supabase
-    .from("financial_transactions")
-    .update({
-      status: "failed",
-      description: `Rejected: ${reason}`,
-    })
-    .eq("id", withdrawalId)
-
-  // Return funds to wallet
-  await supabase
-    .from("wallets")
-    .update({
-      balance_cents: supabase.sql`balance_cents + ${Math.abs(withdrawal.amount_cents)}`,
-    })
-    .eq("user_id", withdrawal.user_id)
-
-  await supabase
-    .from("reconciliation_audit_log")
-    .insert({
-      action_type: "withdrawal_rejected",
-      target_type: "transaction",
-      target_id: withdrawalId,
-      user_id: withdrawal.user_id,
-      performed_by: userId,
-      amount_cents: withdrawal.amount_cents,
-      reason,
-      status: "completed",
-    })
+  if (error) throw new Error(error.message)
+  const result = data as { success: boolean; error?: string; refunded_amount?: number; new_balance?: number }
+  if (!result?.success) throw new Error(result?.error || "Withdrawal could not be rejected")
 
   revalidatePath("/dashboard/admin/control-panel/withdrawals")
 
-  return { success: true }
+  return { success: true, refundedCents: result.refunded_amount, newBalanceCents: result.new_balance }
 }
 
 export async function releaseEscrow(escrowId: string) {

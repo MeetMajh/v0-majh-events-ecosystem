@@ -56,7 +56,9 @@ function formatViews(count: number): string {
   return count.toString()
 }
 
-function getMediaTypeConfig(type: MediaType) {
+// media_type is free text in the database; an unknown value used to return undefined
+// and crash the card on `typeConfig.icon`.
+function getMediaTypeConfig(type: MediaType | string) {
   switch (type) {
     case "clip":
       return { label: "Clip", icon: Play, color: "bg-purple-500/20 text-purple-400" }
@@ -68,6 +70,8 @@ function getMediaTypeConfig(type: MediaType) {
       return { label: "Full Match", icon: Trophy, color: "bg-emerald-500/20 text-emerald-400" }
     case "tutorial":
       return { label: "Tutorial", icon: Gamepad2, color: "bg-cyan-500/20 text-cyan-400" }
+    default:
+      return { label: "Media", icon: Play, color: "bg-muted text-muted-foreground" }
   }
 }
 

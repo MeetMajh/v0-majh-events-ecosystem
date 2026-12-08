@@ -1,5 +1,6 @@
 "use server"
 
+import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -115,9 +116,9 @@ export async function getColdStartFeed(
     feed.push(...trendingClips.map(c => ({
       ...c,
       creator: {
-        id: c.player?.id || "",
-        display_name: c.player?.gamertag || "Unknown",
-        avatar_url: c.player?.avatar_url || null,
+        id: one(c.player)?.id || "",
+        display_name: one(c.player)?.gamertag || "Unknown",
+        avatar_url: one(c.player)?.avatar_url || null,
       }
     })))
   }
@@ -151,9 +152,9 @@ export async function getColdStartFeed(
       .map(c => ({
         ...c,
         creator: {
-          id: c.player?.id || "",
-          display_name: c.player?.gamertag || "Unknown",
-          avatar_url: c.player?.avatar_url || null,
+          id: one(c.player)?.id || "",
+          display_name: one(c.player)?.gamertag || "Unknown",
+          avatar_url: one(c.player)?.avatar_url || null,
         }
       })))
   }
@@ -186,9 +187,9 @@ export async function getColdStartFeed(
       .map(c => ({
         ...c,
         creator: {
-          id: c.player?.id || "",
-          display_name: c.player?.gamertag || "Unknown",
-          avatar_url: c.player?.avatar_url || null,
+          id: one(c.player)?.id || "",
+          display_name: one(c.player)?.gamertag || "Unknown",
+          avatar_url: one(c.player)?.avatar_url || null,
         }
       })))
   }
@@ -216,9 +217,9 @@ export async function getColdStartFeed(
       .map(c => ({
         ...c,
         creator: {
-          id: c.player?.id || "",
-          display_name: c.player?.gamertag || "Unknown",
-          avatar_url: c.player?.avatar_url || null,
+          id: one(c.player)?.id || "",
+          display_name: one(c.player)?.gamertag || "Unknown",
+          avatar_url: one(c.player)?.avatar_url || null,
         }
       }))
     feed.push(...shuffled)

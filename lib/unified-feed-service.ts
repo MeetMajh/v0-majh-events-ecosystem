@@ -148,9 +148,9 @@ export async function getUnifiedFeed(options: FeedOptions = {}): Promise<FeedRes
 
   // Merge and score all content
   const allContent: UnifiedFeedItem[] = [
-    ...clips.map(c => transformClip(c)),
-    ...liveMatches.map(m => transformLiveMatch(m)),
-    ...vods.map(v => transformVod(v)),
+    ...clips.map((c: unknown) => transformClip(c)),
+    ...liveMatches.map((m: unknown) => transformLiveMatch(m)),
+    ...vods.map((v: unknown) => transformVod(v)),
   ]
 
   // Score and rank

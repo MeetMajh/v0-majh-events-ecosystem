@@ -1,5 +1,6 @@
 "use server"
 
+import { one } from "@/lib/supabase/one"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { createNotification, NotificationType } from "@/lib/notification-actions"
 
@@ -423,8 +424,8 @@ export async function notifyRelevantUsersOfLiveContent(
 
   if (!match) return
 
-  const title = `Live: ${match.player1?.first_name || "Player 1"} vs ${match.player2?.first_name || "Player 2"}`
-  const body = match.tournaments?.name || "Watch now!"
+  const title = `Live: ${one(match.player1)?.first_name || "Player 1"} vs ${one(match.player2)?.first_name || "Player 2"}`
+  const body = one(match.tournaments)?.name || "Watch now!"
 
   const notifications = interestedUsers.map((u: any) => ({
     user_id: u.user_id,

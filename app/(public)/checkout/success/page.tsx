@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { CheckCircle, Calendar, Home, User, Package, Receipt } from "lucide-react"
 import Link from "next/link"
-import Image from "next/image"
 import { IMAGES } from "@/lib/images"
 import { stripe } from "@/lib/stripe"
 import { redirect } from "next/navigation"
@@ -64,13 +63,10 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
       <header className="border-b bg-card">
         <div className="container mx-auto flex items-center justify-between px-4 py-4">
           <Link href="/" className="flex items-center gap-3">
-            <Image
-              src={IMAGES.logo}
-              alt="CARBARDMV"
-              width={40}
-              height={40}
-              className="rounded-lg"
-            />
+            {/* No Car Bar image logo exists yet (IMAGES has no "logo"); a missing src made next/image throw. */}
+            <span aria-hidden className="flex items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground" style={{ width: 40, height: 40 }}>
+              CB
+            </span>
             <span className="text-xl font-bold">CARBARDMV</span>
           </Link>
         </div>

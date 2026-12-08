@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { getUserRole } from "@/lib/roles"
+import { requireStaff } from "@/lib/auth/require-staff"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -28,10 +28,9 @@ export default async function ReportsPage() {
 
   if (!user) redirect("/sign-in")
 
-  const role = await getUserRole(user.id)
-  if (role !== "admin" && role !== "staff" && role !== "owner" && role !== "manager") {
-    redirect("/dashboard")
-  }
+  // Same gate as the other Car Bar pages. getUserRole() takes no argument and only
+  // ever returns owner/manager/staff, so the old "admin" branch could never match.
+  await requireStaff("staff")
 
   // Fetch all data for reports
   const [bookingsRes, cateringRes, rentalsRes, clientsRes, proposalsRes, invoicesRes, staffRes] = await Promise.all([
@@ -90,10 +89,10 @@ export default async function ReportsPage() {
   const monthlyData = generateMonthlyData(bookings, catering, rentals)
 
   // Bookings by status for pie chart
-  const bookingsByStatus = bookings.reduce((acc, b) => {
+  const bookingsByStatus = bookings.reduce<Record<string, number>>((acc, b) => {
     acc[b.status] = (acc[b.status] || 0) + 1
     return acc
-  }, {} as Record<string, number>)
+  }, {})
 
   // Customer LTV stats
   const avgLtv = clients.length > 0

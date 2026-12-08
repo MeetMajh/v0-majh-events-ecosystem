@@ -3,7 +3,10 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
-async function requireTournamentOrganizer(tournamentId: string) {
+// Declared so `"error" in auth` narrows (see lib/tournament-controller-actions.ts).
+type OrganizerAuth = { error: string } | { supabase: ReturnType<typeof createAdminClient>; userId: string }
+
+async function requireTournamentOrganizer(tournamentId: string): Promise<OrganizerAuth> {
   const supabase = await createClient()
   const adminClient = createAdminClient()
   

@@ -97,7 +97,8 @@ Respond with your analysis.`
       }),
     })
 
-    return result.object
+    // AI SDK v6: the parsed object is `output` (`object` was undefined, so every check failed)
+    return result.output
   } catch (error) {
     console.error("[Content Moderation] AI analysis error:", error)
     // Default to requiring manual review on error

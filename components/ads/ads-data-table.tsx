@@ -124,13 +124,16 @@ export function AdsDataTable({ type, data, parentFilter }: AdsDataTableProps) {
 
     startTransition(async () => {
       const ids = Array.from(selectedIds)
-      
+      // The table is ad_sets; this view calls its tab "adsets". Passing "adsets" through
+      // asked for a table that does not exist, so bulk actions on ad sets did nothing.
+      const table = type === "adsets" ? "ad_sets" : type
+
       if (action === "pause") {
-        await bulkUpdateStatus(type, ids, "paused")
+        await bulkUpdateStatus(table, ids, "paused")
       } else if (action === "activate") {
-        await bulkUpdateStatus(type, ids, "active")
+        await bulkUpdateStatus(table, ids, "active")
       } else if (action === "delete") {
-        await bulkDelete(type, ids)
+        await bulkDelete(table, ids)
       }
       
       setSelectedIds(new Set())

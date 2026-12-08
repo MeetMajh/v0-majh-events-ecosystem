@@ -90,7 +90,7 @@ export interface CreatorEarning {
   id: string
   user_id: string
   revenue_event_id: string
-  earning_type: "ad_revenue" | "sponsorship" | "subscription" | "tip" | "prize"
+  earning_type: "ad_revenue" | "sponsorship" | "subscription" | "tip" | "prize" | "tournament_entry"
   gross_amount_cents: number
   platform_fee_cents: number
   net_amount_cents: number
@@ -142,7 +142,7 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.creator_id,
           role: "creator",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.creator),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.clip_ad.creator),
         })
       }
       break
@@ -153,7 +153,7 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.creator_id,
           role: "streamer",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.streamer),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.stream_ad.streamer),
         })
       }
       break
@@ -164,14 +164,14 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.organizer_id,
           role: "organizer",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.organizer),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.tournament_ad.organizer),
         })
       }
       
       // Split among featured players
       if (event.context.player_ids?.length) {
         const perPlayerAmount = Math.floor(
-          (event.net_amount_cents * splitConfig.featured_players) / event.context.player_ids.length
+          (event.net_amount_cents * REVENUE_SPLIT_CONFIGS.tournament_ad.featured_players) / event.context.player_ids.length
         )
         for (const playerId of event.context.player_ids) {
           distributions.push({
@@ -189,7 +189,7 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.organizer_id,
           role: "organizer",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.organizer),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.feature_match_ad.organizer),
         })
       }
       
@@ -197,14 +197,14 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.caster_id,
           role: "caster",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.caster),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.feature_match_ad.caster),
         })
       }
       
       // Split among players
       if (event.context.player_ids?.length) {
         const perPlayerAmount = Math.floor(
-          (event.net_amount_cents * splitConfig.players) / event.context.player_ids.length
+          (event.net_amount_cents * REVENUE_SPLIT_CONFIGS.feature_match_ad.players) / event.context.player_ids.length
         )
         for (const playerId of event.context.player_ids) {
           distributions.push({
@@ -222,7 +222,7 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.organizer_id,
           role: "organizer",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.organizer),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.sponsorship.organizer),
         })
       }
       // Prize pool portion handled separately
@@ -234,7 +234,7 @@ export async function processRevenueEvent(event: RevenueEvent) {
         distributions.push({
           user_id: event.context.creator_id,
           role: "creator",
-          amount_cents: Math.floor(event.net_amount_cents * splitConfig.creator),
+          amount_cents: Math.floor(event.net_amount_cents * REVENUE_SPLIT_CONFIGS.creator_subscription.creator),
         })
       }
       break

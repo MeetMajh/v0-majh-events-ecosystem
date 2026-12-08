@@ -168,7 +168,8 @@ export default function CreateClipPage() {
         storagePath: uploadResult.storagePath,
         gameId: gameId || undefined,
         visibility,
-        tags: tags.length > 0 ? tags : undefined,
+        // player_media has no tags column and createMedia() takes none, so tags were
+        // dropped silently; they stay in the form until a column exists to keep them.
       })
 
       setUploadProgress(100)

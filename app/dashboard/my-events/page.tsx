@@ -1,5 +1,6 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { cn } from "@/lib/utils"
+import { one } from "@/lib/supabase/one"
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -34,6 +35,10 @@ async function getMyEvents(userId: string) {
         player1_id,
         player2_id,
         winner_id,
+        is_bye,
+        player1_wins,
+        player2_wins,
+        draws,
         tournament_rounds (round_number, status)
       `)
       .or(`player1_id.eq.${userId},player2_id.eq.${userId}`)
@@ -52,7 +57,7 @@ async function getMyEvents(userId: string) {
       .select(`
         *,
         tournaments (
-          id, name, slug, status, start_date, end_date, game_id
+          id, name, slug, status, start_date, end_date, game_id, games (name)
         )
       `)
       .eq("user_id", userId)
@@ -87,7 +92,7 @@ async function getMyEvents(userId: string) {
     tournamentIdsFromMatches.length > 0
       ? adminClient
           .from("tournaments")
-          .select(`id, name, slug, status, start_date, end_date, game_id`)
+          .select(`id, name, slug, status, start_date, end_date, game_id, games (name)`)
           .in("id", tournamentIdsFromMatches)
           .order("start_date", { ascending: false })
       : Promise.resolve({ data: [] })
@@ -330,12 +335,14 @@ export default async function MyEventsPage() {
                         <p className="font-semibold text-foreground">{reg.tournaments?.name}</p>
                         <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                           <Badge variant="outline" className="text-[10px]">
-                            {reg.tournaments?.games?.name}
+                            {one(reg.tournaments?.games)?.name}
                           </Badge>
-                          <span className="flex items-center gap-1">
-                            <MapPin className="h-3 w-3" />
-                            {reg.tournaments?.venue_name || reg.tournaments?.location || "TBA"}
-                          </span>
+                          {reg.tournaments?.start_date && (
+                            <span className="flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              {new Date(reg.tournaments.start_date).toLocaleDateString()}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -379,7 +386,7 @@ export default async function MyEventsPage() {
                         <p className="font-semibold text-foreground">{reg.tournaments?.name}</p>
                         <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                           <Badge variant="outline" className="text-[10px]">
-                            {reg.tournaments?.games?.name}
+                            {one(reg.tournaments?.games)?.name}
                           </Badge>
                           {reg.tournaments?.start_date && (
                             <span className="flex items-center gap-1">
@@ -438,7 +445,7 @@ export default async function MyEventsPage() {
                         <p className="font-semibold text-foreground">{reg.tournaments?.name}</p>
                         <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                           <Badge variant="outline" className="text-[10px]">
-                            {reg.tournaments?.games?.name}
+                            {one(reg.tournaments?.games)?.name}
                           </Badge>
                           <Badge variant={
                             reg.tournaments?.status === "in_progress" ? "default" :
@@ -512,7 +519,7 @@ export default async function MyEventsPage() {
                           <div>
                             <p className="text-sm font-medium">vs {opponentName}</p>
                             <p className="text-xs text-muted-foreground">
-                              Round {match.tournament_rounds?.round_number}
+                              Round {one(match.tournament_rounds)?.round_number}
                             </p>
                           </div>
                         </div>

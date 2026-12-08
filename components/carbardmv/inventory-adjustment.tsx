@@ -55,12 +55,9 @@ export function InventoryAdjustment({ item }: { item: InventoryItem }) {
       qty = -qty
     }
 
-    const result = await adjustInventoryStock({
-      item_id: item.id,
-      change_qty: qty,
-      reason: reason as "restock" | "used" | "waste" | "adjustment" | "returned",
-      notes: notes || undefined,
-    })
+    // adjustInventoryStock(itemId, changeQty, reason, notes?). It was called with one object,
+    // which the inventory log received as the item id, so every adjustment was refused.
+    const result = await adjustInventoryStock(item.id, qty, reason, notes || undefined)
 
     if (result.error) {
       toast.error(result.error)

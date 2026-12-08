@@ -32,6 +32,16 @@ export interface StreamSession {
   multistream_enabled: boolean
   chat_enabled: boolean
   clips_enabled: boolean
+  // Also on public.stream_sessions (newer columns used by the watch page).
+  host_id?: string | null
+  viewer_count?: number | null
+  allow_chat?: boolean | null
+  allow_clips?: boolean | null
+  room_name?: string | null
+  mux_stream_id?: string | null
+  mux_playback_id?: string | null
+  mux_asset_id?: string | null
+  rtmp_url?: string | null
   host?: {
     id: string
     display_name: string

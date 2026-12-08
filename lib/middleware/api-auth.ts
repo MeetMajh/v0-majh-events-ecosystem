@@ -6,6 +6,8 @@ export interface ApiAuthResult {
   api_key_id: string
   environment: "test" | "live"
   scopes: string[]
+  /** The user who created the key: accountable for what it does (migration 104). */
+  created_by?: string | null
   error?: string
 }
 
@@ -75,6 +77,7 @@ export async function validateApiKey(req: Request): Promise<ApiAuthResult> {
     api_key_id: data.api_key_id,
     environment: data.environment,
     scopes: data.scopes || ["read", "write"],
+    created_by: data.created_by ?? null,
   }
 }
 
