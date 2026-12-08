@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { uploadMediaFile, createMedia } from "@/lib/media-actions"
+import { setContentTags } from "@/lib/tag-actions"
 import { getGames } from "@/lib/esports-actions"
 import { MobileNavSpacer } from "@/components/esports/mobile-nav"
 import { VideoCropper, type Area } from "@/components/editor/video-cropper"
@@ -168,9 +169,13 @@ export default function CreateClipPage() {
         storagePath: uploadResult.storagePath,
         gameId: gameId || undefined,
         visibility,
-        // player_media has no tags column and createMedia() takes none, so tags were
-        // dropped silently; they stay in the form until a column exists to keep them.
       })
+
+      // Tags live in the platform tag tables (migration 106). A tag failure does not lose the clip.
+      if (!createResult.error && createResult.media?.id && tags.length > 0) {
+        const tagged = await setContentTags("player_media", createResult.media.id, tags)
+        if (tagged.error) console.warn("Tags were not saved:", tagged.error)
+      }
 
       setUploadProgress(100)
 

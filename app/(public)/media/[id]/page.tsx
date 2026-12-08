@@ -26,6 +26,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { cn } from "@/lib/utils"
+import { getContentTags, type ContentTag } from "@/lib/tag-actions"
 import { useToast } from "@/hooks/use-toast"
 import {
   Play,
@@ -69,6 +70,7 @@ export default function MediaWatchPage() {
   const mediaId = params.id as string
   
   const [media, setMedia] = useState<PlayerMedia | null>(null)
+  const [tags, setTags] = useState<ContentTag[]>([])
   const [loading, setLoading] = useState(true)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   
@@ -118,6 +120,7 @@ export default function MediaWatchPage() {
         setUserReaction(ur)
         
         // Get comments
+        getContentTags("player_media", mediaId).then(setTags).catch(() => setTags([]))
         const commentsData = await getMediaComments(mediaId)
         setComments(commentsData)
         
@@ -403,6 +406,14 @@ export default function MediaWatchPage() {
                   </>
                 )}
                 
+                {tags.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {tags.map((t) => (
+                      <Badge key={t.slug} variant="secondary">#{t.label}</Badge>
+                    ))}
+                  </div>
+                )}
+
                 {/* Context badges */}
                 {(media.tournament || media.match_id) && (
                   <>
