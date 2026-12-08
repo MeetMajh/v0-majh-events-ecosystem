@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { validateApiKey } from "@/lib/middleware/api-auth"
 import { checkIdempotency, replayIdempotent, storeIdempotentResponse } from "@/lib/middleware/idempotency"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
@@ -31,7 +30,7 @@ export async function POST(
       }
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
     const body = await req.json()
 
     const { amount_cents, reason } = body

@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
 // In-memory store for rate limiting (upgrade to Redis/Upstash for production)
 const memoryStore = new Map<string, { count: number; resetAt: number }>()
@@ -93,7 +93,7 @@ export async function rateLimitPersistent(
   endpoint: string,
   limit: number = 10
 ): Promise<RateLimitResult> {
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const now = new Date()
   const windowStart = new Date(now.getTime() - 60000) // 1 minute ago
 

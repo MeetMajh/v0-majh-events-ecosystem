@@ -1,4 +1,3 @@
-import { createClient } from "@/lib/supabase/server"
 import { validateApiKey, hasScope } from "@/lib/middleware/api-auth"
 import { rateLimit } from "@/lib/middleware/rate-limit"
 import { checkIdempotency, storeIdempotency, logApiRequest } from "@/lib/middleware/idempotency"
@@ -34,7 +33,7 @@ export async function GET(req: Request) {
     const type = url.searchParams.get("type") // deposit, withdrawal, etc.
 
     // 5. Fetch transactions from ledger
-    const supabase = await createClient()
+    const supabase = auth.db!
     let query = supabase
       .from("ledger_transactions")
       .select(`
@@ -128,7 +127,7 @@ export async function POST(req: Request) {
     }
 
     // 6. Process transaction based on type
-    const supabase = await createClient()
+    const supabase = auth.db!
     let result
 
     switch (type) {

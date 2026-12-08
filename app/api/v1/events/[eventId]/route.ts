@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { validateApiKey } from "@/lib/middleware/api-auth"
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
@@ -20,7 +19,7 @@ export async function GET(
       return apiError("rate_limit_exceeded", "Rate limit exceeded")
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
 
     const { data: event, error } = await supabase
       .from("events")
@@ -79,7 +78,7 @@ export async function PATCH(
       return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
     const body = await req.json()
 
     // Validate event belongs to tenant
@@ -147,7 +146,7 @@ export async function DELETE(
       return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
 
     // Check for sold tickets
     const { count: soldTickets } = await supabase

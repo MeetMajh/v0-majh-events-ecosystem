@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export interface IdempotencyResult {
   found: boolean
@@ -23,7 +23,7 @@ export async function checkIdempotency(
     return { found: false }
   }
 
-  const supabase = await createClient()
+  const supabase = createAdminClient()
 
   const { data, error } = await supabase
     .from("api_request_log")
@@ -75,7 +75,7 @@ export async function storeIdempotency(
     return // No idempotency key, nothing to store
   }
 
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const url = new URL(req.url)
 
   await supabase.from("api_request_log").insert({
@@ -107,7 +107,7 @@ export async function logApiRequest(
   responseStatus: number,
   durationMs: number
 ): Promise<void> {
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const url = new URL(req.url)
 
   await supabase.from("api_request_log").insert({
