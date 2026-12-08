@@ -12,14 +12,17 @@ export async function POST() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // Get user's latest KYC session
-    const { data: kycSession } = await supabase
+    // Latest KYC session: the session table, else the id kept on the profile (sessions started
+    // before the session row could be stored only have that).
+    const { data: sessionRow } = await supabase
       .from("kyc_sessions")
       .select("stripe_session_id")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(1)
-      .single()
+      .maybeSingle()
+    const { data: me } = await supabase.from("my_profile").select("stripe_identity_session_id").eq("id", user.id).maybeSingle()
+    const kycSession = { stripe_session_id: sessionRow?.stripe_session_id ?? me?.stripe_identity_session_id ?? null }
 
     if (!kycSession?.stripe_session_id) {
       return NextResponse.json({ error: "No KYC session found" }, { status: 404 })
@@ -49,8 +52,8 @@ export async function POST() {
         kycStatus = "pending"
     }
 
-    // Update KYC session
-    await supabase
+    // Update KYC session (server write: the table is read-only to the person)
+    await createAdminClient()
       .from("kyc_sessions")
       .update({
         status: session.status,

@@ -15,32 +15,40 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { amount_cents, tenant_id, type } = body
 
-    if (!amount_cents || amount_cents < 100) {
-      return NextResponse.json({ error: "Minimum amount is $1.00" }, { status: 400 })
+    const isWalletDeposit = (type || "wallet_deposit") === "wallet_deposit"
+
+    // A wallet is the person's own: the same limits as /dashboard/wallet, and no business needed.
+    const min = isWalletDeposit ? 500 : 100
+    const max = isWalletDeposit ? 50000 : 1000000
+    if (!amount_cents || amount_cents < min) {
+      return NextResponse.json({ error: `Minimum amount is $${(min / 100).toFixed(2)}` }, { status: 400 })
+    }
+    if (amount_cents > max) {
+      return NextResponse.json({ error: `Maximum amount is $${(max / 100).toFixed(2)}` }, { status: 400 })
     }
 
-    if (amount_cents > 1000000) { // Max $10,000
-      return NextResponse.json({ error: "Maximum amount is $10,000.00" }, { status: 400 })
-    }
-
-    // Verify user is member of tenant
-    const { data: membership } = await supabase
-      .from("tenant_memberships")
-      .select("tenant_id")
-      .eq("user_id", user.id)
-      .eq("tenant_id", tenant_id)
-      .single()
-
-    if (!membership) {
-      return NextResponse.json({ error: "Not authorized for this tenant" }, { status: 403 })
+    // A business is named only when the person belongs to it; a player depositing to their own
+    // wallet does not need one (this used to answer 403, so players could not add funds here).
+    let tenantForSession: string | null = null
+    if (tenant_id) {
+      const { data: membership } = await supabase
+        .from("tenant_memberships")
+        .select("tenant_id")
+        .eq("user_id", user.id)
+        .eq("tenant_id", tenant_id)
+        .maybeSingle()
+      if (membership) tenantForSession = tenant_id
+      else if (!isWalletDeposit) {
+        return NextResponse.json({ error: "Not authorized for this tenant" }, { status: 403 })
+      }
+    } else if (!isWalletDeposit) {
+      return NextResponse.json({ error: "A business is required for this payment" }, { status: 400 })
     }
 
     // Get tenant info for Stripe metadata
-    const { data: tenant } = await supabase
-      .from("tenants")
-      .select("name, slug")
-      .eq("id", tenant_id)
-      .single()
+    const { data: tenant } = tenantForSession
+      ? await supabase.from("tenants").select("name, slug").eq("id", tenantForSession).maybeSingle()
+      : { data: null }
 
     // Create Stripe Checkout Session
     const origin = req.headers.get("origin") || siteUrl()
@@ -63,7 +71,7 @@ export async function POST(req: NextRequest) {
       ],
       metadata: {
         type: type || "wallet_deposit",
-        tenant_id,
+        ...(tenantForSession ? { tenant_id: tenantForSession } : {}),
         user_id: user.id,
         amount_cents: amount_cents.toString(),
       },
