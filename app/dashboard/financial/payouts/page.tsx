@@ -1,6 +1,7 @@
-import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { activeBusiness } from "@/lib/business"
+import { walletView } from "@/lib/financial/wallet-view"
 import { PayoutsManager } from "@/components/financial/payouts-manager"
 
 export const metadata = {
@@ -14,63 +15,25 @@ export default async function PayoutsPage() {
 
   if (!user) redirect("/auth/login")
 
-  // Get user's tenant membership
-  const { data: membership } = await supabase
-    .from("tenant_memberships")
-    .select("tenant_id, role")
-    .eq("user_id", user.id)
-    .single()
-
-  if (!membership) {
-    redirect("/dashboard/onboarding")
-  }
-
-  // Get wallet balance from ledger
-  const { data: walletBalance } = await supabase
-    .from("ledger_balances")
-    .select("balance_cents")
-    .eq("tenant_id", membership.tenant_id)
-    .eq("account_type", "user_wallet")
-    .eq("reference_id", user.id)
-    .single()
-
-  // Get pending withdrawals
-  const { data: pendingWithdrawals } = await supabase
-    .from("ledger_transactions")
-    .select(`
-      id,
-      transaction_type,
-      description,
-      status,
-      created_at,
-      ledger_entries (
-        amount_cents,
-        direction,
-        ledger_accounts (
-          account_type,
-          reference_id
-        )
-      )
-    `)
-    .eq("tenant_id", membership.tenant_id)
-    .eq("transaction_type", "withdrawal")
-    .order("created_at", { ascending: false })
-    .limit(20)
+  // The person's own balance and withdrawals (lib/financial/wallet-view.ts).
+  const business = await activeBusiness(supabase)
+  const wallet = await walletView(supabase, user.id, 100)
+  const withdrawals = wallet.transactions.filter((t) => t.transaction_type === "withdrawal").slice(0, 20)
 
   // Get payout methods
   const { data: payoutMethods } = await supabase
     .from("payment_methods")
     .select("*")
-    .eq("tenant_id", membership.tenant_id)
+    .eq("tenant_id", business?.platformTenantId ?? "00000000-0000-0000-0000-000000000000")
     .order("is_default", { ascending: false })
 
   return (
     <PayoutsManager
-      availableBalanceCents={Number(walletBalance?.balance_cents || 0)}
-      withdrawals={(pendingWithdrawals || []).map((t) => ({ ...t, ledger_entries: (t.ledger_entries ?? []).map((e) => ({ ...e, ledger_accounts: one(e.ledger_accounts) })) }))}
+      availableBalanceCents={wallet.balanceCents}
+      withdrawals={withdrawals}
       payoutMethods={payoutMethods || []}
       userId={user.id}
-      tenantId={membership.tenant_id}
+      tenantId={business?.platformTenantId ?? ""}
     />
   )
 }

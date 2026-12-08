@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { requireStaffRoute } from "@/lib/auth/require-staff-route"
 
@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     profileUpdate.kyc_rejection_reason = rejectionReason
   }
 
-  const { error: profileError } = await supabase
+  const { error: profileError } = await createAdminClient()
     .from("profiles")
     .update(profileUpdate)
     .eq("id", userId)

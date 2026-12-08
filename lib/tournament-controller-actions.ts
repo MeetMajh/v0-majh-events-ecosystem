@@ -2312,7 +2312,7 @@ export async function getTournamentDecklists(tournamentId: string) {
 
   const { data } = await supabase
     .from("tournament_decklists")
-    .select("*, profiles(id, first_name, last_name, avatar_url)")
+    .select("*, profiles!tournament_decklists_player_id_fkey(id, first_name, last_name, avatar_url)")
     .eq("tournament_id", tournamentId)
     .order("submitted_at", { ascending: false })
 
@@ -4946,7 +4946,7 @@ export async function getMatchPredictions(matchId: string) {
     .from("match_predictions")
     .select(`
       *,
-      user:profiles(id, first_name, last_name, avatar_url),
+      user:profiles!match_predictions_user_id_fkey(id, first_name, last_name, avatar_url),
       predicted_winner:profiles!match_predictions_predicted_winner_id_fkey(id, first_name, last_name)
     `)
     .eq("match_id", matchId)

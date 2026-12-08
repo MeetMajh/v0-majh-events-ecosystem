@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
@@ -147,7 +147,7 @@ export async function createConnectAccount() {
     },
   })
 
-  await supabase
+  await createAdminClient()
     .from("profiles")
     .update({
       stripe_connect_account_id: account.id,
@@ -194,7 +194,7 @@ export async function getConnectAccountStatus() {
         : "pending"
 
     if (status !== profile.stripe_connect_status || account.payouts_enabled !== profile.stripe_connect_payouts_enabled) {
-      await supabase
+      await createAdminClient()
         .from("profiles")
         .update({
           stripe_connect_status: status,
@@ -649,7 +649,7 @@ export async function checkKYCStatus() {
           .update({ status: "verified" })
           .eq("provider_session_id", verification.provider_session_id)
 
-        await supabase
+        await createAdminClient()
           .from("profiles")
           .update({
             kyc_verified: true,

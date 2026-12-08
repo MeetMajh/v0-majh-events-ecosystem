@@ -45,7 +45,16 @@ export default async function ConsoleAccessPage({
   const { data: mayDelegate } = await supabase.rpc("can_delegate_admin_capability", {
     p_capability: "admin_console",
   })
-  if (!mayDelegate) redirect("/dashboard")
+  if (!mayDelegate) {
+    return (
+      <div className="flex min-h-[320px] items-center justify-center p-6 text-center text-sm text-muted-foreground">
+        <div className="max-w-md space-y-2">
+          <p className="text-base font-medium text-foreground">Owners and platform admins only</p>
+          <p>Console access is granted by a business&apos;s owner or a platform owner. Ask one of them if you need it.</p>
+        </div>
+      </div>
+    )
+  }
 
   const [{ data: coverage }, { data: grants }, { data: candidates }] = await Promise.all([
     supabase.rpc("admin_console_coverage", { p_capability: "admin_console" }),

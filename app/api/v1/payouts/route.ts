@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
+import { activeBusiness } from "@/lib/business"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function POST(req: NextRequest) {
@@ -86,11 +87,9 @@ export async function GET(req: NextRequest) {
     }
 
     // Get user's tenant
-    const { data: membership } = await supabase
-      .from("tenant_memberships")
-      .select("tenant_id")
-      .eq("user_id", user.id)
-      .single()
+    const _business = await activeBusiness(supabase)
+  // core.memberships via my_businesses() (lib/business.ts); never .single() on tenant_memberships.
+  const membership = _business?.platformTenantId ? { tenant_id: _business.platformTenantId, role: _business.role } : null
 
     if (!membership) {
       return NextResponse.json({ error: "No tenant found" }, { status: 404 })

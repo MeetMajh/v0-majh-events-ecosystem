@@ -216,56 +216,25 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       const amountCentsNum = parseInt(amount_cents, 10)
       const tenantId = metadata.tenant_id
       
-      // Check for idempotency
-      const { data: existingTx } = await supabaseAdmin
-        .from("financial_transactions")
-        .select("id")
-        .eq("stripe_session_id", session.id)
-        .single()
-
-      if (existingTx) {
+      // One database transaction records the deposit and credits the wallet exactly once: a
+      // repeated webhook for the same session finds the row and credits nothing (migration 109).
+      // The old read-then-write could credit twice when Stripe retried.
+      const { data: credit, error: creditError } = await supabaseAdmin.rpc("credit_wallet_deposit", {
+        p_user_id: user_id,
+        p_amount_cents: amountCentsNum,
+        p_stripe_session_id: session.id,
+        p_payment_intent: (session.payment_intent as string) ?? null,
+        p_tenant_id: tenantId || null,
+      })
+      if (creditError) {
+        console.error("[Stripe Webhook] Wallet deposit failed:", creditError.message)
+        throw new Error(`wallet deposit failed: ${creditError.message}`)
+      }
+      if ((credit as { duplicate?: boolean } | null)?.duplicate) {
         console.log("[Stripe Webhook] Duplicate wallet deposit prevented:", session.id)
         return
       }
-
-      // Get or create wallet (legacy table support)
-      let { data: wallet } = await supabaseAdmin
-        .from("wallets")
-        .select("*")
-        .eq("user_id", user_id)
-        .single()
-
-      if (!wallet) {
-        const { data: newWallet } = await supabaseAdmin
-          .from("wallets")
-          .insert({ user_id, balance_cents: 0 })
-          .select()
-          .single()
-        wallet = newWallet
-      }
-
-      // Update legacy wallet balance
-      const newBalance = (wallet?.balance_cents ?? 0) + amountCentsNum
-      await supabaseAdmin
-        .from("wallets")
-        .update({ 
-          balance_cents: newBalance,
-          updated_at: new Date().toISOString()
-        })
-        .eq("user_id", user_id)
-
-      // Record in legacy financial_transactions table
-      await supabaseAdmin
-        .from("financial_transactions")
-        .insert({
-          user_id,
-          amount_cents: amountCentsNum,
-          type: "deposit",
-          status: "completed",
-          description: "Stripe wallet deposit",
-          stripe_session_id: session.id,
-          stripe_payment_intent: session.payment_intent as string,
-        })
+      const newBalance = (credit as { balance_cents?: number } | null)?.balance_cents
 
       // ── NEW: Record in double-entry ledger ──
       if (tenantId) {
@@ -362,13 +331,13 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       const { error } = await supabaseAdmin
         .from("tournament_registrations")
         .update({
+          // These are the table's columns. stripe_payment_intent, stripe_checkout_session and
+          // updated_at do not exist, so this update failed and a paid player stayed unpaid.
           payment_status: "paid",
           status: "registered",
-          stripe_payment_intent: session.payment_intent as string,
-          stripe_checkout_session: session.id,
+          payment_intent_id: session.payment_intent as string,
           payment_amount_cents: session.amount_total,
           paid_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
         })
         .eq("id", registration_id)
 
@@ -406,7 +375,6 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
           status: "dropped",
           refund_amount_cents: session.amount_total,
           refunded_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
         })
         .eq("id", registration_id)
 
@@ -501,6 +469,9 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
     }
   } catch (err) {
     console.error("[Stripe Webhook] Error processing webhook:", err)
+    // A deposit that was not credited must make Stripe retry (crediting is idempotent, migration 109);
+    // answering 200 would lose it silently.
+    if (err instanceof Error && err.message.startsWith("wallet deposit failed")) throw err
   }
 }
 

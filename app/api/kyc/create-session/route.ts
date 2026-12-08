@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { getStripe } from "@/lib/stripe"
 
@@ -59,7 +59,7 @@ export async function POST() {
     }
 
     // Update profile status
-    await supabase
+    await createAdminClient()
       .from("profiles")
       .update({
         kyc_status: "pending",

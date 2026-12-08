@@ -56,7 +56,7 @@ export async function createStripeConnectAccount() {
     },
   })
 
-  await supabase
+  await createAdminClient()
     .from("profiles")
     .update({
       stripe_connect_account_id: account.id,
@@ -100,7 +100,7 @@ export async function getStripeConnectStatus() {
         : "pending"
 
     if (status !== profile.stripe_connect_status || account.payouts_enabled !== profile.stripe_connect_payouts_enabled) {
-      await supabase
+      await createAdminClient()
         .from("profiles")
         .update({
           stripe_connect_status: status,

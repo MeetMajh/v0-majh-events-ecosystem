@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server"
+import { activeBusiness } from "@/lib/business"
 import { redirect } from "next/navigation"
 import { EventsManager } from "@/components/ticketing/events-manager"
 
@@ -14,11 +15,9 @@ export default async function TicketingPage() {
   if (!user) redirect("/auth/login")
 
   // Get user's tenant
-  const { data: membership } = await supabase
-    .from("tenant_memberships")
-    .select("tenant_id, role")
-    .eq("user_id", user.id)
-    .single()
+  const _business = await activeBusiness(supabase)
+  // core.memberships via my_businesses() (lib/business.ts); never .single() on tenant_memberships.
+  const membership = _business?.platformTenantId ? { tenant_id: _business.platformTenantId, role: _business.role } : null
 
   if (!membership) {
     return (

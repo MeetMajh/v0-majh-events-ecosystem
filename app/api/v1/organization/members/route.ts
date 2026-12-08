@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { activeBusiness } from "@/lib/business"
 import { validateApiKey } from "@/lib/middleware/api-auth"
 
 export async function GET(request: NextRequest) {
@@ -12,43 +13,16 @@ export async function GET(request: NextRequest) {
     }
     
     // Get user's tenant
-    const { data: membership } = await supabase
-      .from("organization_members")
-      .select("tenant_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .single()
+    const _business = await activeBusiness(supabase, request.nextUrl.searchParams.get("business"))
+    // core.memberships via my_businesses() (lib/business.ts); never .single() on the legacy table.
+    const membership = _business?.platformTenantId
+      ? { tenant_id: _business.platformTenantId, role_key: _business.role }
+      : null
     
     if (!membership) {
-      // Fallback to legacy tenant_memberships
-      const { data: legacyMembership } = await supabase
-        .from("tenant_memberships")
-        .select("tenant_id")
-        .eq("user_id", user.id)
-        .single()
-      
-      if (!legacyMembership) {
-        return NextResponse.json({ error: "No organization found" }, { status: 404 })
-      }
-      
-      // Return legacy members
-      const { data: members } = await supabase
-        .from("tenant_memberships")
-        .select(`
-          id,
-          user_id,
-          role,
-          created_at,
-          profiles:user_id (
-            username,
-            avatar_url
-          )
-        `)
-        .eq("tenant_id", legacyMembership.tenant_id)
-      
-      return NextResponse.json({ members, legacy: true })
+      return NextResponse.json({ error: "No organization found" }, { status: 404 })
     }
-    
+
     // Get organization members via RPC
     const { data: members, error } = await supabase
       .rpc("get_organization_members", { p_tenant_id: membership.tenant_id })
@@ -82,12 +56,11 @@ export async function POST(request: NextRequest) {
     }
     
     // Get user's tenant
-    const { data: membership } = await supabase
-      .from("organization_members")
-      .select("tenant_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .single()
+    const _business = await activeBusiness(supabase, request.nextUrl.searchParams.get("business"))
+    // core.memberships via my_businesses() (lib/business.ts); never .single() on the legacy table.
+    const membership = _business?.platformTenantId
+      ? { tenant_id: _business.platformTenantId, role_key: _business.role }
+      : null
     
     if (!membership) {
       return NextResponse.json({ error: "No organization found" }, { status: 404 })

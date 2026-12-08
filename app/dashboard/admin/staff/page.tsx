@@ -38,7 +38,8 @@ export default async function StaffAdminPage({
 
   const { data: staffRoles } = await supabase
     .from("staff_roles")
-    .select("*, profiles(first_name, last_name)")
+    .select("*, profiles!staff_roles_user_id_fkey(first_name, last_name)")
+    .is("revoked_at", null)
     .order("created_at")
 
   const { data: authUsers } = await createAdminClient().auth.admin.listUsers()
