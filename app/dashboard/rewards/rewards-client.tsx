@@ -42,6 +42,9 @@ export type MyRewards = {
   vouchers: Voucher[]
   history: HistoryRow[]
   w9?: W9Status | null
+  /** Prize points waiting for the player's W-9 (migration 103). */
+  held?: number
+  held_prizes?: { id: string; points: number; description: string; created_at: string }[]
   policy: { key: string; version: string } | null
 }
 
@@ -233,10 +236,17 @@ export default function RewardsClient({
           <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
             <Hourglass className="h-3.5 w-3.5" /> Pending
           </p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-foreground">{mine.pending.toLocaleString()}</p>
+          <p className="mt-1 text-3xl font-semibold tabular-nums text-foreground">{(mine.pending + (mine.held ?? 0)).toLocaleString()}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             Points from purchases are confirmed once their value is approved. They are yours; they just cannot be spent yet.
           </p>
+          {(mine.held ?? 0) > 0 && (
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+              {(mine.held ?? 0).toLocaleString()} prize points are waiting for your W-9. They are added to your balance automatically
+              the moment it is on file.{" "}
+              <Link href="/dashboard/settings/verification" className="underline">Submit your W-9</Link>
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-border bg-card p-5">
           <p className="text-sm font-medium text-muted-foreground">Total balance</p>

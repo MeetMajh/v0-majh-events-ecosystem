@@ -58,10 +58,10 @@ export default async function ComplianceDashboardPage() {
       .from("compliance_alerts")
       .select("*", { count: "exact", head: true })
       .eq("status", "open"),
+    // Tax forms are private to each player; staff count them through the review function (migration 103).
     supabase
-      .from("tax_forms")
-      .select("*", { count: "exact", head: true })
-      .eq("status", "submitted"),
+      .rpc("tax_forms_for_review", { p_status: "submitted", p_year: null, p_search: null })
+      .then(({ data }) => ({ count: Number((data as { counts?: Record<string, number> } | null)?.counts?.submitted ?? 0) })),
     supabase
       .from("kyc_sessions")
       .select(`

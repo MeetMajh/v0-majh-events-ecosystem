@@ -33,7 +33,16 @@ export type Finance = {
   pools: { pool_id: string; name: string; funder_kind: string; sponsor_id: string | null; funder_tenant_id: string | null; tournament_id: string | null; reward_funding_cents: number; campaign_fee_cents: number; points_total: number; points_awarded: number; points_remaining: number; status: string; unused_terms: string }[]
   prizes: { user_id: string; tax_year: number; prizes: number; total_fmv_cents: number; threshold_cents: number; reporting_status: string; w9_on_file: boolean; w9_stage?: string }[]
   w9_policy?: { request_cents: number; reminder_cents: number; required_cents: number; decision_ref: string; effective_from: string } | null
-  owed: { payee_tenant_id: string; settlement_kind: string; status: string; lines: number; amount_cents: number; tax_cents: number }[]
+  owed: {
+    payee_tenant_id: string; settlement_kind: string; status: string; lines: number; amount_cents: number; tax_cents: number
+    currency?: string; local_amount_minor?: number | null
+  }[]
+  /** Prizes approved but waiting for the player's W-9 (migration 103, D-019). */
+  prize_holds?: {
+    id: string; user_id: string; player: string | null; points: number; description: string; held_reason: string
+    status: "held" | "released" | "cancelled"; tax_year: number; created_at: string
+    released_at: string | null; cancelled_at: string | null; cancel_reason: string | null
+  }[]
   statements: { id: string; payer_tenant_id: string; payee_tenant_id: string; settlement_kind: string; period_start: string; period_end: string; lines: number; total_cents: number; item_cents: number; tax_cents: number; fee_cents: number; status: string; confirmed_at: string | null; paid_on: string | null; payment_reference: string | null }[]
   policy: { key: string; version: string; status: string } | null
 }
@@ -131,6 +140,7 @@ export default function RewardsFinanceClient({
   const [stmt, setStmt] = useState({ payee_tenant_id: venues[0]?.venue_tenant_id ?? "", period_start: "", period_end: "" })
   const [paid, setPaid] = useState<Record<string, { paid_on: string; payment_reference: string }>>({})
   const [voids, setVoids] = useState<Record<string, string>>({})
+  const [holdCancel, setHoldCancel] = useState<Record<string, string>>({})
   const [searching, startSearch] = useTransition()
 
   const fundingCents = toCents(pool.funding || "0")
@@ -282,7 +292,7 @@ export default function RewardsFinanceClient({
       {canWrite && (
         <Section
           title="Award points"
-          hint="Prizes, promotions, attendance and goodwill. Tournament prizes go in the prize register for 1099 reporting; the player is asked for a W-9 at $600 and reminded at $1,200, and a prize that would take them to $1,800 waits until it is on file. Purchase points come only from the shop and POS."
+          hint="Prizes, promotions, attendance and goodwill. Tournament prizes go in the prize register for 1099 reporting; the player is asked for a W-9 at $600 and reminded at $1,200, and a prize that would take them to $1,800 is held (points reserved) and released automatically when the W-9 arrives. Purchase points come only from the shop and POS."
         >
           <form
             className="grid gap-3 sm:grid-cols-3"
@@ -504,7 +514,11 @@ export default function RewardsFinanceClient({
           {finance.owed.map((o, i) => (
             <p key={i}>
               {tenantNames[o.payee_tenant_id] ?? "Venue"} · {o.status} · {o.lines} line{o.lines === 1 ? "" : "s"} ·{" "}
-              <span className="tabular-nums">{money(o.amount_cents)}</span> <span className="text-muted-foreground">(tax {money(o.tax_cents)}, {o.settlement_kind === "inter_brand" ? "same company — internal transfer" : "intercompany — invoice"})</span>
+              <span className="tabular-nums">{money(o.amount_cents)}</span>
+              {o.currency && o.currency !== "USD" && o.local_amount_minor != null && (
+                <span className="tabular-nums text-muted-foreground"> = {o.currency} {(o.local_amount_minor / 100).toFixed(2)} at the day&apos;s rate</span>
+              )}{" "}
+              <span className="text-muted-foreground">(tax {money(o.tax_cents)}, {o.settlement_kind === "inter_brand" ? "same company — internal transfer" : "intercompany — invoice"})</span>
             </p>
           ))}
           {finance.owed.length === 0 && <p className="text-muted-foreground">Nothing owed.</p>}
@@ -566,7 +580,7 @@ export default function RewardsFinanceClient({
       {/* ------------------------------------------------------------ prize register */}
       <Section
         title="Prize register"
-        hint={`Tournament prize points per player, per paying company, per year, at 1¢ a point. 1099-MISC box 3 threshold for 2026: $2,000; flagged at 75%. W-9 (${finance.w9_policy?.decision_ref ?? "D-018"}): asked at ${money(finance.w9_policy?.request_cents ?? 60000)}, reminded at ${money(finance.w9_policy?.reminder_cents ?? 120000)}; from ${money(finance.w9_policy?.required_cents ?? 180000)} a prize is refused until the W-9 is on file (§6). A refused prize is proposed again once it is.`}
+        hint={`Tournament prize points per player, per paying company, per year, at 1¢ a point. 1099-MISC box 3 threshold for 2026: $2,000; flagged at 75%. W-9 (${finance.w9_policy?.decision_ref ?? "D-018"}): asked at ${money(finance.w9_policy?.request_cents ?? 60000)}, reminded at ${money(finance.w9_policy?.reminder_cents ?? 120000)}; from ${money(finance.w9_policy?.required_cents ?? 180000)} a prize is held until the W-9 is on file, then released into the player's balance automatically (§6, D-019).`}
       >
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -599,6 +613,40 @@ export default function RewardsFinanceClient({
               {finance.prizes.length === 0 && <tr><td colSpan={6} className="py-3 text-muted-foreground">No prizes awarded yet.</td></tr>}
             </tbody>
           </table>
+        </div>
+      </Section>
+
+      {/* ------------------------------------------------------------ held prizes */}
+      <Section
+        title="Prizes waiting for a W-9"
+        hint="Approved prizes held because the player's W-9 is not on file. Their points stay reserved in the pool; the prize lands in the player's balance the moment the W-9 arrives. Cancelling one returns its points to the pool and needs a second person (Inbox)."
+      >
+        <div className="space-y-2 text-sm">
+          {(finance.prize_holds ?? []).map((h) => (
+            <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 first:border-0 first:pt-0">
+              <span>
+                <span className="font-medium">{h.player ?? playerNames[h.user_id] ?? h.user_id.slice(0, 8)}</span> · {h.points.toLocaleString()} points ·{" "}
+                <span className="text-muted-foreground">{h.description}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {h.status === "held" ? h.held_reason : h.status === "released" ? `Released ${new Date(h.released_at ?? "").toLocaleDateString()} (W-9 on file)` : `Cancelled: ${h.cancel_reason}`}
+                </span>
+              </span>
+              {h.status === "held" ? (
+                canWrite ? (
+                  <span className="flex gap-2">
+                    <Input className="h-8 w-56" placeholder="Why cancel (wrong player…)" value={holdCancel[h.id] ?? ""} onChange={(e) => setHoldCancel({ ...holdCancel, [h.id]: e.target.value })} />
+                    <Button size="sm" variant="outline" disabled={busy || (holdCancel[h.id] ?? "").trim().length < 5}
+                      onClick={() => submit("loyalty.prize_hold_cancel", { hold_id: h.id, reason: holdCancel[h.id] }, () => setHoldCancel({ ...holdCancel, [h.id]: "" }))}>
+                      Cancel prize
+                    </Button>
+                  </span>
+                ) : <Badge variant="outline" className="border-amber-500/30 text-amber-600">held</Badge>
+              ) : (
+                <Badge variant="outline">{h.status}</Badge>
+              )}
+            </div>
+          ))}
+          {(finance.prize_holds ?? []).length === 0 && <p className="text-muted-foreground">No prizes are waiting.</p>}
         </div>
       </Section>
 
