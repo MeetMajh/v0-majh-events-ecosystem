@@ -4,7 +4,7 @@ import { getStripe } from "@/lib/stripe"
 import { createClient } from "@supabase/supabase-js"
 import type Stripe from "stripe"
 
-import { MAJH_EVENTS_TENANT_ID } from "@/lib/tenant-brands"
+import { homeBusinessTenantId } from "@/lib/business"
 
 /*
   SCOPE BUG FIXED 2026-11-18.
@@ -88,6 +88,9 @@ export async function POST(req: Request) {
       const session = event.data.object as Stripe.Checkout.Session
       // Reconcile as expired/canceled
       await reconcileFinancialIntent(session, "expired")
+      if (session.metadata?.type === "shop_order" && session.metadata.order_id) {
+        await getSupabaseAdmin().rpc("shop_order_expired", { p_order: session.metadata.order_id })
+      }
       break
     }
 
@@ -263,6 +266,16 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       return
     }
 
+    // ── Online shop order: paid, so confirm it, spend its points, take it from stock and fire it ──
+    if (type === "shop_order" && metadata.order_id) {
+      const { error: paidError } = await supabaseAdmin.rpc("shop_order_paid", {
+        p_order: metadata.order_id,
+        p_payment_intent: (session.payment_intent as string) ?? null,
+      })
+      if (paidError) console.error("[Stripe Webhook] Shop order could not be marked paid:", paidError.message)
+      return
+    }
+
     if (type === "event_booking" && booking_id) {
       // Update event booking: mark deposit as paid and status to confirmed
       const { error } = await supabaseAdmin
@@ -358,7 +371,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
           // "tournament_registration" and a reference_id column, neither of
           // which exists, so no registration points were ever recorded.
           const { error: pointsError } = await supabaseAdmin.from("points_transactions").insert({
-            tenant_id: MAJH_EVENTS_TENANT_ID,
+            tenant_id: await homeBusinessTenantId(),
             user_id: player_id,
             amount: 10, // 10 points for registering for a tournament
             type: "bonus",

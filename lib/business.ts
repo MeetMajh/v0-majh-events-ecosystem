@@ -82,3 +82,20 @@ export async function activeBusiness(
   const home = process.env.NEXT_PUBLIC_HOME_BUSINESS_SLUG ?? "majh-events"
   return pick(requested) ?? pick(fromCookie) ?? pick(home) ?? list.find((b) => b.role !== "platform") ?? list[0]
 }
+
+/**
+ * The business this deployment of the site belongs to (majhevents.com → MAJH Events), for
+ * pages and webhooks with no signed-in business context: the public shop, the player rewards
+ * page, Stripe events. Set NEXT_PUBLIC_HOME_BUSINESS_SLUG per deployment; looked up by slug,
+ * never a hardcoded id, so another tenant's deployment points at its own business.
+ */
+let homeCache: { slug: string; id: string } | null = null
+export async function homeBusinessTenantId(): Promise<string> {
+  const slug = process.env.NEXT_PUBLIC_HOME_BUSINESS_SLUG ?? "majh-events"
+  if (homeCache?.slug === slug) return homeCache.id
+  const { createAdminClient } = await import("@/lib/supabase/server")
+  const { data } = await createAdminClient().schema("core").from("tenants").select("id").eq("slug", slug).maybeSingle()
+  if (!data?.id) throw new Error(`Home business "${slug}" is not a tenant (NEXT_PUBLIC_HOME_BUSINESS_SLUG)`)
+  homeCache = { slug, id: data.id as string }
+  return homeCache.id
+}

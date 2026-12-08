@@ -67,7 +67,8 @@ export function ShopMenu({ categories, menuItems, isLoggedIn, pointsBalance }: S
     if (!isLoggedIn || cart.length === 0) return
 
     const formData = new FormData()
-    formData.set("items", JSON.stringify(cart.map((c) => ({ id: c.id, quantity: c.quantity, price_cents: c.price_cents }))))
+    // Prices are not sent: the database takes them from the menu.
+    formData.set("items", JSON.stringify(cart.map((c) => ({ id: c.id, quantity: c.quantity }))))
     formData.set("points_redeem", "0")
     if (notes) formData.set("notes", notes)
 
@@ -77,6 +78,8 @@ export function ShopMenu({ categories, menuItems, isLoggedIn, pointsBalance }: S
       if (result.success) {
         setCart([])
         setNotes("")
+        // Pay on Stripe; the order is confirmed and sent to the kitchen when payment lands.
+        if (result.checkoutUrl) window.location.href = result.checkoutUrl
       }
     })
   }
