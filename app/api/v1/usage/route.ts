@@ -1,4 +1,3 @@
-import { createClient } from "@/lib/supabase/server"
 import { validateApiKey, hasScope } from "@/lib/middleware/api-auth"
 import { rateLimit } from "@/lib/middleware/rate-limit"
 import { logApiRequest } from "@/lib/middleware/idempotency"
@@ -28,7 +27,7 @@ export async function GET(req: Request) {
     }
 
     // 4. Get tenant usage from Supabase RPC
-    const supabase = await createClient()
+    const supabase = auth.db!
     const { data, error } = await supabase.rpc("get_tenant_usage", {
       p_tenant_id: auth.tenant_id,
     })

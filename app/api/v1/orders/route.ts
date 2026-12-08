@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { validateApiKey } from "@/lib/middleware/api-auth"
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
@@ -16,7 +15,7 @@ export async function GET(req: NextRequest) {
       return apiError("rate_limit_exceeded", "Rate limit exceeded")
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
     const { searchParams } = new URL(req.url)
     
     const eventId = searchParams.get("event_id")

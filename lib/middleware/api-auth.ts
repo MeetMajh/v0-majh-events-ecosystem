@@ -1,4 +1,6 @@
-import { createClient } from "@/lib/supabase/server"
+import type { SupabaseClient } from "@supabase/supabase-js"
+import { createAdminClient } from "@/lib/supabase/server"
+import { apiTokensConfigured, clientForKey } from "@/lib/api/key-token"
 
 export interface ApiAuthResult {
   valid: boolean
@@ -8,6 +10,13 @@ export interface ApiAuthResult {
   scopes: string[]
   /** The user who created the key: accountable for what it does (migration 104). */
   created_by?: string | null
+  /**
+   * The database as the key's creator (lib/api/key-token.ts). Use this for every query in a v1
+   * route: row-level policies apply exactly as in the dashboard.
+   */
+  db?: SupabaseClient
+  /** HTTP status to answer when invalid (401 bad key, 403 creator gone, 503 not configured). */
+  status?: number
   error?: string
 }
 
@@ -42,42 +51,52 @@ export async function validateApiKey(req: Request): Promise<ApiAuthResult> {
     }
   }
 
-  const supabase = await createClient()
-  
-  const { data, error } = await supabase.rpc("validate_api_key", {
-    p_key: key,
-  })
+  if (!apiTokensConfigured()) {
+    return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 503,
+             error: "The API is not configured on this server (SUPABASE_JWT_SECRET is missing)." }
+  }
+
+  // Validation only (the key itself is the credential); everything after runs as the key's creator.
+  const admin = createAdminClient()
+  const { data, error } = await admin.rpc("validate_api_key", { p_key: key })
 
   if (error) {
     console.error("[API Auth] Validation error:", error)
-    return {
-      valid: false,
-      tenant_id: "",
-      api_key_id: "",
-      environment: "test",
-      scopes: [],
-      error: "Failed to validate API key",
-    }
+    return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 500,
+             error: "Failed to validate API key" }
   }
 
   if (!data?.valid) {
-    return {
-      valid: false,
-      tenant_id: "",
-      api_key_id: "",
-      environment: "test",
-      scopes: [],
-      error: data?.error || "Invalid or expired API key",
-    }
+    return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 401,
+             error: data?.error || "Invalid or expired API key" }
   }
 
+  if (!data.created_by) {
+    return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 403,
+             error: "This key has no creator on record; create a new key from the dashboard." }
+  }
+
+  // The creator must still belong to the key's business (kept in step with core.memberships, 109).
+  const { data: member } = await admin
+    .from("tenant_memberships")
+    .select("user_id")
+    .eq("tenant_id", data.tenant_id)
+    .eq("user_id", data.created_by)
+    .maybeSingle()
+  if (!member) {
+    return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 403,
+             error: "The person who created this key no longer belongs to the business; create a new key." }
+  }
+
+  const scopes: string[] = data.scopes || ["read", "write"]
   return {
     valid: true,
     tenant_id: data.tenant_id,
     api_key_id: data.api_key_id,
     environment: data.environment,
-    scopes: data.scopes || ["read", "write"],
-    created_by: data.created_by ?? null,
+    scopes,
+    created_by: data.created_by,
+    db: clientForKey(data.created_by, data.api_key_id, scopes),
   }
 }
 

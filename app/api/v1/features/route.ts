@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server"
-import { createClient } from "@/lib/supabase/server"
 import { validateApiKey } from "@/lib/middleware/api-auth"
 import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
@@ -20,7 +19,7 @@ export async function GET(req: NextRequest) {
       return apiError("rate_limit_exceeded", "Rate limit exceeded")
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
 
     const { data: features, error } = await supabase.rpc("get_tenant_features", {
       p_tenant_id: authResult.tenant_id,
@@ -52,7 +51,7 @@ export async function POST(req: NextRequest) {
       return apiError("authentication_error", authResult.error || "Invalid API key")
     }
 
-    const supabase = await createClient()
+    const supabase = authResult.db!
     const body = await req.json()
     
     const { feature } = body
