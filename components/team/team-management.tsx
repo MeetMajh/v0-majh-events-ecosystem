@@ -79,16 +79,16 @@ export function TeamManagement({ tenantId, tenantName, currentUserId, currentUse
   const [isInviting, setIsInviting] = useState(false)
   
   const { data: membersData, error: membersError, mutate: mutateMembers } = useSWR(
-    "/api/v1/organization/members",
+    `/api/v1/organization/members?business=${tenantId}`,
     fetcher
   )
   
   const { data: requestsData, error: requestsError, mutate: mutateRequests } = useSWR(
-    "/api/v1/organization/requests",
+    `/api/v1/organization/requests?business=${tenantId}`,
     fetcher
   )
   
-  const { data: rolesData } = useSWR("/api/v1/organization/roles", fetcher)
+  const { data: rolesData } = useSWR(`/api/v1/organization/roles?business=${tenantId}`, fetcher)
   
   const canManageTeam = ["owner", "admin"].includes(currentUserRole)
   const canInvite = ["owner", "admin", "manager"].includes(currentUserRole)
@@ -98,7 +98,7 @@ export function TeamManagement({ tenantId, tenantName, currentUserId, currentUse
     
     setIsInviting(true)
     try {
-      const res = await fetch("/api/v1/organization/members", {
+      const res = await fetch(`/api/v1/organization/members?business=${tenantId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -30,7 +30,8 @@ export default async function StaffSchedulePage() {
       .limit(50),
     supabase
       .from("staff_roles")
-      .select("user_id, role, profiles(first_name, last_name)")
+      .select("user_id, role, profiles!staff_roles_user_id_fkey(first_name, last_name)")
+      .is("revoked_at", null)
       .order("role"),
   ])
 

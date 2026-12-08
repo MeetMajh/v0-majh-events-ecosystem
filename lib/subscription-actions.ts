@@ -127,7 +127,7 @@ export async function createSubscriptionCheckout(planId: string) {
     })
     customerId = customer.id
 
-    await supabase
+    await createAdminClient()
       .from("profiles")
       .update({ stripe_customer_id: customerId })
       .eq("id", user.id)
@@ -225,13 +225,7 @@ export async function cancelSubscription() {
       cancel_at_period_end: true,
     })
 
-    await supabase
-      .from("profiles")
-      .update({
-        subscription_status: "canceling",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", user.id)
+    // Stripe sends customer.subscription.updated, and the webhook records "canceling".
 
     revalidatePath("/dashboard/settings")
     return { success: true }
@@ -473,7 +467,7 @@ export async function createConnectOnboardingLink() {
     })
     accountId = account.id
 
-    await supabase
+    await createAdminClient()
       .from("profiles")
       .update({ stripe_connect_account_id: accountId })
       .eq("id", user.id)

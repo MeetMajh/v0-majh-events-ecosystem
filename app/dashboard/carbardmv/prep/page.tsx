@@ -56,7 +56,7 @@ export default async function PrepListsPage() {
       .order("priority", { ascending: true })
       .order("due_date", { ascending: true })
       .limit(100),
-    supabase.from("staff_roles").select("user_id, role, profiles(first_name, last_name)").order("role"),
+    supabase.from("staff_roles").select("user_id, role, profiles!staff_roles_user_id_fkey(first_name, last_name)").is("revoked_at", null).order("role"),
     supabase.from("cb_bookings").select("id, contact_name, event_date").gte("event_date", new Date().toISOString().split("T")[0]).order("event_date").limit(20),
   ])
 

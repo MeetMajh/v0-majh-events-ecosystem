@@ -244,7 +244,7 @@ export async function createMedia(data: {
       .eq("id", user.id)
       .single()
 
-    await supabase
+    await createAdminClient()
       .from("profiles")
       .update({ total_uploads: (profile?.total_uploads ?? 0) + 1 })
       .eq("id", user.id)
@@ -871,7 +871,7 @@ export async function moderateMedia(
         ? Math.round(((profile.approved_uploads || 0) / total) * 100)
         : 100
 
-      await supabase
+      await createAdminClient()
         .from("profiles")
         .update({ content_trust_score: trustScore })
         .eq("id", media.player_id)

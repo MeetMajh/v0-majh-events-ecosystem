@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { activeBusiness } from "@/lib/business"
+import { NoBusiness } from "@/components/business/no-business"
 import { TeamManagement } from "@/components/team/team-management"
 
 export const metadata = {
@@ -15,37 +17,12 @@ export default async function TeamPage() {
     redirect("/login")
   }
   
-  // Get user's tenant and permissions
-  const { data: membership } = await supabase
-    .from("organization_members")
-    .select("tenant_id, role_key")
-    .eq("user_id", user.id)
-    .eq("is_active", true)
-    .single()
-  
-  let tenantId = membership?.tenant_id
-  let userRole = membership?.role_key
-  
-  if (!tenantId) {
-    // Fallback to legacy
-    const { data: legacyMembership } = await supabase
-      .from("tenant_memberships")
-      .select("tenant_id, role")
-      .eq("user_id", user.id)
-      .single()
-    
-    if (!legacyMembership) {
-      return (
-        <div className="flex min-h-[400px] items-center justify-center">
-          <p className="text-muted-foreground">No organization found. Please contact support.</p>
-        </div>
-      )
-    }
-    
-    tenantId = legacyMembership.tenant_id
-    userRole = legacyMembership.role
-  }
-  
+  // Which business and role: core.memberships via my_businesses() (lib/business.ts).
+  const business = await activeBusiness(supabase)
+  if (!business?.platformTenantId) return <NoBusiness what="team management" />
+  const tenantId = business.platformTenantId
+  const userRole = business.role
+
   // Get tenant info
   const { data: tenant } = await supabase
     .from("tenants")

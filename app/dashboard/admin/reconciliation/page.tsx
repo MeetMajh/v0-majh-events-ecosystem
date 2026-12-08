@@ -23,7 +23,15 @@ export default async function ReconciliationPage() {
     .single()
 
   if (!profile?.is_admin) {
-    redirect("/dashboard")
+    // Say why, instead of bouncing to the dashboard without a word.
+    return (
+      <div className="flex min-h-[320px] items-center justify-center p-6 text-center text-sm text-muted-foreground">
+        <div className="max-w-md space-y-2">
+          <p className="text-base font-medium text-foreground">Platform admins only</p>
+          <p>Financial reconciliation compares Stripe, the database and every wallet on the platform, so it is open to platform owners and admins.</p>
+        </div>
+      </div>
+    )
   }
 
   return (

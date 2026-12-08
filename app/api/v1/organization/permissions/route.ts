@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { activeBusiness } from "@/lib/business"
 
 // GET - Get current user's permissions
 export async function GET(request: NextRequest) {
@@ -12,12 +13,11 @@ export async function GET(request: NextRequest) {
     }
     
     // Get user's tenant
-    const { data: membership } = await supabase
-      .from("organization_members")
-      .select("tenant_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .single()
+    const _business = await activeBusiness(supabase, request.nextUrl.searchParams.get("business"))
+    // core.memberships via my_businesses() (lib/business.ts); never .single() on the legacy table.
+    const membership = _business?.platformTenantId
+      ? { tenant_id: _business.platformTenantId, role_key: _business.role }
+      : null
     
     let tenantId = membership?.tenant_id
     
@@ -88,12 +88,11 @@ export async function POST(request: NextRequest) {
     }
     
     // Get user's tenant
-    const { data: membership } = await supabase
-      .from("organization_members")
-      .select("tenant_id")
-      .eq("user_id", user.id)
-      .eq("is_active", true)
-      .single()
+    const _business = await activeBusiness(supabase, request.nextUrl.searchParams.get("business"))
+    // core.memberships via my_businesses() (lib/business.ts); never .single() on the legacy table.
+    const membership = _business?.platformTenantId
+      ? { tenant_id: _business.platformTenantId, role_key: _business.role }
+      : null
     
     if (!membership) {
       return NextResponse.json({ allowed: false, reason: "No organization membership" })

@@ -19,8 +19,9 @@
   `error` off the resolved result is the only way to see a failure.
 */
 
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { requireStaff } from "@/lib/auth/require-staff"
 
 export type ModerationStatus = "pending" | "approved" | "rejected"
 export type ModerationCategory = "safe" | "adult" | "violence" | "hate" | "spam" | "copyright" | "off_topic"
@@ -276,6 +277,9 @@ export async function banUser(
   reason: string,
   duration?: number // in hours, null = permanent
 ) {
+  // Banning writes another person's profile, so it needs a manager or above (checked here,
+  // because the write goes through the server's own access).
+  await requireStaff("manager")
   const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
@@ -286,7 +290,7 @@ export async function banUser(
     : null
   
   // Update user profile
-  const { error } = await supabase
+  const { error } = await createAdminClient()
     .from("profiles")
     .update({
       is_banned: true,
@@ -305,9 +309,10 @@ export async function banUser(
  * Unban a user
  */
 export async function unbanUser(userId: string) {
+  await requireStaff("manager")
   const supabase = await createClient()
   
-  const { error } = await supabase
+  const { error } = await createAdminClient()
     .from("profiles")
     .update({
       is_banned: false,

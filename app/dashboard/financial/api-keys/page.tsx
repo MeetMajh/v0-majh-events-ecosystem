@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { activeBusiness } from "@/lib/business"
+import { NoBusiness } from "@/components/business/no-business"
 import { ApiKeysManager } from "@/components/financial/api-keys-manager"
 
 export const metadata = {
@@ -13,16 +15,11 @@ export default async function ApiKeysPage() {
 
   if (!user) redirect("/auth/login")
 
-  // Get user's tenant membership
-  const { data: membership } = await supabase
-    .from("tenant_memberships")
-    .select("tenant_id, role")
-    .eq("user_id", user.id)
-    .single()
-
-  if (!membership) {
-    redirect("/dashboard/onboarding")
-  }
+  // Which business: core.memberships via my_businesses() (lib/business.ts). Never .single()
+  // on tenant_memberships: two businesses made it fail and none sent people to a 404.
+  const business = await activeBusiness(supabase)
+  if (!business?.platformTenantId) return <NoBusiness what="API keys" />
+  const membership = { tenant_id: business.platformTenantId, role: business.role }
 
   // Get API keys for this tenant
   const { data: apiKeys } = await supabase

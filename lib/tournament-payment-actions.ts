@@ -1,7 +1,7 @@
 "use server"
 
 import { one } from "@/lib/supabase/one"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
@@ -165,7 +165,7 @@ export async function createTournamentPaymentIntent(
     })
     customerId = customer.id
 
-    await supabase
+    await createAdminClient()
       .from("profiles")
       .update({ stripe_customer_id: customerId })
       .eq("id", user.id)
