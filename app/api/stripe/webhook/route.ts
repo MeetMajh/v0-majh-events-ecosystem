@@ -137,7 +137,12 @@ export async function POST(req: Request) {
 
     case "identity.verification_session.requires_input": {
       const session = event.data.object as Stripe.Identity.VerificationSession
-      console.log("[Stripe Webhook] Identity verification needs input:", session.id)
+      // Record it so the verification page can tell the person to try again.
+      const sb = getSupabaseAdmin()
+      await sb.from("kyc_sessions").update({ status: "requires_input" }).eq("stripe_session_id", session.id)
+      if (session.metadata?.user_id) {
+        await sb.from("profiles").update({ kyc_status: "requires_input" }).eq("id", session.metadata.user_id)
+      }
       break
     }
 
@@ -638,17 +643,14 @@ async function handleIdentityVerified(session: Stripe.Identity.VerificationSessi
     return
   }
 
-  // Update KYC verification record
+  // The session row the verification page started (kyc_sessions; kyc_verifications is not written).
   const { error: kycError } = await supabaseAdmin
-    .from("kyc_verifications")
-    .update({
-      status: "verified",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("provider_session_id", session.id)
+    .from("kyc_sessions")
+    .update({ status: "verified", completed_at: new Date().toISOString() })
+    .eq("stripe_session_id", session.id)
 
   if (kycError) {
-    console.error("[Stripe Webhook] Failed to update KYC record:", kycError)
+    console.error("[Stripe Webhook] Failed to update KYC session:", kycError)
   }
 
   // Update user profile
@@ -656,6 +658,7 @@ async function handleIdentityVerified(session: Stripe.Identity.VerificationSessi
     .from("profiles")
     .update({
       kyc_verified: true,
+      kyc_status: "verified",
       kyc_verified_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })

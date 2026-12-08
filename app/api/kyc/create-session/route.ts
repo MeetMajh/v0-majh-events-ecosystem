@@ -42,8 +42,9 @@ export async function POST() {
       return_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/settings/verification?verified=true`,
     })
 
-    // Store session in database
-    const { error: sessionError } = await supabase
+    // Store session in database. kyc_sessions is read-only to the person (RLS), so the server
+    // records it; the user client's insert was refused and the status check then found nothing.
+    const { error: sessionError } = await createAdminClient()
       .from("kyc_sessions")
       .insert({
         user_id: user.id,
