@@ -163,7 +163,7 @@
 - **Acceptance:** As authenticated user, attempts to insert forged rows (with another user's id) fail.
 
 ### T-005: Build `core.financial_intents` table + reconciler
-- **Status:** BLOCKED-BY T-001
+- **Status:** CLOSED 2026-12-09 (superseded, founder decision on D-007: `core.intents` plus append-only `financial_transactions` with reversal rows do this job; `public.financial_intents` is empty and is retired. Tasks blocked only by T-005 are unblocked.)
 - **Track:** A · **Effort:** L · **Where:** SQL migration + Vercel cron route + ask Claude for full draft
 - **Blocks:** T-021, T-024 (real-money flows), T-025 (refund flow)
 - **Why:** The platform has no idempotency layer for Stripe. Every payment-touching feature must use this. See ARCHITECTURE.md §7.
@@ -264,7 +264,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-100: Delete addFundsToWallet and audit all "use server" exports
-- **Status:** PARTIAL-DONE 2026-04-30
+- **Status:** DONE 2026-12-09 (addFundsToWallet, processWalletDeposit, requestWalletWithdrawal and initiateWalletWithdrawal deleted; withdrawals only through request_wallet_withdrawal, migration 122)
   - Part A complete: addFundsToWallet deleted (commit f71dabb)
   - Part B pending: full "use server" audit across the codebase
 - **Severity:** Critical (audit C1)
@@ -359,7 +359,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-102: Fix complete_ticket_order parameter mismatch
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** DONE 2026-12-09 (webhook passes p_stripe_payment_intent_id; free orders complete with the correct arguments)
 - **Severity:** Critical (audit C4)
 - **Track:** A · **Effort:** S · **Where:** app/api/stripe/webhook/route.ts:421, 
   scripts/ticketing-rpc-functions.sql:277-281, app/api/v1/tickets/purchase/route.ts:105
@@ -388,7 +388,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-103: Revoke complete_ticket_order from authenticated role
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** DONE 2026-12-09 (migration 125: execute revoked from anon/authenticated; service role only)
 - **Severity:** Critical (audit C5)
 - **Track:** A · **Effort:** XS · **Where:** scripts/ticketing-rpc-functions.sql:669
 - **Why:** `complete_ticket_order` is granted EXECUTE to `authenticated`. Any 
@@ -488,7 +488,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-107: Stripe transfer idempotency keys
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** DONE 2026-12-09 (every stripe.transfers.create carries an idempotency key)
 - **Severity:** Critical (audit C3)
 - **Track:** A · **Effort:** S · **Where:** app/api/cron/process-payouts/route.ts:130-141 
   + every other `stripe.transfers.create` call site
@@ -553,7 +553,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-109: Rename proxy.ts to middleware.ts and add real auth-refresh
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** CLOSED 2026-12-09 (not needed: Next 16 names the file proxy.ts; renaming it to middleware.ts would break auth refresh)
 - **Severity:** High-Critical boundary (audit M1, but compounds with C9 and C6)
 - **Track:** A · **Effort:** S · **Where:** repo root
 - **Why:** Next.js loads `middleware.ts` as global middleware; `proxy.ts` is not loaded. 
@@ -1200,6 +1200,22 @@ Priority: PRECEDES T-201. Lock down grants before CarBadMV starts generating rea
 
 Estimated effort: 1-2 weeks of careful, table-by-table work.
 ---
+
+### T-206: One Ralph (D-007, decided 2026-12-09)
+- **Status:** READY
+- Events `/api/run` is the one Ralph. carbar-closeout `/api/ralph` keeps its narrow, read-only owner/manager screen but uses the Events Ralph code (one shared library or a call to the Events API) instead of its own copy. Any action Ralph drafts goes through `core.intents`. Retire the empty `public.financial_intents`.
+
+### T-207: Stripe Global Payouts for non-US players
+- **Status:** BLOCKED (founder: enable Global Payouts in the Stripe dashboard)
+- Until then non-US withdrawals go to finance (Events #244). Covers TT, JM, GY, LC, BR, PE, EC from a US sender; the rest stay with finance (Wise, PayPal, wire); stablecoin is the fallback.
+
+### T-208: Counsel review of the wallet and withdrawal flow (Q5)
+- **Status:** READY (founder schedules)
+- Stored value, money transmission, Stripe's role holding funds, wording in the terms.
+
+### T-209: Supabase Pro plan (leaked-password protection, backups)
+- **Status:** OPEN (founder decision)
+- The production project is on the Free plan: leaked-password protection is Pro-only.
 
 ## STATUS TRACKER (update inline as you work)
 

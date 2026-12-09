@@ -306,6 +306,9 @@ export async function processPlayerPayout(payoutId: string) {
           tournament_id: payout.tournament_id,
           type: "player_prize",
         },
+      }, {
+        // One transfer per payout, however often this runs (T-107).
+        idempotencyKey: `player-payout-${payoutId}`,
       })
 
       if (payout.instant_payout) {
