@@ -21,6 +21,10 @@ What that means in this repository:
   The balance includes purchase points that are *pending* (no value, not
   spendable) until the accountant's valuation is approved.
 - **100 points = $1.** Points are not cash: no withdrawal, transfer or sale.
+  The one bridge is one way: a player may convert any wallet balance (even under the $10
+  cash minimum) into points at face value with `public.convert_wallet_to_points`
+  (`/api/wallet/convert`, migration 123). Those points are `wallet_conversion`, valued at
+  exactly 1 cent, the player's own money (not revenue, not a prize). Never the reverse.
   Points do not expire; vouchers last 90 days and return as points.
 - **Ranking points are not MAJH Points.** `tournament_results.points_awarded`
   and `tournament_player_stats.points` are standings, never converted.
