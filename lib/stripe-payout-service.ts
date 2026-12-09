@@ -3,6 +3,7 @@
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { revalidatePath } from "next/cache"
+import { payoutCountry } from "@/lib/payouts/connect"
 import { requireStaffAction } from "@/lib/auth/require-staff"
 import { getUserPermissions } from "@/lib/authorization"
 
@@ -44,9 +45,13 @@ export async function createStripeConnectAccount() {
     return { success: true, url: accountLink.url }
   }
 
+  // The player's own country: a US account cannot be completed from Brazil or Chile (D-022).
+  const { data: prof } = await supabase.from("my_profile").select("country").eq("id", user.id).single()
+  const country = payoutCountry(prof?.country, null)
   const account = await stripe.accounts.create({
     type: "express",
-    country: "US",
+    country,
+    ...(country !== "US" ? { tos_acceptance: { service_agreement: "recipient" as const } } : {}),
     email: user.email,
     capabilities: {
       transfers: { requested: true },

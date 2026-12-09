@@ -1,182 +1,123 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { getStripe } from "@/lib/stripe"
+import { connectOnboardingUrl, payoutCountry, requestCountry } from "@/lib/payouts/connect"
 
-const MIN_WITHDRAWAL_CENTS = 1000 // $10 minimum
-
+/**
+ * Cash withdrawal from the wallet (migration 122, D-022).
+ *
+ * The database does the money side in one transaction (public.request_wallet_withdrawal): it locks
+ * the wallet, applies the $10 minimum and the fee, asks for a tax form only where one is due, debits
+ * the wallet and records the withdrawal. This route only:
+ *   1. sends the player through Stripe Connect onboarding the first time (in their own country),
+ *   2. moves the money with a Stripe transfer (idempotent per withdrawal), and records it,
+ *   3. if the transfer fails, returns the money to the wallet (fail_wallet_withdrawal).
+ * $600+ in one withdrawal, and bank/PayPal/Venmo/Cash App payouts, wait for finance (pending).
+ * The request country is logged with the withdrawal for the audit trail; it never blocks.
+ */
 export async function POST(request: Request) {
-  try {
-    const stripe = getStripe()
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) {
+    return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
+  }
 
-    if (!user) {
-      return NextResponse.json({ message: "Unauthorized" }, { status: 401 })
-    }
+  const body = await request.json().catch(() => ({}))
+  const amountCents = Math.round(Number(body.amountCents))
+  const useStripeConnect = body.useStripeConnect !== false && !body.payoutMethodId
+  const method: string = useStripeConnect ? "stripe_connect" : String(body.method || "bank")
+  const ipCountry = requestCountry(request)
 
-    const { amountCents, payoutMethodId, useStripeConnect } = await request.json()
+  const { data: profile } = await supabase
+    .from("my_profile")
+    .select("stripe_connect_account_id, stripe_connect_payouts_enabled, country")
+    .eq("id", user.id)
+    .single()
 
-    // Validate amount
-    if (!amountCents || amountCents < MIN_WITHDRAWAL_CENTS) {
+  // First cash-out: open (or finish) the player's payout account before touching the wallet.
+  if (useStripeConnect && (!profile?.stripe_connect_account_id || !profile?.stripe_connect_payouts_enabled)) {
+    try {
+      const url = await connectOnboardingUrl({
+        userId: user.id,
+        email: user.email,
+        accountId: profile?.stripe_connect_account_id,
+        country: payoutCountry(profile?.country, ipCountry),
+      })
       return NextResponse.json(
-        { message: `Minimum withdrawal is $${MIN_WITHDRAWAL_CENTS / 100}` },
-        { status: 400 }
+        { needs: "connect", url, message: "Set up your payout account with Stripe (a few minutes), then withdraw." },
+        { status: 409 },
+      )
+    } catch (e) {
+      console.error("[Withdraw] Connect onboarding failed:", e)
+      return NextResponse.json(
+        { message: "We could not open a payout account for your country yet. Please contact support." },
+        { status: 502 },
       )
     }
+  }
 
-    // Get wallet
-    const { data: wallet, error: walletError } = await supabase
-      .from("wallets")
-      .select("*")
-      .eq("user_id", user.id)
-      .single()
-
-    if (walletError || !wallet) {
-      return NextResponse.json({ message: "Wallet not found" }, { status: 404 })
-    }
-
-    if (wallet.balance_cents < amountCents) {
-      return NextResponse.json({ message: "Insufficient balance" }, { status: 400 })
-    }
-
-    // Get profile for Stripe Connect
-    const { data: profile } = await supabase
-      .from("my_profile")
-      .select("stripe_connect_account_id, stripe_connect_payouts_enabled, kyc_verified")
-      .eq("id", user.id)
-      .single()
-
-    // Check KYC for large withdrawals
-    if (amountCents >= 60000 && !profile?.kyc_verified) {
+  const { data: res, error } = await supabase.rpc("request_wallet_withdrawal", {
+    p_amount_cents: amountCents,
+    p_method: method,
+    p_country: ipCountry,
+  })
+  if (error) {
+    console.error("[Withdraw] request failed:", error)
+    return NextResponse.json({ message: "Withdrawal failed. Please try again." }, { status: 500 })
+  }
+  const r = res as {
+    ok: boolean; message?: string; needs?: "w9" | "w8ben"; id?: string; status?: string
+    fee_cents?: number; net_cents?: number; stripe_account_id?: string | null; review_reason?: string | null
+  }
+  if (!r.ok) {
+    if (r.needs) {
       return NextResponse.json(
-        { message: "KYC verification required for withdrawals over $600" },
-        { status: 400 }
+        { needs: r.needs, url: "/dashboard/settings/verification", message: r.message },
+        { status: 409 },
       )
     }
+    return NextResponse.json({ message: r.message || "Withdrawal failed" }, { status: 400 })
+  }
 
-    let payoutMethod = "platform"
-    let payoutDetails = {}
-
-    if (useStripeConnect) {
-      // Validate Stripe Connect
-      if (!profile?.stripe_connect_account_id || !profile?.stripe_connect_payouts_enabled) {
-        return NextResponse.json(
-          { message: "Stripe Connect not set up" },
-          { status: 400 }
-        )
-      }
-      payoutMethod = "stripe_connect"
-      payoutDetails = { stripeConnectId: profile.stripe_connect_account_id }
-    } else if (payoutMethodId) {
-      // Validate payout method
-      const { data: method, error: methodError } = await supabase
-        .from("payout_methods")
-        .select("*")
-        .eq("id", payoutMethodId)
-        .eq("user_id", user.id)
-        .single()
-
-      if (methodError || !method) {
-        return NextResponse.json({ message: "Invalid payout method" }, { status: 400 })
-      }
-      payoutMethod = method.method_type
-      payoutDetails = method
-    }
-
-    // Begin transaction
-    // 1. Deduct from wallet
-    const { error: deductError } = await supabase
-      .from("wallets")
-      .update({ 
-        balance_cents: wallet.balance_cents - amountCents,
-        updated_at: new Date().toISOString()
-      })
-      .eq("user_id", user.id)
-      .eq("balance_cents", wallet.balance_cents) // Optimistic lock
-
-    if (deductError) {
-      return NextResponse.json({ message: "Failed to process withdrawal" }, { status: 500 })
-    }
-
-    // 2. Create financial transaction
-    const { error: txError } = await supabase
-      .from("financial_transactions")
-      .insert({
-        user_id: user.id,
-        type: "withdrawal",
-        amount_cents: -amountCents,
-        status: "pending",
-        description: `Withdrawal via ${payoutMethod}`,
-      })
-
-    if (txError) {
-      // Rollback
-      await supabase
-        .from("wallets")
-        .update({ balance_cents: wallet.balance_cents })
-        .eq("user_id", user.id)
-
-      return NextResponse.json({ message: "Failed to create transaction" }, { status: 500 })
-    }
-
-    // 3. Process Stripe payout if using Stripe Connect
-    if (useStripeConnect && profile?.stripe_connect_account_id) {
-      try {
-        // Transfer to connected account
-        const transfer = await stripe.transfers.create({
-          amount: amountCents,
-          currency: "usd",
-          destination: profile.stripe_connect_account_id,
-          metadata: {
-            userId: user.id,
-            type: "withdrawal",
-          },
-        })
-
-        // Update transaction with transfer ID
-        await supabase
-          .from("financial_transactions")
-          .update({
-            status: "processing",
-            stripe_transfer_id: transfer.id,
-          })
-          .eq("user_id", user.id)
-          .eq("type", "withdrawal")
-          .order("created_at", { ascending: false })
-          .limit(1)
-
-      } catch (stripeError) {
-        console.error("[Withdraw] Stripe transfer failed:", stripeError)
-        
-        // Rollback wallet
-        await supabase
-          .from("wallets")
-          .update({ balance_cents: wallet.balance_cents })
-          .eq("user_id", user.id)
-
-        // Mark transaction as failed
-        await supabase
-          .from("financial_transactions")
-          .update({ status: "failed" })
-          .eq("user_id", user.id)
-          .eq("type", "withdrawal")
-          .order("created_at", { ascending: false })
-          .limit(1)
-
-        return NextResponse.json(
-          { message: "Stripe transfer failed. Please try again." },
-          { status: 500 }
-        )
-      }
-    }
-
+  if (r.status === "pending") {
     return NextResponse.json({
       success: true,
-      message: "Withdrawal initiated successfully",
+      status: "pending",
+      message: `Withdrawal requested. It is sent once finance confirms it (${r.review_reason ?? "review"}).`,
     })
+  }
 
-  } catch (error) {
-    console.error("[Withdraw] Unexpected error:", error)
-    return NextResponse.json({ message: "Internal server error" }, { status: 500 })
+  // processing: move the money now.
+  const admin = createAdminClient()
+  const destination = r.stripe_account_id || profile?.stripe_connect_account_id
+  try {
+    if (!destination) throw new Error("no payout account on file")
+    const transfer = await getStripe().transfers.create(
+      {
+        amount: r.net_cents!,
+        currency: "usd",
+        destination,
+        description: "MAJH wallet withdrawal",
+        metadata: { withdrawal_request_id: r.id!, user_id: user.id, type: "wallet_withdrawal" },
+      },
+      { idempotencyKey: `wallet-withdrawal-${r.id}` },
+    )
+    const { error: doneError } = await admin.rpc("complete_wallet_withdrawal", { p_id: r.id, p_transfer_id: transfer.id })
+    if (doneError) console.error("[Withdraw] transfer sent but not recorded:", r.id, transfer.id, doneError)
+    const fee = r.fee_cents ? ` A $${(r.fee_cents / 100).toFixed(2)} processing fee applied.` : ""
+    return NextResponse.json({
+      success: true,
+      status: "completed",
+      message: `$${(r.net_cents! / 100).toFixed(2)} is on its way to your payout account.${fee}`,
+    })
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : "transfer failed"
+    console.error("[Withdraw] Stripe transfer failed:", r.id, reason)
+    const { error: failError } = await admin.rpc("fail_wallet_withdrawal", { p_id: r.id, p_reason: `Stripe: ${reason}` })
+    if (failError) console.error("[Withdraw] refund not recorded:", r.id, failError)
+    return NextResponse.json(
+      { message: "The transfer could not be sent; the money is back in your wallet. Please try again later." },
+      { status: 502 },
+    )
   }
 }

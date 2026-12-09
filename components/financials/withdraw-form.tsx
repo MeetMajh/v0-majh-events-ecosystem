@@ -67,8 +67,10 @@ interface WithdrawFormProps {
 }
 
 const QUICK_AMOUNTS = [25, 50, 100, 250, 500]
+// Mirrors core.platform_config (migration 122): $10 minimum, $2 fee under $25. The database decides.
 const MIN_WITHDRAWAL = 10
-const PLATFORM_FEE_PERCENT = 0
+const FEE_CENTS = 200
+const FEE_WAIVED_FROM_CENTS = 2500
 
 export function WithdrawForm({
   availableBalance,
@@ -86,9 +88,32 @@ export function WithdrawForm({
     hasStripeConnect ? "stripe_connect" : payoutMethods[0]?.id || ""
   )
   const [showConfirm, setShowConfirm] = useState(false)
+  const [convertAmount, setConvertAmount] = useState("")
+  const [isConverting, startConvert] = useTransition()
+  const convertCents = Math.round((parseFloat(convertAmount) || 0) * 100)
+
+  // Wallet balance -> MAJH Points, any amount (migration 123). 100 points = $1, one way only.
+  const handleConvert = () => {
+    startConvert(async () => {
+      try {
+        const res = await fetch("/api/wallet/convert", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amountCents: convertCents }),
+        })
+        const out = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(out.message || "Conversion failed")
+        toast.success(out.message || "Converted to MAJH Points")
+        setConvertAmount("")
+        router.refresh()
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Conversion failed")
+      }
+    })
+  }
 
   const amountCents = Math.round((parseFloat(amount) || 0) * 100)
-  const feeCents = Math.round(amountCents * (PLATFORM_FEE_PERCENT / 100))
+  const feeCents = amountCents > 0 && amountCents < FEE_WAIVED_FROM_CENTS ? FEE_CENTS : 0
   const netAmount = amountCents - feeCents
   const maxAmount = availableBalance / 100
 
@@ -135,12 +160,18 @@ export function WithdrawForm({
           }),
         })
 
+        const out = await res.json().catch(() => ({}))
+        // First cash-out: Stripe payout account, or a tax form where one is due (migration 122).
+        if (res.status === 409 && out.url) {
+          toast.message(out.message || "One more step before your first withdrawal")
+          window.location.href = out.url
+          return
+        }
         if (!res.ok) {
-          const error = await res.json()
-          throw new Error(error.message || "Withdrawal failed")
+          throw new Error(out.message || "Withdrawal failed")
         }
 
-        toast.success("Withdrawal initiated successfully!")
+        toast.success(out.message || "Withdrawal initiated successfully!")
         setShowConfirm(false)
         router.push("/dashboard/financials")
         router.refresh()
@@ -266,7 +297,7 @@ export function WithdrawForm({
                   </div>
                   {amountCents > 0 && amountCents < MIN_WITHDRAWAL * 100 && (
                     <p className="text-sm text-destructive">
-                      Minimum withdrawal is ${MIN_WITHDRAWAL}
+                      Minimum cash withdrawal is ${MIN_WITHDRAWAL}. You can convert any amount to MAJH Points instead.
                     </p>
                   )}
                   {amountCents > availableBalance && (
@@ -514,6 +545,60 @@ export function WithdrawForm({
                   </div>
                 </div>
               )}
+            </CardContent>
+          </Card>
+
+          {/* Convert to MAJH Points */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Zap className="h-4 w-4" />
+                Convert to MAJH Points
+              </CardTitle>
+              <CardDescription>
+                Any amount, no fee. 100 points = $1. Points can be spent in the shop and on rewards, but cannot be turned back into cash.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                <Input
+                  type="number"
+                  placeholder="0.00"
+                  value={convertAmount}
+                  onChange={(e) => setConvertAmount(e.target.value)}
+                  className="pl-7 pr-14"
+                  min={0.01}
+                  max={maxAmount}
+                  step="0.01"
+                  aria-label="Amount to convert"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-1 top-1/2 -translate-y-1/2"
+                  onClick={() => setConvertAmount(maxAmount.toFixed(2))}
+                  disabled={availableBalance <= 0}
+                >
+                  All
+                </Button>
+              </div>
+              {convertCents > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  {convertCents > availableBalance
+                    ? "Amount exceeds available balance"
+                    : `You get ${convertCents.toLocaleString("en-US")} points`}
+                </p>
+              )}
+              <Button
+                className="w-full"
+                variant="outline"
+                onClick={handleConvert}
+                disabled={isConverting || convertCents <= 0 || convertCents > availableBalance}
+              >
+                {isConverting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Convert to points
+              </Button>
             </CardContent>
           </Card>
 

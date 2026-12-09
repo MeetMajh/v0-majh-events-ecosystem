@@ -21,6 +21,10 @@ What that means in this repository:
   The balance includes purchase points that are *pending* (no value, not
   spendable) until the accountant's valuation is approved.
 - **100 points = $1.** Points are not cash: no withdrawal, transfer or sale.
+  The one bridge is one way: a player may convert any wallet balance (even under the $10
+  cash minimum) into points at face value with `public.convert_wallet_to_points`
+  (`/api/wallet/convert`, migration 123). Those points are `wallet_conversion`, valued at
+  exactly 1 cent, the player's own money (not revenue, not a prize). Never the reverse.
   Points do not expire; vouchers last 90 days and return as points.
 - **Ranking points are not MAJH Points.** `tournament_results.points_awarded`
   and `tournament_player_stats.points` are standings, never converted.
@@ -51,9 +55,19 @@ What that means in this repository:
   a hold (`loyalty.prize_hold_cancel`, four eyes). Staff list and review W-9s only
   through `tax_forms_for_review` / `review_tax_form` — forms are private to the
   player, so direct table reads return nothing.
-- **Other currencies** (migration 103): rewards keep their US-dollar value;
-  outside the US it is converted at a VERIFIED rate (`core.reward_fx_rates`,
-  `fx.rate_verify`, four eyes) and local tax is added on top. Books stay in USD.
+- **Other currencies** (migrations 103, 119, 121): rewards keep their US-dollar value; outside the
+  US it is converted at the day's rate (`core.reward_fx_rates`; an unchecked or expired rate is
+  used with a warning) and local tax is added on top. Books stay in USD. Outside the US, VAT is
+  0% while the seller is unregistered there; the flag stays quiet until rolling 12-month sales
+  in that country reach `platform_config.foreign_vat_watch_usd_cents` ($25,000). The Caribbean
+  and ten South American countries are set up; a new country is a jurisdiction plus a rate.
+- **Cash withdrawals** (migration 122): only through `public.request_wallet_withdrawal` (atomic
+  debit; $10 minimum, $2 fee under $25, amounts in `core.platform_config`), then
+  `/api/wallet/withdraw` sends a Stripe Connect transfer and records it
+  (`complete_wallet_withdrawal`) or refunds (`fail_wallet_withdrawal`). Never update
+  `wallets` from a browser session: it has no update policy and the update silently does nothing.
+  Connect accounts open in the player's country (`lib/payouts/connect.ts`). $600+ in one
+  withdrawal and non-Stripe methods wait for finance (`/api/admin/withdrawals/approve`).
 - **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
 
 Screens: player `/dashboard/rewards`; finance `/dashboard/admin/rewards`;
@@ -90,7 +104,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - Every save names its business (`withTenant(...)` or `tenant_id`). Since migration 115 the 34
   tables that used to default to Car Bar or MAJH take it from the parent row, else the caller's
   one business, else the old default - and each such guess is logged in `core.tenant_guesses`.
-  A table whose guesses stop will refuse unnamed saves (stage 2).
+  Guesses are logged, never refused (D-022).
 - Tournaments belong to MAJH Events unless `tournaments.tenant_id` names another business.
 - Rewards admin pages still read `MAJH_EVENTS_TENANT_ID` as the issuer. New code
   takes the tenant from the route or session; do not add more uses of the constants
