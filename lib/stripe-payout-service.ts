@@ -295,7 +295,10 @@ async function processStripeConnectPayout(payout: {
         placement: payout.placement.toString(),
       },
       description: `Prize payout - ${payout.tournament?.name || "Tournament"} - Placement #${payout.placement}`,
-    })
+    }, {
+        // One transfer per payout, however often this runs (T-107).
+        idempotencyKey: `player-payout-${payout.id}`,
+      })
 
     await supabase
       .from("player_payouts")
@@ -464,125 +467,6 @@ export async function selectPayoutMethod(
 // Wallet Withdrawal
 // ═══════════════════════════════════════════════════════════════════════════════
 
-export async function initiateWalletWithdrawal(
-  amountCents: number,
-  method: "stripe_connect" | "bank" | "paypal" | "venmo" | "cashapp",
-  payoutMethodId?: string
-) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: "Must be signed in" }
-
-  if (amountCents < 1000) {
-    return { error: "Minimum withdrawal is $10.00" }
-  }
-
-  const { data: wallet } = await supabase
-    .from("user_wallets")
-    .select("balance_cents")
-    .eq("user_id", user.id)
-    .single()
-
-  if (!wallet || wallet.balance_cents < amountCents) {
-    return { error: "Insufficient balance" }
-  }
-
-  let destination: string | undefined
-  if (payoutMethodId) {
-    const { data: payoutMethod } = await supabase
-      .from("payout_methods")
-      .select("*")
-      .eq("id", payoutMethodId)
-      .eq("user_id", user.id)
-      .single()
-
-    if (payoutMethod) {
-      destination = payoutMethod.account_email || payoutMethod.account_handle || `****${payoutMethod.bank_last_four}`
-    }
-  }
-
-  if (method === "stripe_connect") {
-    const { data: profile } = await supabase
-      .from("my_profile")
-      .select("stripe_connect_account_id, stripe_connect_payouts_enabled")
-      .eq("id", user.id)
-      .single()
-
-    if (!profile?.stripe_connect_account_id || !profile.stripe_connect_payouts_enabled) {
-      return { error: "Please complete Stripe Connect setup first" }
-    }
-
-    try {
-      const { error: walletError } = await supabase.rpc("add_to_wallet", {
-        p_user_id: user.id,
-        p_amount_cents: -amountCents,
-        p_transaction_type: "withdrawal",
-        p_description: `Withdrawal to Stripe Connect`,
-      })
-
-      if (walletError) {
-        return { error: "Failed to deduct from wallet" }
-      }
-
-      const transfer = await stripe.transfers.create({
-        amount: amountCents,
-        currency: "usd",
-        destination: profile.stripe_connect_account_id,
-        metadata: {
-          type: "wallet_withdrawal",
-          user_id: user.id,
-        },
-        description: "Wallet withdrawal",
-      })
-
-      await supabase.from("organizer_payouts").insert({
-        organizer_id: user.id,
-        amount_cents: amountCents,
-        platform_fee_cents: 0,
-        net_amount_cents: amountCents,
-        payout_type: "manual",
-        payout_method: "stripe_connect",
-        status: "processing",
-        stripe_transfer_id: transfer.id,
-      })
-
-      revalidatePath("/dashboard/financials")
-      return {
-        success: true,
-        message: "Withdrawal initiated. Funds will arrive in 2-3 business days.",
-      }
-    } catch (error) {
-      await supabase.rpc("add_to_wallet", {
-        p_user_id: user.id,
-        p_amount_cents: amountCents,
-        p_transaction_type: "payout_reversal",
-        p_description: "Withdrawal failed - funds returned",
-      })
-
-      console.error("Withdrawal failed:", error)
-      return { error: "Withdrawal failed. Please try again." }
-    }
-  }
-
-  const { data: payoutId, error } = await supabase.rpc("withdraw_from_wallet", {
-    p_user_id: user.id,
-    p_amount_cents: amountCents,
-    p_payout_method: method,
-    p_destination: destination,
-  })
-
-  if (error) {
-    console.error("Withdrawal failed:", error)
-    return { error: error.message || "Withdrawal failed" }
-  }
-
-  revalidatePath("/dashboard/financials")
-  return {
-    success: true,
-    payoutId,
-    message: "Withdrawal request submitted. Processing time varies by method.",
-  }
-}
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Admin: Manual Payout Completion

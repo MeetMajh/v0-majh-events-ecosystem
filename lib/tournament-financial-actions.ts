@@ -540,6 +540,9 @@ export async function processOrganizerPayout(payoutId: string) {
           tournament_id: payout.tournament_id,
           type: "organizer_payout",
         },
+      }, {
+        // One transfer per payout, however often this runs (T-107).
+        idempotencyKey: `organizer-payout-${payoutId}`,
       })
 
       await supabase

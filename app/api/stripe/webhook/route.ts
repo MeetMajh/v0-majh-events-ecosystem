@@ -431,7 +431,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       const { data: result, error: rpcError } = await supabaseAdmin.rpc("complete_ticket_order", {
         p_order_id: order_id,
         p_stripe_session_id: session.id,
-        p_stripe_payment_intent: session.payment_intent as string,
+        p_stripe_payment_intent_id: session.payment_intent as string,
         p_idempotency_key: idempotencyKey,
       })
 

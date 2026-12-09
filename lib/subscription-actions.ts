@@ -389,6 +389,9 @@ export async function initiatePrizePayout(
           place: payout.place.toString(),
         },
         description: `${tournament.name} - ${getPlaceLabel(payout.place)} place prize`,
+      }, {
+        // One transfer per payout, however often this runs (T-107).
+        idempotencyKey: `tournament-prize-${tournamentId}-${payout.playerId}-${payout.place}`,
       })
 
       await supabase.from("tournament_payouts").insert({

@@ -4,6 +4,7 @@ import { checkRateLimit } from "@/lib/middleware/rate-limit"
 import { checkIdempotency, replayIdempotent, storeIdempotentResponse } from "@/lib/middleware/idempotency"
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
 import { getStripe } from "@/lib/stripe"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export async function POST(req: NextRequest) {
   try {
@@ -97,11 +98,17 @@ export async function POST(req: NextRequest) {
 
     // If order is free, complete immediately
     if (orderResult.total_cents === 0) {
-      const { data: completeResult } = await supabase.rpc("complete_ticket_order", {
+      // Only the server may complete an order (migration 125). The total is the database's own,
+      // from create_ticket_order, so a free order is genuinely free.
+      const { data: completeResult, error: completeError } = await createAdminClient().rpc("complete_ticket_order", {
         p_order_id: orderResult.order_id,
+        p_stripe_session_id: null,
         p_stripe_payment_intent_id: "free_order",
-        p_stripe_checkout_session_id: null,
+        p_idempotency_key: idempotencyKey ?? `free-${orderResult.order_id}`,
       })
+      if (completeError || !completeResult?.success) {
+        return apiError("internal_error", completeResult?.error || completeError?.message || "Could not issue the tickets", { code: "order_error" })
+      }
 
       const response = {
         order_id: orderResult.order_id,

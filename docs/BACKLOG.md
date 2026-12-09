@@ -264,7 +264,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-100: Delete addFundsToWallet and audit all "use server" exports
-- **Status:** PARTIAL-DONE 2026-04-30
+- **Status:** DONE 2026-12-09 (addFundsToWallet, processWalletDeposit, requestWalletWithdrawal and initiateWalletWithdrawal deleted; withdrawals only through request_wallet_withdrawal, migration 122)
   - Part A complete: addFundsToWallet deleted (commit f71dabb)
   - Part B pending: full "use server" audit across the codebase
 - **Severity:** Critical (audit C1)
@@ -359,7 +359,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-102: Fix complete_ticket_order parameter mismatch
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** DONE 2026-12-09 (webhook passes p_stripe_payment_intent_id; free orders complete with the correct arguments)
 - **Severity:** Critical (audit C4)
 - **Track:** A · **Effort:** S · **Where:** app/api/stripe/webhook/route.ts:421, 
   scripts/ticketing-rpc-functions.sql:277-281, app/api/v1/tickets/purchase/route.ts:105
@@ -388,7 +388,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-103: Revoke complete_ticket_order from authenticated role
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** DONE 2026-12-09 (migration 125: execute revoked from anon/authenticated; service role only)
 - **Severity:** Critical (audit C5)
 - **Track:** A · **Effort:** XS · **Where:** scripts/ticketing-rpc-functions.sql:669
 - **Why:** `complete_ticket_order` is granted EXECUTE to `authenticated`. Any 
@@ -488,7 +488,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-107: Stripe transfer idempotency keys
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** DONE 2026-12-09 (every stripe.transfers.create carries an idempotency key)
 - **Severity:** Critical (audit C3)
 - **Track:** A · **Effort:** S · **Where:** app/api/cron/process-payouts/route.ts:130-141 
   + every other `stripe.transfers.create` call site
@@ -553,7 +553,7 @@ vectors but are less immediately exploitable.
 ---
 
 ### T-109: Rename proxy.ts to middleware.ts and add real auth-refresh
-- **Status:** READY (TIER 0.5 — emergency)
+- **Status:** CLOSED 2026-12-09 (not needed: Next 16 names the file proxy.ts; renaming it to middleware.ts would break auth refresh)
 - **Severity:** High-Critical boundary (audit M1, but compounds with C9 and C6)
 - **Track:** A · **Effort:** S · **Where:** repo root
 - **Why:** Next.js loads `middleware.ts` as global middleware; `proxy.ts` is not loaded. 

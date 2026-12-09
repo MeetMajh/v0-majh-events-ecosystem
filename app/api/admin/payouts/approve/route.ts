@@ -78,6 +78,9 @@ export async function POST(request: Request) {
           user_id: payout.user_id,
           placement: payout.placement.toString(),
         },
+      }, {
+        // One transfer per payout, however often this runs (T-107).
+        idempotencyKey: `player-payout-${payoutId}`,
       })
 
       // Update payout with transfer ID
