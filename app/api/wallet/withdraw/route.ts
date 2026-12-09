@@ -24,8 +24,6 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => ({}))
   const amountCents = Math.round(Number(body.amountCents))
-  const useStripeConnect = body.useStripeConnect !== false && !body.payoutMethodId
-  const method: string = useStripeConnect ? "stripe_connect" : String(body.method || "bank")
   const ipCountry = requestCountry(request)
 
   const { data: profile } = await supabase
@@ -34,6 +32,17 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .single()
 
+  // Outside the US, Stripe will not open a payout account for this platform (cross-border
+  // recipient accounts need Stripe's approval; Connect cross-border payouts cover only the US,
+  // UK, EEA, Canada and Switzerland). Until Stripe Global Payouts is switched on, a non-US
+  // player's withdrawal goes to finance, who pay it by Global Payouts, Wise, PayPal or wire.
+  // Founder decision, 2026-12-09. A player who already has a working Connect account keeps it.
+  const country = payoutCountry(profile?.country, ipCountry)
+  const connectReady = !!profile?.stripe_connect_account_id && !!profile?.stripe_connect_payouts_enabled
+  const viaFinance = country !== "US" && !connectReady
+  const useStripeConnect = !viaFinance && body.useStripeConnect !== false && !body.payoutMethodId
+  const method: string = useStripeConnect ? "stripe_connect" : String(body.method || "bank")
+
   // First cash-out: open (or finish) the player's payout account before touching the wallet.
   if (useStripeConnect && (!profile?.stripe_connect_account_id || !profile?.stripe_connect_payouts_enabled)) {
     try {
@@ -41,7 +50,7 @@ export async function POST(request: Request) {
         userId: user.id,
         email: user.email,
         accountId: profile?.stripe_connect_account_id,
-        country: payoutCountry(profile?.country, ipCountry),
+        country,
       })
       return NextResponse.json(
         { needs: "connect", url, message: "Set up your payout account with Stripe (a few minutes), then withdraw." },
@@ -83,7 +92,9 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       status: "pending",
-      message: `Withdrawal requested. It is sent once finance confirms it (${r.review_reason ?? "review"}).`,
+      message: viaFinance
+        ? "Withdrawal requested. Our finance team will send it to you and contact you for your payout details if we don't have them yet."
+        : `Withdrawal requested. It is sent once finance confirms it (${r.review_reason ?? "review"}).`,
     })
   }
 
