@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/server"
-import { apiTokensConfigured, clientForKey } from "@/lib/api/key-token"
+import { apiTokensConfigured, clientForKey, forgetSession } from "@/lib/api/key-token"
 
 export interface ApiAuthResult {
   valid: boolean
@@ -11,7 +11,7 @@ export interface ApiAuthResult {
   /** The user who created the key: accountable for what it does (migration 104). */
   created_by?: string | null
   /**
-   * The database as the key's creator (lib/api/key-token.ts). Use this for every query in a v1
+   * The database as the key's creator, through a real session for them (lib/api/key-token.ts). Use this for every query in a v1
    * route: row-level policies apply exactly as in the dashboard.
    */
   db?: SupabaseClient
@@ -53,7 +53,7 @@ export async function validateApiKey(req: Request): Promise<ApiAuthResult> {
 
   if (!apiTokensConfigured()) {
     return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 503,
-             error: "The API is not configured on this server (SUPABASE_JWT_SECRET is missing)." }
+             error: "The API is not configured on this server (Supabase URL or keys are missing)." }
   }
 
   // Validation only (the key itself is the credential); everything after runs as the key's creator.
@@ -84,11 +84,20 @@ export async function validateApiKey(req: Request): Promise<ApiAuthResult> {
     .eq("user_id", data.created_by)
     .maybeSingle()
   if (!member) {
+    forgetSession(data.created_by)
     return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 403,
              error: "The person who created this key no longer belongs to the business; create a new key." }
   }
 
   const scopes: string[] = data.scopes || ["read", "write"]
+  let db: SupabaseClient
+  try {
+    db = await clientForKey(data.created_by)
+  } catch (e) {
+    console.error("[API Auth] Could not act as the key's creator:", e)
+    return { valid: false, tenant_id: "", api_key_id: "", environment: "test", scopes: [], status: 403,
+             error: "This key's creator cannot be signed in (suspended or no email); create a new key." }
+  }
   return {
     valid: true,
     tenant_id: data.tenant_id,
@@ -96,7 +105,7 @@ export async function validateApiKey(req: Request): Promise<ApiAuthResult> {
     environment: data.environment,
     scopes,
     created_by: data.created_by,
-    db: clientForKey(data.created_by, data.api_key_id, scopes),
+    db,
   }
 }
 
