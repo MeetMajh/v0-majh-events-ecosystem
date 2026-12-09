@@ -36,9 +36,9 @@ interface Props {
 }
 
 /**
- * W-8BEN for players who are not US persons (migration 116, D-021). Prizes to these players are
- * held for a tax review: US-source prizes to nonresidents generally carry 30% withholding, and
- * whether remote skill-based play is foreign-source is for a CPA to confirm.
+ * W-8BEN for players who are not US persons (migrations 116 and 119, D-021/D-022). MAJH treats
+ * remote skill-based play as foreign-source: with the W-8BEN and the attestation on file, prizes
+ * arrive with no hold. Without the attestation, prizes wait for a tax review.
  */
 export function W8benFormCard({ form, defaultName, defaultCountry, heldPoints = 0 }: Props) {
   const [isPending, startTransition] = useTransition()
@@ -114,8 +114,8 @@ export function W8benFormCard({ form, defaultName, defaultCountry, heldPoints = 
             <div className="flex items-start gap-3">
               <Clock className="mt-0.5 h-5 w-5 text-amber-500" />
               <p className="text-sm text-muted-foreground">
-                {heldPoints.toLocaleString()} prize points are waiting for a tax review. Prizes to players
-                outside the US are reviewed before they reach your balance; we will add them or contact you.
+                {heldPoints.toLocaleString()} prize points are waiting for a tax review. Tick the attestation below
+                (you take part from outside the US) so future prizes arrive straight away.
               </p>
             </div>
           </div>

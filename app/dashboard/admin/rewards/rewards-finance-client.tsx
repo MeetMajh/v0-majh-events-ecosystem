@@ -661,7 +661,7 @@ export default function RewardsFinanceClient({
       {/* ------------------------------------------------------------ held prizes */}
       <Section
         title="Held prizes"
-        hint="W-9 holds: the player's W-9 is not on file; the prize lands in their balance the moment it arrives. Foreign holds: the player filed a W-8BEN, so US-source prizes carry 30% withholding unless a CPA confirms remote play is foreign-source (D-021); release one only after saying how the 30% was handled. Points stay reserved in the pool. Releasing or cancelling needs a second person (Inbox)."
+        hint="W-9 holds: the player's W-9 is not on file; the prize lands in their balance the moment it arrives. Foreign holds (D-022, by exception): no W-8BEN with the outside-the-US attestation, a prize of $600 or more, or an event flagged US-source; release one after saying how withholding was handled. Points stay reserved in the pool. Releasing or cancelling needs a second person (Inbox)."
       >
         <div className="space-y-2 text-sm">
           {(finance.prize_holds ?? []).map((h) => (

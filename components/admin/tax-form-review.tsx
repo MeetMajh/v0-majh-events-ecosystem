@@ -341,7 +341,7 @@ export function TaxFormReview() {
                     <span className="font-medium">{selectedForm.attested_outside_us ? "Attested" : "Not attested"}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    While the foreign-prize policy is "hold" (D-021), prizes to this player stay held until finance releases them, whatever this review decides.
+                    With the attestation, prizes to this player arrive with no hold (foreign-source policy, D-022). Without it, they wait for finance.
                   </p>
                 </div>
               )}
