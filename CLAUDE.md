@@ -66,9 +66,13 @@ What that means in this repository:
   `/api/wallet/withdraw` sends a Stripe Connect transfer and records it
   (`complete_wallet_withdrawal`) or refunds (`fail_wallet_withdrawal`). Never update
   `wallets` from a browser session: it has no update policy and the update silently does nothing.
-  Connect accounts open in the player's country (`lib/payouts/connect.ts`), but only US players are
-  sent there today: a non-US player without a working Connect account is paid by finance (pending)
-  until Stripe Global Payouts is switched on (founder decision 2026-12-09). $600+ in one
+  US players are paid by Stripe Connect (`lib/payouts/connect.ts`). Non-US players are paid by
+  **Stripe Global Payouts** (migration 129, `lib/payouts/global.ts`, API v2 over HTTPS with a
+  restricted key): a recipient set up once on a Stripe-hosted form, then a PayoutIntent per
+  withdrawal (`method = 'global_payouts'`, idempotent per withdrawal), recorded with
+  `mark_wallet_withdrawal_sent` and completed or refunded by `/api/stripe/global-payouts` when
+  Stripe reports posted / failed / cancelled. Countries in `CAPABILITIES` there; any other country,
+  or a Stripe refusal, goes to finance (pending). Without `STRIPE_GLOBAL_PAYOUTS_KEY`, finance pays. $600+ in one
   withdrawal and non-Stripe methods wait for finance (`/api/admin/withdrawals/approve`).
 - **Never say "escrow" to players or organizers** (Q5, founder decision 2026-12-09): say "prize
   pool", "held for payout" or "reserved funds". MAJH is not a licensed escrow agent. Internal names

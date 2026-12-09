@@ -2,6 +2,9 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { getStripe } from "@/lib/stripe"
 import { connectOnboardingUrl, payoutCountry, requestCountry } from "@/lib/payouts/connect"
+import {
+  createRecipient, globalPayoutsCountry, globalPayoutsEnabled, recipientFormUrl, recipientStatus, sendGlobalPayout,
+} from "@/lib/payouts/global"
 
 /**
  * Cash withdrawal from the wallet (migration 122, D-022).
@@ -12,6 +15,10 @@ import { connectOnboardingUrl, payoutCountry, requestCountry } from "@/lib/payou
  *   1. sends the player through Stripe Connect onboarding the first time (in their own country),
  *   2. moves the money with a Stripe transfer (idempotent per withdrawal), and records it,
  *   3. if the transfer fails, returns the money to the wallet (fail_wallet_withdrawal).
+ * Outside the US (no Connect for this platform there), the player is paid by Stripe Global Payouts
+ * (migration 129, lib/payouts/global.ts): set up once on a Stripe-hosted form, then each withdrawal
+ * is a PayoutIntent, completed or refunded by /api/stripe/global-payouts when Stripe reports back.
+ * Countries Global Payouts does not cover go to finance.
  * $600+ in one withdrawal, and bank/PayPal/Venmo/Cash App payouts, wait for finance (pending).
  * The request country is logged with the withdrawal for the audit trail; it never blocks.
  */
@@ -32,16 +39,66 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .single()
 
-  // Outside the US, Stripe will not open a payout account for this platform (cross-border
+  // Outside the US, Stripe will not open a Connect account for this platform (cross-border
   // recipient accounts need Stripe's approval; Connect cross-border payouts cover only the US,
-  // UK, EEA, Canada and Switzerland). Until Stripe Global Payouts is switched on, a non-US
-  // player's withdrawal goes to finance, who pay it by Global Payouts, Wise, PayPal or wire.
-  // Founder decision, 2026-12-09. A player who already has a working Connect account keeps it.
+  // UK, EEA, Canada and Switzerland). So a non-US player is paid by Stripe Global Payouts where it
+  // reaches their country, and by finance (Wise, PayPal or wire) elsewhere. Founder decision,
+  // 2026-12-09. A player who already has a working Connect account keeps it.
   const country = payoutCountry(profile?.country, ipCountry)
   const connectReady = !!profile?.stripe_connect_account_id && !!profile?.stripe_connect_payouts_enabled
-  const viaFinance = country !== "US" && !connectReady
-  const useStripeConnect = !viaFinance && body.useStripeConnect !== false && !body.payoutMethodId
-  const method: string = useStripeConnect ? "stripe_connect" : String(body.method || "bank")
+  const nonUs = country !== "US" && !connectReady
+  const admin = createAdminClient()
+  let recipientId: string | null = null
+
+  if (nonUs && !body.payoutMethodId && globalPayoutsEnabled() && globalPayoutsCountry(country)) {
+    const origin = new URL(request.url).origin
+    const { data: rp } = await admin
+      .from("profiles")
+      .select("stripe_recipient_account_id, stripe_recipient_status, display_name, username")
+      .eq("id", user.id)
+      .single()
+    try {
+      recipientId = rp?.stripe_recipient_account_id ?? null
+      if (!recipientId) {
+        recipientId = await createRecipient({
+          userId: user.id,
+          email: user.email ?? "",
+          name: rp?.display_name || rp?.username || user.email || "MAJH player",
+          country,
+        })
+        await admin.from("profiles")
+          .update({ stripe_recipient_account_id: recipientId, stripe_recipient_status: "onboarding" })
+          .eq("id", user.id)
+      }
+      let status = rp?.stripe_recipient_status
+      if (status !== "ready") {
+        status = await recipientStatus(recipientId)
+        await admin.from("profiles").update({ stripe_recipient_status: status }).eq("id", user.id)
+      }
+      if (status !== "ready") {
+        const url = await recipientFormUrl(recipientId, origin, status === "restricted")
+        return NextResponse.json(
+          {
+            needs: "global_payouts",
+            url,
+            message: "Add where you'd like to be paid (bank account or card) on Stripe's secure form, then withdraw.",
+          },
+          { status: 409 },
+        )
+      }
+    } catch (e) {
+      // Stripe could not set this player up (e.g. a capability not offered there): finance pays.
+      console.error("[Withdraw] Global Payouts setup failed; finance will pay:", e)
+      recipientId = null
+    }
+  }
+
+  const useGlobalPayouts = !!recipientId
+  const viaFinance = nonUs && !useGlobalPayouts
+  const useStripeConnect = !nonUs && body.useStripeConnect !== false && !body.payoutMethodId
+  const method: string = useGlobalPayouts
+    ? "global_payouts"
+    : useStripeConnect ? "stripe_connect" : String(body.method || "bank")
 
   // First cash-out: open (or finish) the player's payout account before touching the wallet.
   if (useStripeConnect && (!profile?.stripe_connect_account_id || !profile?.stripe_connect_payouts_enabled)) {
@@ -98,8 +155,31 @@ export async function POST(request: Request) {
     })
   }
 
-  // processing: move the money now.
-  const admin = createAdminClient()
+  // processing, Global Payouts: create the payout; Stripe reports back when it posts or fails.
+  if (useGlobalPayouts) {
+    try {
+      const pi = await sendGlobalPayout({ withdrawalId: r.id!, recipientAccountId: recipientId!, amountCents: r.net_cents! })
+      const { error: sentError } = await admin.rpc("mark_wallet_withdrawal_sent", { p_id: r.id, p_payout_intent_id: pi.id })
+      if (sentError) console.error("[Withdraw] payout created but not recorded:", r.id, pi.id, sentError)
+      const fee = r.fee_cents ? ` A $${(r.fee_cents / 100).toFixed(2)} processing fee applied.` : ""
+      return NextResponse.json({
+        success: true,
+        status: "processing",
+        message: `$${(r.net_cents! / 100).toFixed(2)} is on its way to you. International payouts usually arrive in 1-5 business days.${fee}`,
+      })
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "payout failed"
+      console.error("[Withdraw] Global Payout failed:", r.id, reason)
+      const { error: failError } = await admin.rpc("fail_wallet_withdrawal", { p_id: r.id, p_reason: `Stripe Global Payouts: ${reason}` })
+      if (failError) console.error("[Withdraw] refund not recorded:", r.id, failError)
+      return NextResponse.json(
+        { message: "The payout could not be sent; the money is back in your wallet. Please try again later." },
+        { status: 502 },
+      )
+    }
+  }
+
+  // processing, Stripe Connect: move the money now.
   const destination = r.stripe_account_id || profile?.stripe_connect_account_id
   try {
     if (!destination) throw new Error("no payout account on file")
