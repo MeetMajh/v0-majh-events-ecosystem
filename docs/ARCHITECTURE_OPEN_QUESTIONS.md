@@ -83,6 +83,16 @@ instead of module tables directly.
   domain-constrained TEXT column with `gri:tenant:module:uuid` format;
   add a `core.polymorphic_targets` registry
 
+**Evaluation, 2026-12-09 (recommendation, for the founder to decide).** The trigger has fired: 33 polymorphic
+columns exist (`reference_type`, `source_type`, `subject_type`, `entity_type`, `target_type`,
+`resource_type`) across rewards, finance, moderation, streaming and tags, with free-text values
+and no shared vocabulary. Recommendation: **do not adopt GRI strings.** Keep UUIDs and adopt the
+lighter approach named above, which the platform already uses for tags (`public.tag_entity_types`,
+migration 106): one registry `core.resource_types(type, schema, table, owner_column, module)` and a
+foreign key from each *new* `*_type` column to it. Bring the money-bearing columns first
+(`financial_transactions.reference_type`, `core.intents.subject_type`, the journal's
+`source_type`); leave analytics and moderation logs until they are next touched.
+
 ---
 
 ## Q2: Fully decoupled per-module database migrations
@@ -255,6 +265,14 @@ overlap.
   compatibility with any external integrations that may have adopted
   the term
 
+**Evaluation, 2026-12-09 (recommendation, for the founder to decide).** The platform now holds player money
+(wallets), pays it out (cash withdrawals, migration 122) and reserves prize funds, so the word
+carries more legal weight than when this was deferred. Recommendation: **stop saying "escrow" to
+users now** ("prize pool", "held for payout", "reserved funds"); keep the internal names
+(`escrow_accounts`, `escrow_hold` / `escrow_release`) to avoid churn; and have counsel review the
+wallet and withdrawal flow itself (stored value, money transmission, Stripe's role in holding the
+funds). That review matters more than the word.
+
 ---
 
 ## Q6: Approval workflows as a substrate service rather than finance
@@ -400,6 +418,16 @@ implicitly by mentioning "Given Barbados + US operations."
   numbers
 - Add currency revaluation workflow for period-end close
 
+**Evaluation, 2026-12-09 (recommendation, for the founder to decide).** Partly built: rewards already keep dated,
+source-named rates in `core.reward_fx_rates` (migrations 103, 119, 121: units per USD, peg or market,
+provisional or verified, effective dates), price locally and keep the books in USD.
+Recommendation: **promote that table to the platform's one rate service** (`core.fx_rates`, with
+`reward_fx_rates` kept as a view) so tickets, the shop, the POS and settlement use the same dated
+rates; keep manual, source-named entry (D-022) and add a scheduled fetch from each central bank
+once a market currency is used weekly. **Revaluation is not needed yet**: it starts the day a
+business holds a non-USD bank balance or an unsettled non-USD receivable (for example Car Bar
+paid in TTD). Record that as the trigger.
+
 ---
 
 ## Q10: JSON Schema validation for escrow `data` payload
@@ -499,6 +527,17 @@ production run).
   (`core.locked_periods` with scope: tenant, department, module,
   date range)
 - Migrate finance to use the substrate service
+
+**Evaluation, 2026-12-09 (recommendation, for the founder to decide).** The trigger has fired in another form:
+several modules now have periods that must not move once reported, and D-022 makes corrections
+manual. Rates, valuations and event tax overrides can carry an `effective_from` in the past, which
+would change a quote or a valuation inside a month already on a paid rewards statement or a filed
+tax return. Recommendation: **build `core.locked_periods` now as a small substrate primitive**
+(tenant; scope such as `rewards`, `tax:<jurisdiction>`, `finance`; date range; who locked it and
+why). Lock a period when a rewards statement is paid or a tax return is filed; refuse any backdated
+rate, valuation, override or statement change inside it; corrections go into the open period as
+adjusting entries, which keeps D-022's "finance corrects afterwards" auditable. Ledger rows are
+already append-only, so this guards the effective-dated tables, not the ledger.
 
 ---
 
