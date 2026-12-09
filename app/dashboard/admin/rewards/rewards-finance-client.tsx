@@ -42,6 +42,8 @@ export type Finance = {
     id: string; user_id: string; player: string | null; points: number; description: string; held_reason: string
     status: "held" | "released" | "cancelled"; tax_year: number; created_at: string
     released_at: string | null; cancelled_at: string | null; cancel_reason: string | null
+    /** w9: released by the player's W-9. foreign: W-8BEN player, released by finance (migration 116). */
+    hold_kind?: "w9" | "foreign"; release_note?: string | null
   }[]
   statements: { id: string; payer_tenant_id: string; payee_tenant_id: string; settlement_kind: string; period_start: string; period_end: string; lines: number; total_cents: number; item_cents: number; tax_cents: number; fee_cents: number; status: string; confirmed_at: string | null; paid_on: string | null; payment_reference: string | null
     by_currency?: { currency: string; lines: number; usd_cents: number; local_minor: number | null }[] | null
@@ -143,6 +145,7 @@ export default function RewardsFinanceClient({
   const [paid, setPaid] = useState<Record<string, { paid_on: string; payment_reference: string; currency?: string; amount?: string }>>({})
   const [voids, setVoids] = useState<Record<string, string>>({})
   const [holdCancel, setHoldCancel] = useState<Record<string, string>>({})
+  const [holdRelease, setHoldRelease] = useState<Record<string, string>>({})
   const [searching, startSearch] = useTransition()
 
   const fundingCents = toCents(pool.funding || "0")
@@ -657,8 +660,8 @@ export default function RewardsFinanceClient({
 
       {/* ------------------------------------------------------------ held prizes */}
       <Section
-        title="Prizes waiting for a W-9"
-        hint="Approved prizes held because the player's W-9 is not on file. Their points stay reserved in the pool; the prize lands in the player's balance the moment the W-9 arrives. Cancelling one returns its points to the pool and needs a second person (Inbox)."
+        title="Held prizes"
+        hint="W-9 holds: the player's W-9 is not on file; the prize lands in their balance the moment it arrives. Foreign holds (D-022, by exception): no W-8BEN with the outside-the-US attestation, a prize of $600 or more, or an event flagged US-source; release one after saying how withholding was handled. Points stay reserved in the pool. Releasing or cancelling needs a second person (Inbox)."
       >
         <div className="space-y-2 text-sm">
           {(finance.prize_holds ?? []).map((h) => (
@@ -667,12 +670,24 @@ export default function RewardsFinanceClient({
                 <span className="font-medium">{h.player ?? playerNames[h.user_id] ?? h.user_id.slice(0, 8)}</span> · {h.points.toLocaleString()} points ·{" "}
                 <span className="text-muted-foreground">{h.description}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {h.status === "held" ? h.held_reason : h.status === "released" ? `Released ${new Date(h.released_at ?? "").toLocaleDateString()} (W-9 on file)` : `Cancelled: ${h.cancel_reason}`}
+                  {h.hold_kind === "foreign" && <Badge variant="outline" className="mr-2 border-sky-500/30 text-sky-600">W-8BEN</Badge>}
+                  {h.status === "held" ? h.held_reason : h.status === "released"
+                    ? `Released ${new Date(h.released_at ?? "").toLocaleDateString()} (${h.release_note ?? "W-9 on file"})`
+                    : `Cancelled: ${h.cancel_reason}`}
                 </span>
               </span>
               {h.status === "held" ? (
                 canWrite ? (
-                  <span className="flex gap-2">
+                  <span className="flex flex-wrap gap-2">
+                    {h.hold_kind === "foreign" && (
+                      <>
+                        <Input className="h-8 w-64" placeholder="How the 30% was handled (prepaid ref, treaty, CPA…)" value={holdRelease[h.id] ?? ""} onChange={(e) => setHoldRelease({ ...holdRelease, [h.id]: e.target.value })} />
+                        <Button size="sm" disabled={busy || (holdRelease[h.id] ?? "").trim().length < 10}
+                          onClick={() => submit("loyalty.prize_hold_release", { hold_id: h.id, how_withholding_handled: holdRelease[h.id] }, () => setHoldRelease({ ...holdRelease, [h.id]: "" }))}>
+                          Release prize
+                        </Button>
+                      </>
+                    )}
                     <Input className="h-8 w-56" placeholder="Why cancel (wrong player…)" value={holdCancel[h.id] ?? ""} onChange={(e) => setHoldCancel({ ...holdCancel, [h.id]: e.target.value })} />
                     <Button size="sm" variant="outline" disabled={busy || (holdCancel[h.id] ?? "").trim().length < 5}
                       onClick={() => submit("loyalty.prize_hold_cancel", { hold_id: h.id, reason: holdCancel[h.id] }, () => setHoldCancel({ ...holdCancel, [h.id]: "" }))}>
@@ -685,7 +700,7 @@ export default function RewardsFinanceClient({
               )}
             </div>
           ))}
-          {(finance.prize_holds ?? []).length === 0 && <p className="text-muted-foreground">No prizes are waiting.</p>}
+          {(finance.prize_holds ?? []).length === 0 && <p className="text-muted-foreground">No prizes are held.</p>}
         </div>
       </Section>
 

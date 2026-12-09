@@ -24,21 +24,27 @@ What that means in this repository:
   Points do not expire; vouchers last 90 days and return as points.
 - **Ranking points are not MAJH Points.** `tournament_results.points_awarded`
   and `tournament_player_stats.points` are standings, never converted.
-- **No figure is invented.** Tax rates, 1099 thresholds and valuations live in
+- **Flow first (D-022).** Tax rates, 1099 thresholds and valuations live in
   `core.tax_rates`, `core.tax_reporting_thresholds` and `core.reward_valuation`
-  with their sources. If one is missing, the operation is refused — that is
-  correct behaviour, not a bug to work around.
+  with their sources. A missing tax lookup never stops a player: the platform default is
+  charged, flagged in `warnings` and on the tax lines, and finance corrects afterwards.
 
-- **Tax is multi-component** (migration 100): rates are PROVISIONAL until a
-  person verifies them (`tax.rate_verify`, four eyes, finance page → Tax); a
-  voucher needs a verified rate and a recorded registration for every tax at
-  the event's locality. Caribbean profiles are stored but not chargeable until
-  multi-currency settlement exists; planning rates are never charged.
+- **Tax is multi-component** (migration 100): a provisional rate is a platform rate and is
+  charged; `tax.rate_verify` marks it checked. A missing rate or registration is flagged, not
+  refused (migration 119). Caribbean and other non-USD places are priced in local currency.
 - **W-9 tiers** (migration 102, D-018): asked at $600 of prizes, reminded at
   $1,200, and from $1,800 a prize is refused until the W-9 is on file.
   `my_rewards().w9` drives the player banner and the verification page;
   `rewards_finance().prizes[].w9_stage` drives the prize register. Tiers live in
   `core.w9_policy` and are never edited in code.
+- **W-8BEN and foreign prizes** (migration 116, D-021): a player who is not a US person files a
+  W-8BEN (`/api/tax/submit-w8ben`, with the "plays only from outside the US" attestation); the
+  W-9 tiers apply to US persons only. `core.tax_status(user, date)` is us | foreign | conflict |
+  unknown. The policy is `foreign_source` (founder, 2026-12-08, D-022): a W-8BEN player who
+  attested gets prizes at once; a prize is held (`hold_kind = 'foreign'`) only without the
+  attestation, at $600+ in one prize, or for a tournament flagged
+  `us_source_withholding_required`. Finance releases a hold with `loyalty.prize_hold_release`.
+  A policy change is a new `core.foreign_prize_policy` row, never an edit.
 - **Held prizes and W-9 review** (migration 103, D-019): a prize that would take a
   player without a W-9 to $1,800 is HELD (`core.prize_holds`, points reserved in
   the pool) and released automatically when the W-9 arrives; finance can cancel
@@ -81,6 +87,11 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 
 ## Platform, not one tenant
 
+- Every save names its business (`withTenant(...)` or `tenant_id`). Since migration 115 the 34
+  tables that used to default to Car Bar or MAJH take it from the parent row, else the caller's
+  one business, else the old default - and each such guess is logged in `core.tenant_guesses`.
+  A table whose guesses stop will refuse unnamed saves (stage 2).
+- Tournaments belong to MAJH Events unless `tournaments.tenant_id` names another business.
 - Rewards admin pages still read `MAJH_EVENTS_TENANT_ID` as the issuer. New code
   takes the tenant from the route or session; do not add more uses of the constants
   in `lib/tenant-brands.ts`.
