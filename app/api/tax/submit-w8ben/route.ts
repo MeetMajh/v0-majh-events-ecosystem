@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
+import { requestCountry } from "@/lib/payouts/connect"
 
 /**
  * W-8BEN for players who are not US persons (migration 116, D-021).
@@ -65,6 +66,8 @@ export async function POST(request: Request) {
       foreign_tin_last_four: foreignTinLastFour || null,
       treaty_country: treatyCountry || null,
       attested_outside_us: attestedOutsideUs,
+      // Where the request came from when the player attested: logged for the audit trail, never used to block.
+      attestation_country: attestedOutsideUs ? requestCountry(request) : null,
       signature_date: today,
       certification_accepted: true,
       status: "submitted",

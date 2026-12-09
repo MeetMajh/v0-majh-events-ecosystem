@@ -135,12 +135,18 @@ export function WithdrawForm({
           }),
         })
 
+        const out = await res.json().catch(() => ({}))
+        // First cash-out: Stripe payout account, or a tax form where one is due (migration 122).
+        if (res.status === 409 && out.url) {
+          toast.message(out.message || "One more step before your first withdrawal")
+          window.location.href = out.url
+          return
+        }
         if (!res.ok) {
-          const error = await res.json()
-          throw new Error(error.message || "Withdrawal failed")
+          throw new Error(out.message || "Withdrawal failed")
         }
 
-        toast.success("Withdrawal initiated successfully!")
+        toast.success(out.message || "Withdrawal initiated successfully!")
         setShowConfirm(false)
         router.push("/dashboard/financials")
         router.refresh()
