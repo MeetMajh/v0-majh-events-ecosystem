@@ -163,7 +163,7 @@
 - **Acceptance:** As authenticated user, attempts to insert forged rows (with another user's id) fail.
 
 ### T-005: Build `core.financial_intents` table + reconciler
-- **Status:** BLOCKED-BY T-001
+- **Status:** CLOSED 2026-12-09 (superseded, founder decision on D-007: `core.intents` plus append-only `financial_transactions` with reversal rows do this job; `public.financial_intents` is empty and is retired. Tasks blocked only by T-005 are unblocked.)
 - **Track:** A · **Effort:** L · **Where:** SQL migration + Vercel cron route + ask Claude for full draft
 - **Blocks:** T-021, T-024 (real-money flows), T-025 (refund flow)
 - **Why:** The platform has no idempotency layer for Stripe. Every payment-touching feature must use this. See ARCHITECTURE.md §7.
@@ -1200,6 +1200,22 @@ Priority: PRECEDES T-201. Lock down grants before CarBadMV starts generating rea
 
 Estimated effort: 1-2 weeks of careful, table-by-table work.
 ---
+
+### T-206: One Ralph (D-007, decided 2026-12-09)
+- **Status:** READY
+- Events `/api/run` is the one Ralph. carbar-closeout `/api/ralph` keeps its narrow, read-only owner/manager screen but uses the Events Ralph code (one shared library or a call to the Events API) instead of its own copy. Any action Ralph drafts goes through `core.intents`. Retire the empty `public.financial_intents`.
+
+### T-207: Stripe Global Payouts for non-US players
+- **Status:** BLOCKED (founder: enable Global Payouts in the Stripe dashboard)
+- Until then non-US withdrawals go to finance (Events #244). Covers TT, JM, GY, LC, BR, PE, EC from a US sender; the rest stay with finance (Wise, PayPal, wire); stablecoin is the fallback.
+
+### T-208: Counsel review of the wallet and withdrawal flow (Q5)
+- **Status:** READY (founder schedules)
+- Stored value, money transmission, Stripe's role holding funds, wording in the terms.
+
+### T-209: Supabase Pro plan (leaked-password protection, backups)
+- **Status:** OPEN (founder decision)
+- The production project is on the Free plan: leaked-password protection is Pro-only.
 
 ## STATUS TRACKER (update inline as you work)
 

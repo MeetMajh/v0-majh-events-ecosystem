@@ -93,6 +93,8 @@ foreign key from each *new* `*_type` column to it. Bring the money-bearing colum
 (`financial_transactions.reference_type`, `core.intents.subject_type`, the journal's
 `source_type`); leave analytics and moderation logs until they are next touched.
 
+**Decided 2026-12-09 (founder): accepted.** Built in migration 128: `core.resource_types` (34 types; every value in use registered) and `core.v_unregistered_resource_types`. New `*_type` columns take a foreign key to the registry.
+
 ---
 
 ## Q2: Fully decoupled per-module database migrations
@@ -273,6 +275,8 @@ users now** ("prize pool", "held for payout", "reserved funds"); keep the intern
 wallet and withdrawal flow itself (stored value, money transmission, Stripe's role in holding the
 funds). That review matters more than the word.
 
+**Decided 2026-12-09 (founder): accepted.** Players and organizers now see "held for payout", "entry fee held", "prize pool" (Events #244); internal names stay. Counsel review of the wallet and withdrawal flow is open in the backlog.
+
 ---
 
 ## Q6: Approval workflows as a substrate service rather than finance
@@ -428,6 +432,8 @@ once a market currency is used weekly. **Revaluation is not needed yet**: it sta
 business holds a non-USD bank balance or an unsettled non-USD receivable (for example Car Bar
 paid in TTD). Record that as the trigger.
 
+**Decided 2026-12-09 (founder): accepted.** Built in migration 128: `public.fx_rate(currency, date)` is the platform lookup over `core.reward_fx_rates`. An existing empty `core.fx_rates` (close-out finance, spot/closing/average per business) is kept for closing and average rates when revaluation starts.
+
 ---
 
 ## Q10: JSON Schema validation for escrow `data` payload
@@ -538,6 +544,8 @@ why). Lock a period when a rewards statement is paid or a tax return is filed; r
 rate, valuation, override or statement change inside it; corrections go into the open period as
 adjusting entries, which keeps D-022's "finance corrects afterwards" auditable. Ledger rows are
 already append-only, so this guards the effective-dated tables, not the ledger.
+
+**Decided 2026-12-09 (founder): accepted.** Built in migration 127: `core.locked_periods`, `period.lock` / `period.unlock` (four eyes), guards on ledger rows and effective-dated rates; paying a rewards statement locks its period. Note: stored tax lines and redemptions already freeze the rate they used, so the lock protects back-dated entries and the record of which rate was in force, not the stored amounts.
 
 ---
 
