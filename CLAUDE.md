@@ -66,7 +66,9 @@ What that means in this repository:
   `/api/wallet/withdraw` sends a Stripe Connect transfer and records it
   (`complete_wallet_withdrawal`) or refunds (`fail_wallet_withdrawal`). Never update
   `wallets` from a browser session: it has no update policy and the update silently does nothing.
-  Connect accounts open in the player's country (`lib/payouts/connect.ts`). $600+ in one
+  Connect accounts open in the player's country (`lib/payouts/connect.ts`), but only US players are
+  sent there today: a non-US player without a working Connect account is paid by finance (pending)
+  until Stripe Global Payouts is switched on (founder decision 2026-12-09). $600+ in one
   withdrawal and non-Stripe methods wait for finance (`/api/admin/withdrawals/approve`).
 - **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
 

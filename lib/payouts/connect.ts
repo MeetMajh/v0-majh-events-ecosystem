@@ -7,6 +7,11 @@ import { createAdminClient } from "@/lib/supabase/server"
  * The account is opened in the player's own country - a player in Brazil or Chile cannot complete
  * a US account. Outside the US the account only receives transfers from MAJH, so it is opened
  * under Stripe's "recipient" service agreement.
+ *
+ * Today Stripe refuses cross-border recipient accounts for platforms it has not approved, and
+ * Connect cross-border payouts reach only the US, UK, EEA, Canada and Switzerland. So
+ * /api/wallet/withdraw sends non-US players to finance instead of here (2026-12-09). The next
+ * step is Stripe Global Payouts (TT, JM, GY, LC, BR, PE, EC from a US sender).
  */
 
 const COUNTRY_NAMES: Record<string, string> = { "UNITED STATES": "US", USA: "US", "UNITED STATES OF AMERICA": "US" }
