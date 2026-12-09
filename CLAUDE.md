@@ -39,6 +39,13 @@ What that means in this repository:
   `my_rewards().w9` drives the player banner and the verification page;
   `rewards_finance().prizes[].w9_stage` drives the prize register. Tiers live in
   `core.w9_policy` and are never edited in code.
+- **W-8BEN and foreign prizes** (migration 116, D-021): a player who is not a US person files a
+  W-8BEN (`/api/tax/submit-w8ben`, with the "plays only from outside the US" attestation); the
+  W-9 tiers apply to US persons only. `core.tax_status(user, date)` is us | foreign | conflict |
+  unknown. While `core.foreign_prize_policy` is `hold`, every prize to a W-8BEN player is held
+  (`hold_kind = 'foreign'`) and finance releases it with `loyalty.prize_hold_release` (four eyes,
+  saying how the 30% withholding was handled). `foreign_source` needs a CPA name and sign-off
+  date - a new row, never an edit, never set from code.
 - **Held prizes and W-9 review** (migration 103, D-019): a prize that would take a
   player without a W-9 to $1,800 is HELD (`core.prize_holds`, points reserved in
   the pool) and released automatically when the W-9 arrives; finance can cancel
@@ -81,6 +88,10 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 
 ## Platform, not one tenant
 
+- Every save names its business (`withTenant(...)` or `tenant_id`). Since migration 115 the 34
+  tables that used to default to Car Bar or MAJH take it from the parent row, else the caller's
+  one business, else the old default - and each such guess is logged in `core.tenant_guesses`.
+  A table whose guesses stop will refuse unnamed saves (stage 2).
 - Rewards admin pages still read `MAJH_EVENTS_TENANT_ID` as the issuer. New code
   takes the tenant from the route or session; do not add more uses of the constants
   in `lib/tenant-brands.ts`.

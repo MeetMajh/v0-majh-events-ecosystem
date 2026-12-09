@@ -59,6 +59,13 @@ type TaxForm = {
   postal_code: string
   country: string
   ssn_last_four: string | null
+  /** W-8BEN fields (migration 116). */
+  citizenship_country?: string | null
+  residence_country?: string | null
+  date_of_birth?: string | null
+  foreign_tin_last_four?: string | null
+  treaty_country?: string | null
+  attested_outside_us?: boolean | null
   signature_date: string
   certification_accepted: boolean
   status: "submitted" | "verified" | "rejected"
@@ -317,6 +324,27 @@ export function TaxFormReview() {
                   )}
                 </div>
               </div>
+
+              {selectedForm.form_type.toLowerCase().replace("-", "") === "w8ben" && (
+                <div className="space-y-2 rounded-lg border p-4 text-sm">
+                  <div className="flex justify-between"><span className="text-muted-foreground">Citizenship</span><span className="font-medium">{selectedForm.citizenship_country ?? "—"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Residence</span><span className="font-medium">{selectedForm.residence_country ?? "—"}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Date of birth</span><span className="font-medium">{selectedForm.date_of_birth ?? "—"}</span></div>
+                  {selectedForm.foreign_tin_last_four && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">Foreign tax no.</span><span className="font-medium">••••{selectedForm.foreign_tin_last_four}</span></div>
+                  )}
+                  {selectedForm.treaty_country && (
+                    <div className="flex justify-between"><span className="text-muted-foreground">Treaty claimed</span><span className="font-medium">{selectedForm.treaty_country}</span></div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Plays only from outside the US</span>
+                    <span className="font-medium">{selectedForm.attested_outside_us ? "Attested" : "Not attested"}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    While the foreign-prize policy is "hold" (D-021), prizes to this player stay held until finance releases them, whatever this review decides.
+                  </p>
+                </div>
+              )}
 
               {/* Address */}
               <div>
