@@ -455,7 +455,7 @@ export function OrganizerFinancialDashboard({
                       <TableHead>Revenue</TableHead>
                       <TableHead>Fees</TableHead>
                       <TableHead>Net</TableHead>
-                      <TableHead>Escrow</TableHead>
+                      <TableHead>Prize pool held</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

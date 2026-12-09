@@ -70,6 +70,9 @@ What that means in this repository:
   sent there today: a non-US player without a working Connect account is paid by finance (pending)
   until Stripe Global Payouts is switched on (founder decision 2026-12-09). $600+ in one
   withdrawal and non-Stripe methods wait for finance (`/api/admin/withdrawals/approve`).
+- **Never say "escrow" to players or organizers** (Q5, founder decision 2026-12-09): say "prize
+  pool", "held for payout" or "reserved funds". MAJH is not a licensed escrow agent. Internal names
+  (`escrow_accounts`, `escrow_hold`, admin screens) stay as they are.
 - **Valuation is entered in CENTS per point**: $0.0099 per point is `0.9900`.
 
 Screens: player `/dashboard/rewards`; finance `/dashboard/admin/rewards`;

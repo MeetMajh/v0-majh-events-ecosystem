@@ -154,7 +154,7 @@ export function WalletDashboard({
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-muted-foreground">In Escrow</p>
+                  <p className="text-xs text-muted-foreground">Held for payout</p>
                   <p className="text-lg font-semibold">{formatAmount(escrowCents)}</p>
                 </div>
                 <Lock className="h-8 w-8 text-blue-500/40" />
