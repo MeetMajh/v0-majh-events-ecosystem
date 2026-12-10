@@ -73,6 +73,18 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import type { StreamSession, StreamLayout } from "@/lib/majh-studio-actions"
 import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
+import { useStreamEngagement } from "@/lib/streaming/use-engagement"
+import { watchUrl } from "@/lib/streaming/kinds"
+
+/** The broadcaster's view of their own counts (live from stream_stats; this page is not counted). */
+function StudioViewerBadge({ sessionId }: { sessionId: string }) {
+  const { stats } = useStreamEngagement("studio", sessionId, { track: false })
+  return (
+    <Badge variant="secondary">
+      {stats.viewers_now} watching · {stats.total_views} views · {stats.likes} likes
+    </Badge>
+  )
+}
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
@@ -497,7 +509,7 @@ function MajhStudioContent() {
 
   const copyStreamLink = () => {
     if (session) {
-      navigator.clipboard.writeText(`${window.location.origin}/watch/${session.id}`)
+      navigator.clipboard.writeText(watchUrl("studio", session.id))
       setCopiedLink(true)
       setTimeout(() => setCopiedLink(false), 2000)
     }
@@ -529,9 +541,7 @@ function MajhStudioContent() {
                 LIVE
               </Badge>
             )}
-            {isLive && publisher.state === "live" && (
-              <Badge variant="secondary">{publisher.viewers} watching</Badge>
-            )}
+            {isLive && publisher.state === "live" && session && <StudioViewerBadge sessionId={session.id} />}
             {isLive && publisher.state === "reconnecting" && (
               <Badge variant="secondary">Reconnecting…</Badge>
             )}

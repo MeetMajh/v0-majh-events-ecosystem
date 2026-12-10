@@ -105,10 +105,7 @@ export async function generateLiveKitToken(options: TokenOptions) {
     }
     // Development fallback only
     console.warn("[DEV] LiveKit credentials not configured - streaming features limited")
-    return {
-      token: `dev_token_${options.roomName}_${options.participantIdentity}`,
-      wsUrl: process.env.NEXT_PUBLIC_LIVEKIT_URL || "wss://livekit.majhevents.com",
-    }
+    throw new Error("LiveKit credentials not configured (LIVEKIT_API_KEY / LIVEKIT_API_SECRET)")
   }
 
   // Use livekit-server-sdk in production
@@ -126,10 +123,13 @@ export async function generateLiveKitToken(options: TokenOptions) {
     canSubscribe: options.canSubscribe ?? true,
   })
 
-  return {
-    token: await at.toJwt(),
-    wsUrl: process.env.NEXT_PUBLIC_LIVEKIT_URL || "wss://livekit.majhevents.com",
+  // The LiveKit project's address (wss://<project>.livekit.cloud). No fallback: a wrong or missing
+  // address must fail loudly (see /api/studio/livekit-check), not point at a server that isn't there.
+  const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL?.trim()
+  if (!wsUrl || !/^wss?:\/\//.test(wsUrl)) {
+    throw new Error("NEXT_PUBLIC_LIVEKIT_URL is missing or does not start with wss://")
   }
+  return { token: await at.toJwt(), wsUrl }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -398,7 +398,7 @@ export async function getStreamSession(sessionId: string) {
     .from("stream_sessions")
     .select(`
       *,
-      host:profiles!stream_sessions_user_id_fkey(id, first_name, last_name, avatar_url),
+      host:profiles!stream_sessions_user_id_fkey(id, display_name, avatar_url),
       game:games(id, name, icon_url)
     `)
     .eq("id", sessionId)
@@ -422,7 +422,7 @@ export async function getLiveStreamSessions(options?: { game_id?: string; limit?
     .from("stream_sessions")
     .select(`
       *,
-      host:profiles!stream_sessions_user_id_fkey(id, first_name, last_name, avatar_url),
+      host:profiles!stream_sessions_user_id_fkey(id, display_name, avatar_url),
       game:games(id, name, icon_url)
     `)
     .eq("status", "live")

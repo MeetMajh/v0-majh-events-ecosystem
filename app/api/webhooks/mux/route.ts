@@ -1,182 +1,156 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
 import crypto from "crypto"
+import { createAdminClient } from "@/lib/supabase/server"
 
-// Lazy initialization for service role client
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) throw new Error("Supabase env vars not configured")
-  return createClient(url, key)
-}
+/*
+  Mux webhook: keeps OBS streams (public.user_streams) in step with Mux.
 
-interface MuxWebhookEvent {
+    video.live_stream.active  -> the stream is live (live page and watch page pick it up in real time)
+    video.live_stream.idle    -> the stream has ended
+    video.asset.ready         -> the recording is ready: its playback ID becomes the replay
+                                 (matched by the asset's live_stream_id; migration 135)
+    video.live_stream.deleted -> the stream was deleted in Mux
+
+  Every request must carry a valid Mux signature made with MUX_WEBHOOK_SECRET, at most 5 minutes
+  old. Without the secret, requests are accepted only outside production (local testing), so a
+  stranger can never mark a creator's stream live or ended.
+*/
+
+const TOLERANCE_SECONDS = 300
+
+type MuxWebhookEvent = {
   type: string
   data: {
     id: string
-    stream_key?: string
     status?: string
+    live_stream_id?: string
     playback_ids?: Array<{ id: string; policy: string }>
-    asset_id?: string
   }
 }
 
-// Verify Mux webhook signature
-function verifyMuxSignature(body: string, signature: string | null): boolean {
+function verifyMuxSignature(body: string, header: string | null): { ok: boolean; reason?: string } {
   const secret = process.env.MUX_WEBHOOK_SECRET
+  const production = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production"
   if (!secret) {
-    console.log("[v0] No MUX_WEBHOOK_SECRET configured, skipping verification")
-    return true // Allow in development
+    return production ? { ok: false, reason: "MUX_WEBHOOK_SECRET is not set" } : { ok: true }
   }
-  if (!signature) {
-    console.log("[v0] No signature provided")
-    return false
-  }
-
-  // Mux signature format: t=timestamp,v1=signature
-  const parts = signature.split(",")
-  const timestampPart = parts.find(p => p.startsWith("t="))
-  const signaturePart = parts.find(p => p.startsWith("v1="))
-
-  if (!timestampPart || !signaturePart) {
-    return false
-  }
-
-  const timestamp = timestampPart.split("=")[1]
-  const expectedSig = signaturePart.split("=")[1]
-
-  // Create the signed payload
-  const signedPayload = `${timestamp}.${body}`
-  const computedSig = crypto
-    .createHmac("sha256", secret)
-    .update(signedPayload)
-    .digest("hex")
-
-  return crypto.timingSafeEqual(
-    Buffer.from(expectedSig),
-    Buffer.from(computedSig)
-  )
+  if (!header) return { ok: false, reason: "missing signature" }
+  const parts = Object.fromEntries(
+    header.split(",").map((p) => {
+      const i = p.indexOf("=")
+      return [p.slice(0, i).trim(), p.slice(i + 1).trim()]
+    }),
+  ) as Record<string, string>
+  const t = Number(parts.t)
+  const v1 = parts.v1
+  if (!t || !v1) return { ok: false, reason: "malformed signature" }
+  if (Math.abs(Date.now() / 1000 - t) > TOLERANCE_SECONDS) return { ok: false, reason: "signature too old" }
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")
+  const a = Buffer.from(v1, "hex")
+  const b = Buffer.from(expected, "hex")
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, reason: "bad signature" }
+  return { ok: true }
 }
 
 export async function POST(request: NextRequest) {
+  const body = await request.text()
+  const check = verifyMuxSignature(body, request.headers.get("mux-signature"))
+  if (!check.ok) {
+    console.error("[mux webhook] refused:", check.reason)
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 })
+  }
+
+  let event: MuxWebhookEvent
   try {
-    const body = await request.text()
-    const signature = request.headers.get("mux-signature")
+    event = JSON.parse(body)
+  } catch {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 })
+  }
 
-    // Verify webhook signature
-    if (!verifyMuxSignature(body, signature)) {
-      console.error("[v0] Invalid Mux webhook signature")
-      return NextResponse.json({ error: "Invalid signature" }, { status: 401 })
-    }
+  const admin = createAdminClient()
+  const now = new Date().toISOString()
 
-    const event: MuxWebhookEvent = JSON.parse(body)
-    const supabase = getSupabaseAdmin()
-
-    console.log("[v0] Mux webhook received:", event.type)
-
+  try {
     switch (event.type) {
-      // Stream started broadcasting
       case "video.live_stream.active": {
-        const muxStreamId = event.data.id
-        const playbackId = event.data.playback_ids?.[0]?.id
-        const playbackUrl = playbackId ? `https://stream.mux.com/${playbackId}.m3u8` : null
-        console.log("[v0] Stream active:", muxStreamId, "playback:", playbackId)
-
-        // Update user_streams table
-        const { error } = await supabase
+        const playbackId = event.data.playback_ids?.find((p) => p.policy === "public")?.id ?? event.data.playback_ids?.[0]?.id
+        const { error } = await admin
           .from("user_streams")
           .update({
             status: "live",
-            started_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-            ...(playbackUrl && { playback_url: playbackUrl }),
+            started_at: now,
+            ended_at: null,
+            updated_at: now,
+            ...(playbackId ? { mux_playback_id: playbackId, playback_url: `https://stream.mux.com/${playbackId}.m3u8` } : {}),
           })
-          .eq("mux_stream_id", muxStreamId)
-
-        if (error) {
-          console.error("[v0] Error updating stream to live:", error)
-        }
-
-        // Also update stream_sessions if exists
-        await supabase
-          .from("stream_sessions")
-          .update({
-            status: "live",
-            started_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("mux_stream_id", muxStreamId)
-
+          .eq("mux_stream_id", event.data.id)
+        if (error) throw error
         break
       }
 
-      // Stream stopped broadcasting
       case "video.live_stream.idle": {
-        const muxStreamId = event.data.id
-        console.log("[v0] Stream idle:", muxStreamId)
-
-        // Update user_streams table
-        const { error } = await supabase
+        const { data: rows, error } = await admin
           .from("user_streams")
-          .update({
-            status: "ended",
-            ended_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("mux_stream_id", muxStreamId)
-
-        if (error) {
-          console.error("[v0] Error updating stream to ended:", error)
+          .update({ status: "ended", ended_at: now, updated_at: now, viewer_count: 0 })
+          .eq("mux_stream_id", event.data.id)
+          .eq("status", "live")
+          .select("id, started_at")
+        if (error) throw error
+        for (const r of rows ?? []) {
+          if (r.started_at) {
+            const seconds = Math.max(0, Math.round((Date.parse(now) - Date.parse(r.started_at)) / 1000))
+            await admin.from("user_streams").update({ duration_seconds: seconds }).eq("id", r.id)
+          }
         }
-
-        // Also update stream_sessions if exists
-        await supabase
-          .from("stream_sessions")
-          .update({
-            status: "ended",
-            ended_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("mux_stream_id", muxStreamId)
-
         break
       }
 
-      // VOD asset created after stream ends
       case "video.asset.ready": {
-        const assetId = event.data.id
-        const playbackId = event.data.playback_ids?.[0]?.id
-        console.log("[v0] Asset ready:", assetId, "playback:", playbackId)
-
-        // Find the stream that created this asset and update it
-        if (playbackId) {
-          // Update with VOD asset info
-          await supabase
+        const liveStreamId = event.data.live_stream_id
+        const playbackId = event.data.playback_ids?.find((p) => p.policy === "public")?.id ?? event.data.playback_ids?.[0]?.id
+        if (liveStreamId && playbackId) {
+          // The most recent broadcast of this Mux live stream gets the recording.
+          const { data: latest } = await admin
             .from("user_streams")
-            .update({
-              mux_asset_id: assetId,
-              playback_url: `https://stream.mux.com/${playbackId}.m3u8`,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("mux_playback_id", playbackId)
+            .select("id")
+            .eq("mux_stream_id", liveStreamId)
+            .order("started_at", { ascending: false, nullsFirst: false })
+            .limit(1)
+            .maybeSingle()
+          if (latest) {
+            const { error } = await admin
+              .from("user_streams")
+              .update({
+                mux_asset_id: event.data.id,
+                mux_vod_playback_id: playbackId,
+                playback_url: `https://stream.mux.com/${playbackId}.m3u8`,
+                thumbnail_url: `https://image.mux.com/${playbackId}/thumbnail.jpg`,
+                updated_at: now,
+              })
+              .eq("id", latest.id)
+            if (error) throw error
+          }
         }
-
         break
       }
 
-      // Stream was deleted
       case "video.live_stream.deleted": {
-        console.log("[v0] Stream deleted:", event.data.id)
+        await admin
+          .from("user_streams")
+          .update({ status: "ended", ended_at: now, updated_at: now })
+          .eq("mux_stream_id", event.data.id)
+          .eq("status", "live")
         break
       }
 
       default:
-        console.log("[v0] Unhandled Mux event:", event.type)
+        break
     }
-
-    return NextResponse.json({ received: true })
-  } catch (error) {
-    console.error("[v0] Mux webhook error:", error)
-    return NextResponse.json({ error: "Webhook processing failed" }, { status: 500 })
+  } catch (err) {
+    console.error("[mux webhook] handling failed", event.type, err)
+    // 500 so Mux retries.
+    return NextResponse.json({ error: "Handling failed" }, { status: 500 })
   }
+
+  return NextResponse.json({ received: true })
 }

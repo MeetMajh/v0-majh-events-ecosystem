@@ -44,7 +44,8 @@ export async function getStreamingConfig(): Promise<StreamingConfig> {
     provider: rtmpFullyConfigured ? "rtmp" : "mux",
     mux: {
       enabled: true, // Mux is always available as fallback
-      rtmpUrl: "rtmps://global-live.mux.com:443/app",
+      // Mux's published RTMPS ingest; override with MUX_RTMP_URL if Mux ever changes it.
+      rtmpUrl: process.env.MUX_RTMP_URL || "rtmps://global-live.mux.com:443/app",
     },
     rtmp: {
       enabled: rtmpFullyConfigured,

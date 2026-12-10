@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { ArrowLeft, Calendar, Clock, Gamepad2, Share2, Eye } from "lucide-react"
 import Link from "next/link"
 import MuxPlayer from "@mux/mux-player-react"
+import { EngagementBar } from "@/components/streaming/engagement-bar"
 
 interface VODData {
   id: string
@@ -18,6 +19,7 @@ interface VODData {
   status: string
   playback_url?: string
   mux_playback_id?: string
+  mux_vod_playback_id?: string
   started_at?: string
   ended_at?: string
   total_views: number
@@ -60,12 +62,7 @@ export default function WatchVODPage() {
         setError("Recording not found")
       } else {
         setVod(data)
-        // Increment view count (don't await, fire and forget)
-        supabase
-          .from("user_streams")
-          .update({ total_views: (data.total_views || 0) + 1 })
-          .eq("id", vodId)
-          .then(() => console.log("[v0] View count incremented"))
+        // Views are counted by <EngagementBar track> through /api/watch/obs/<id>/view.
       }
       setLoading(false)
     }
@@ -125,9 +122,9 @@ export default function WatchVODPage() {
           <div className="space-y-4">
             <Card className="overflow-hidden">
               <div className="aspect-video bg-black">
-                {vod.mux_playback_id ? (
+                {vod.mux_vod_playback_id || vod.mux_playback_id ? (
                   <MuxPlayer
-                    playbackId={vod.mux_playback_id}
+                    playbackId={(vod.mux_vod_playback_id || vod.mux_playback_id)!}
                     streamType="on-demand"
                     autoPlay={false}
                     className="w-full h-full"
@@ -186,10 +183,6 @@ export default function WatchVODPage() {
                             {duration} min
                           </div>
                         )}
-                        <div className="flex items-center gap-1">
-                          <Eye className="h-4 w-4" />
-                          {vod.total_views || 0} views
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -203,6 +196,8 @@ export default function WatchVODPage() {
                     </Button>
                   </div>
                 </div>
+
+                <EngagementBar kind="obs" id={vod.id} track live={false} className="mt-4" />
 
                 {vod.description && (
                   <p className="mt-4 text-sm text-muted-foreground">

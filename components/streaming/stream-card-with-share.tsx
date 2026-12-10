@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Copy, Check, ExternalLink, Play } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { watchPath, watchUrl, type StreamKind } from "@/lib/streaming/kinds"
 
 interface StreamCardWithShareProps {
   id: string
@@ -15,6 +16,8 @@ interface StreamCardWithShareProps {
   thumbnail?: string
   embed_url: string
   channel_url?: string
+  /** studio | obs | source; decides the watch page (default: an admin-added channel) */
+  kind?: StreamKind
 }
 
 export function StreamCardWithShare({
@@ -25,13 +28,14 @@ export function StreamCardWithShare({
   thumbnail,
   embed_url,
   channel_url,
+  kind = "source",
 }: StreamCardWithShareProps) {
   const [copied, setCopied] = useState(false)
 
   const handleCopyLink = (e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    const url = `${typeof window !== "undefined" ? window.location.origin : "https://majhevents.com"}/watch/stream/${id}`
+    const url = watchUrl(kind, id)
     navigator.clipboard.writeText(url).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
@@ -39,7 +43,7 @@ export function StreamCardWithShare({
   }
 
   return (
-    <Link href={`/watch/stream/${id}`}>
+    <Link href={watchPath(kind, id)}>
       <Card className="overflow-hidden hover:shadow-lg transition-shadow cursor-pointer h-full">
         <CardContent className="p-0">
           {/* Thumbnail */}

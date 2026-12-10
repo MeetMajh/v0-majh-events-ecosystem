@@ -29,6 +29,11 @@ import Link from "next/link"
 import { cn } from "@/lib/utils"
 import type { StreamSession } from "@/lib/majh-studio-actions"
 import { StreamViewer } from "@/components/streaming/stream-viewer"
+import { EngagementBar } from "@/components/streaming/engagement-bar"
+import { FollowButton } from "@/components/esports/follow-button"
+import { createClient } from "@/lib/supabase/client"
+import { watchUrl } from "@/lib/streaming/kinds"
+import { toast } from "sonner"
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
@@ -51,7 +56,6 @@ export default function WatchStreamPage() {
   
   const [chatMessage, setChatMessage] = useState("")
   const [isSending, setIsSending] = useState(false)
-  const [viewerSessionId] = useState(() => `viewer_${Date.now()}_${Math.random().toString(36).slice(2)}`)
 
   // Fetch stream data
   const { data: sessionData, error: fetchError } = useSWR<{ data?: StreamSession; error?: string }>(
@@ -73,26 +77,14 @@ export default function WatchStreamPage() {
   const sessionError = fetchError || (sessionData && !sessionData.data ? sessionData.error || "not found" : null)
   const messages = chatData?.data || []
 
-  // Join/leave stream tracking
+  // Views are counted by <EngagementBar track> (heartbeats to /api/watch/studio/<id>/view).
+  const [myUserId, setMyUserId] = useState<string | undefined>(undefined)
   useEffect(() => {
-    if (!sessionId) return
-
-    // Join stream
-    fetch(`/api/studio/viewer/${sessionId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "join", viewerSessionId }),
-    })
-
-    // Leave stream on unmount
-    return () => {
-      fetch(`/api/studio/viewer/${sessionId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "leave", viewerSessionId }),
-      })
-    }
-  }, [sessionId, viewerSessionId])
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => setMyUserId(data.user?.id))
+      .catch(() => undefined)
+  }, [])
 
   // Auto-scroll chat
   useEffect(() => {
@@ -168,10 +160,6 @@ export default function WatchStreamPage() {
                         <CircleDot className="h-3 w-3 mr-1 animate-pulse" />
                         LIVE
                       </Badge>
-                      <Badge variant="secondary">
-                        <Users className="h-3 w-3 mr-1" />
-                        {session.viewer_count || 0}
-                      </Badge>
                     </div>
 
                   </>
@@ -199,7 +187,7 @@ export default function WatchStreamPage() {
                     <div>
                       <h1 className="text-xl font-bold">{session.title}</h1>
                       <Link 
-                        href={`/esports/players/${session.host_id}`}
+                        href={`/esports/players/${session.user_id}`}
                         className="text-sm text-muted-foreground hover:text-foreground"
                       >
                         {session.host?.display_name || "Anonymous"}
@@ -214,21 +202,31 @@ export default function WatchStreamPage() {
                   </div>
                   
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm">
-                      <Heart className="h-4 w-4 mr-1" />
-                      Follow
-                    </Button>
-                    <Button variant="outline" size="sm">
+                    {session.user_id && session.user_id !== myUserId && (
+                      <FollowButton
+                        playerId={session.user_id}
+                        playerName={session.host?.display_name}
+                        currentUserId={myUserId}
+                        variant="compact"
+                      />
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label="Copy link to this stream"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(watchUrl("studio", session.id))
+                          .then(() => toast.success("Link copied"))
+                          .catch(() => toast.error("Could not copy the link"))
+                      }}
+                    >
                       <Share2 className="h-4 w-4" />
                     </Button>
-                    {session.allow_clips && (
-                      <Button variant="outline" size="sm">
-                        <Scissors className="h-4 w-4 mr-1" />
-                        Clip
-                      </Button>
-                    )}
                   </div>
                 </div>
+
+                <EngagementBar kind="studio" id={session.id} track={isLive} live={isLive} className="mt-4" />
 
                 {session.description && (
                   <p className="mt-4 text-sm text-muted-foreground">

@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { nanoid } from "nanoid"
-import { createMuxLiveStream, deleteMuxLiveStream, getMuxLiveStream, getMuxAsset } from "@/lib/mux"
+import { createMuxLiveStream, deleteMuxLiveStream, getMuxLiveStream, getMuxAsset, resetMuxStreamKey } from "@/lib/mux"
 import { getActiveStreamingProvider, getPlaybackUrl } from "@/lib/streaming-config"
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -48,6 +48,19 @@ export interface CreateStreamInput {
 /**
  * Generate a unique stream key (fallback if Mux fails)
  */
+/*
+  Stream keys are kept out of the public table (migration 134: core.stream_credentials). The
+  user_streams.stream_key column holds a "protected:" placeholder; the owner's real key comes from
+  public.my_stream_key. Never return the placeholder to the owner as if it were their key.
+*/
+async function withOwnerKey<T extends { id: string; stream_key?: string | null }>(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  row: T,
+): Promise<T> {
+  const { data: key } = await supabase.rpc("my_stream_key", { p_table: "user_streams", p_row: row.id })
+  return { ...row, stream_key: (key as string | null) ?? "" }
+}
+
 function generateStreamKey(): string {
   return `live_${nanoid(32)}`
 }
@@ -145,7 +158,8 @@ export async function createStream(input: CreateStreamInput) {
   }
 
   revalidatePath("/dashboard/stream")
-  return { data: data as UserStream }
+  // The row comes back with the placeholder; hand the owner the key they just got.
+  return { data: { ...(data as UserStream), stream_key: streamData.streamKey } }
 }
 
 /**
@@ -204,7 +218,7 @@ export async function getMyStream() {
     return { error: error.message }
   }
 
-  return { data: data as UserStream | null }
+  return { data: data ? await withOwnerKey(supabase, data as UserStream) : null }
 }
 
 /**
@@ -481,23 +495,36 @@ export async function checkStreamStatus(streamId: string) {
  */
 export async function regenerateStreamKey(streamId: string) {
   const supabase = await createClient()
-  
+
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
     return { error: "Unauthorized" }
   }
 
-  const new_stream_key = generateStreamKey()
+  const { data: current } = await supabase
+    .from("user_streams")
+    .select("id, status, mux_stream_id")
+    .eq("id", streamId)
+    .eq("user_id", user.id)
+    .maybeSingle()
+  if (!current) return { error: "Stream not found" }
+  if (current.status === "live") return { error: "End the stream before resetting its key" }
+
+  // The key must change where OBS sends video (Mux), not just here; a key made up locally would
+  // never connect.
+  let newKey: string
+  try {
+    newKey = current.mux_stream_id ? await resetMuxStreamKey(current.mux_stream_id) : generateStreamKey()
+  } catch (err) {
+    console.error("Error resetting Mux stream key:", err)
+    return { error: "Could not reset the key with Mux. Please try again." }
+  }
 
   const { data, error } = await supabase
     .from("user_streams")
-    .update({
-      stream_key: new_stream_key,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ stream_key: newKey, updated_at: new Date().toISOString() })
     .eq("id", streamId)
     .eq("user_id", user.id)
-    .eq("status", "offline") // Can only regenerate when offline
     .select()
     .single()
 
@@ -507,7 +534,7 @@ export async function regenerateStreamKey(streamId: string) {
   }
 
   revalidatePath("/dashboard/stream")
-  return { data: data as UserStream }
+  return { data: { ...(data as UserStream), stream_key: newKey } }
 }
 
 /**

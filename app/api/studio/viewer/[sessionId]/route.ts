@@ -1,27 +1,13 @@
-import { NextRequest, NextResponse } from "next/server"
-import { joinStream, leaveStream } from "@/lib/majh-studio-actions"
+import { NextResponse } from "next/server"
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> }
-) {
-  const { sessionId } = await params
-  const { action, viewerSessionId } = await request.json()
-
-  if (!viewerSessionId) {
-    return NextResponse.json({ error: "Viewer session ID required" }, { status: 400 })
-  }
-
-  switch (action) {
-    case "join":
-      const joinResult = await joinStream(sessionId, viewerSessionId)
-      return NextResponse.json(joinResult)
-
-    case "leave":
-      const leaveResult = await leaveStream(sessionId, viewerSessionId)
-      return NextResponse.json(leaveResult)
-
-    default:
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 })
-  }
+/*
+  Retired 2026-12-10. Viewers were tracked with join/leave calls here (public.stream_viewers),
+  which missed every closed tab and phone lock. Views are now heartbeats to
+  POST /api/watch/<kind>/<id>/view (migration 134: stream_view_sessions / stream_stats).
+*/
+export async function POST() {
+  return NextResponse.json(
+    { error: "Viewer tracking moved to /api/watch/studio/<id>/view" },
+    { status: 410 },
+  )
 }

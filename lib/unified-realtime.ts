@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState, useCallback } from "react"
 import type { RealtimeChannel } from "@supabase/supabase-js"
+import type { LiveStream as ApiLiveStream } from "@/lib/streaming/kinds"
 
 // ============================================================================
 // UNIFIED REALTIME STATE LAYER
@@ -21,6 +22,8 @@ export interface LiveStream {
   thumbnailUrl?: string
   type: "studio" | "obs" | "external"
   startedAt?: string
+  /** Where to watch it (lib/streaming/kinds.ts watchPath) */
+  watchPath?: string
 }
 
 export interface LiveEvent {
@@ -85,6 +88,14 @@ export function initializeRealtimeConnection() {
       },
       (payload) => {
         handleStreamSourceChange(payload)
+      }
+    )
+    // Viewer and like counts (migration 134)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "stream_stats" },
+      () => {
+        void fetchAllLiveStreams()
       }
     )
     // Player media (new clips)
@@ -177,78 +188,46 @@ function handleStreamSourceChange(payload: any) {
   fetchAllLiveStreams()
 }
 
-async function fetchAllLiveStreams() {
-  const supabase = createClient()
-  const streams: LiveStream[] = []
-
-  // Fetch from stream_sessions (MAJH Studio)
-  const { data: sessions } = await supabase
-    .from("stream_sessions")
-    .select("id, title, status, viewer_count, user_id, game_id, thumbnail_url, started_at")
-    .eq("status", "live")
-    .eq("visibility", "public")
-
-  if (sessions) {
-    for (const session of sessions) {
-      streams.push({
-        id: session.id,
-        title: session.title || "MAJH Studio Stream",
-        status: session.status as "live",
-        viewerCount: session.viewer_count || 0,
-        streamerName: "MAJH Streamer",
-        gameId: session.game_id,
-        thumbnailUrl: session.thumbnail_url,
-        type: "studio",
-        startedAt: session.started_at,
-      })
-    }
+// One answer for what's live, shared with the live hub: GET /api/live (public.live_now(),
+// migration 134). Calls that land while one is running are coalesced into a single reload.
+let fetching: Promise<void> | null = null
+let fetchAgain = false
+async function fetchAllLiveStreams(): Promise<void> {
+  if (fetching) {
+    fetchAgain = true
+    return fetching
   }
-
-  // Fetch from user_streams (Go Live OBS)
-  const { data: userStreams } = await supabase
-    .from("user_streams")
-    .select("id, title, status, user_id, game_id, started_at")
-    .eq("status", "live")
-    .eq("is_public", true)
-
-  if (userStreams) {
-    for (const stream of userStreams) {
-      streams.push({
-        id: stream.id,
-        title: stream.title || "OBS Stream",
-        status: stream.status as "live",
-        viewerCount: 0,
-        streamerName: "MAJH Creator",
-        gameId: stream.game_id,
-        type: "obs",
-        startedAt: stream.started_at,
-      })
+  fetching = (async () => {
+    try {
+      const res = await fetch("/api/live", { cache: "no-store" })
+      const body = await res.json()
+      const list = (body?.streams ?? []) as ApiLiveStream[]
+      currentStreams = list.map((l) => ({
+        id: l.id,
+        title: l.title || (l.kind === "studio" ? "MAJH Studio Stream" : l.kind === "obs" ? "Live stream" : "Stream"),
+        status: "live" as const,
+        viewerCount: l.kind === "source" ? l.stats.viewers_now || l.platform_viewers || 0 : l.stats.viewers_now,
+        streamerName: l.streamer?.display_name || (l.kind === "source" ? l.platform || "External" : "MAJH Streamer"),
+        streamerAvatar: l.streamer?.avatar_url ?? undefined,
+        gameId: l.game?.id,
+        gameName: l.game?.name,
+        thumbnailUrl: l.thumbnail_url ?? undefined,
+        type: l.kind === "source" ? ("external" as const) : l.kind,
+        startedAt: l.started_at ?? undefined,
+        watchPath: l.watch_path,
+      }))
+      notifySubscribers()
+    } catch (err) {
+      console.error("[realtime] could not load live streams", err)
+    } finally {
+      fetching = null
+      if (fetchAgain) {
+        fetchAgain = false
+        void fetchAllLiveStreams()
+      }
     }
-  }
-
-  // Fetch from stream_sources (Admin external)
-  const { data: sources } = await supabase
-    .from("stream_sources")
-    .select("id, title, platform, is_live, viewer_count, thumbnail_url")
-    .eq("is_live", true)
-    .eq("is_active", true)
-
-  if (sources) {
-    for (const source of sources) {
-      streams.push({
-        id: source.id,
-        title: source.title,
-        status: "live",
-        viewerCount: source.viewer_count || 0,
-        streamerName: source.platform || "External",
-        thumbnailUrl: source.thumbnail_url,
-        type: "external",
-      })
-    }
-  }
-
-  currentStreams = streams
-  notifySubscribers()
+  })()
+  return fetching
 }
 
 function notifySubscribers() {

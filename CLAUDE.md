@@ -119,3 +119,31 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   takes the tenant from the route or session; do not add more uses of the constants
   in `lib/tenant-brands.ts`.
 
+
+## Streaming (migrations 134-135, 2026-12-10)
+
+- **Three kinds of stream, one map:** `lib/streaming/kinds.ts`. `studio` = `stream_sessions` (browser
+  studio, LiveKit), `obs` = `user_streams` (OBS/encoder, Mux, and its replay), `source` = `stream_sources`
+  (admin-added YouTube/Twitch/Kick). Every link goes through `watchPath(kind, id)` / `watchUrl(...)`;
+  never write `/watch/...` paths or `majhevents.com` by hand.
+- **What's live** is `GET /api/live` (`public.live_now()`), used by the live hub and `lib/unified-realtime.ts`.
+  Pages reload it when Realtime reports a change to `stream_sessions`, `user_streams`, `stream_sources`
+  or `stream_stats` (all four are in the `supabase_realtime` publication).
+- **Views and likes live in the database:** `stream_view_sessions` (one row per viewer device, heartbeat
+  every 30 s), `stream_likes` (one per signed-in user), counts in `stream_stats` (Realtime). Write only
+  through `POST /api/watch/<kind>/<id>/view` and `/like`; show them with `<EngagementBar>`
+  (`useStreamEngagement`). Never increment `total_views` or `viewer_count` from a browser: the functions
+  keep those legacy columns in step.
+- **Stream keys are never in a public table.** A trigger moves any key written to `user_streams`,
+  `stream_sessions`, `studio_sessions`, `player_streams`, `broadcast_outputs`, `tournaments` or
+  `tournament_streams` into `core.stream_credentials` and leaves `protected:<id>`. The owner reads it with
+  `rpc("my_stream_key", { p_table, p_row })` (`getMyStream` already does). A Mux key is reset with Mux
+  (`resetMuxStreamKey`), never made up locally.
+- **Players:** studio -> `<StreamViewer>` (LiveKit); obs -> Mux Player with `mux_playback_id` live and
+  `mux_vod_playback_id` for the replay (set by the Mux webhook from the asset's `live_stream_id`); source ->
+  `embedSrc()` from `lib/streaming/embeds.ts` (allow-listed hosts, Twitch `parent` set from the page; never
+  render saved embed HTML).
+- **Studio liveness:** the broadcaster's tab posts `action: "heartbeat"` to `/api/studio/session` every 30 s;
+  the database sweep (pg_cron, every minute) ends a studio stream silent for 3 minutes and drops stale viewers.
+- **Setup check (admins):** `/api/studio/streaming-check` (LiveKit address/keys, Mux token, webhook secret,
+  each OBS stream in Mux); `POST {"action":"repair_replays"}` fills missing replays from Mux.

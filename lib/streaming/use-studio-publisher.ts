@@ -64,6 +64,7 @@ export function useStudioPublisher(screenStream: MediaStream | null, cameraStrea
   const [state, setState] = useState<PublisherState>("idle")
   const [error, setError] = useState<string | null>(null)
   const [viewers, setViewers] = useState(0)
+  const sessionRef = useRef<string | null>(null)
 
   const sync = useCallback(async () => {
     const room = roomRef.current
@@ -127,6 +128,7 @@ export function useStudioPublisher(screenStream: MediaStream | null, cameraStrea
           .on(RoomEvent.ParticipantDisconnected, countViewers)
         await room.connect(body.wsUrl, body.token)
         roomRef.current = room
+        sessionRef.current = sessionId
         setState("live")
         countViewers()
         return null
@@ -144,6 +146,7 @@ export function useStudioPublisher(screenStream: MediaStream | null, cameraStrea
   const stop = useCallback(async () => {
     const room = roomRef.current
     roomRef.current = null
+    sessionRef.current = null
     published.current.clear()
     if (room) await room.disconnect(false)
     setState("idle")
@@ -154,6 +157,24 @@ export function useStudioPublisher(screenStream: MediaStream | null, cameraStrea
   useEffect(() => {
     if (state === "live") void sync()
   }, [state, sync])
+
+  // Tell the server this broadcast is still on air (every 30 s). Without it, the database sweep
+  // ends the session 3 minutes after the tab closes, so viewers never see a dead "live" stream.
+  useEffect(() => {
+    if (state !== "live" && state !== "reconnecting") return
+    const beat = () => {
+      const sessionId = sessionRef.current
+      if (!sessionId) return
+      void fetch("/api/studio/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "heartbeat", sessionId }),
+      }).catch(() => undefined)
+    }
+    beat()
+    const timer = setInterval(beat, 30_000)
+    return () => clearInterval(timer)
+  }, [state])
 
   // Leave the room if the page is closed.
   useEffect(() => {
