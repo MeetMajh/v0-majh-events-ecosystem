@@ -28,6 +28,7 @@ import {
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import type { StreamSession } from "@/lib/majh-studio-actions"
+import { StreamViewer } from "@/components/streaming/stream-viewer"
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
@@ -46,7 +47,6 @@ export default function WatchStreamPage() {
   const params = useParams()
   const sessionId = params.sessionId as string
   
-  const videoRef = useRef<HTMLVideoElement>(null)
   const chatScrollRef = useRef<HTMLDivElement>(null)
   
   const [chatMessage, setChatMessage] = useState("")
@@ -54,7 +54,7 @@ export default function WatchStreamPage() {
   const [viewerSessionId] = useState(() => `viewer_${Date.now()}_${Math.random().toString(36).slice(2)}`)
 
   // Fetch stream data
-  const { data: sessionData, error: sessionError } = useSWR<{ data: StreamSession }>(
+  const { data: sessionData, error: fetchError } = useSWR<{ data?: StreamSession; error?: string }>(
     `/api/studio/watch/${sessionId}`,
     fetcher,
     { refreshInterval: 5000 }
@@ -68,6 +68,9 @@ export default function WatchStreamPage() {
   )
 
   const session = sessionData?.data
+  // The API answers errors with a JSON body, not an HTTP error, so treat that as "not found" too
+  // instead of showing "Loading stream..." forever.
+  const sessionError = fetchError || (sessionData && !sessionData.data ? sessionData.error || "not found" : null)
   const messages = chatData?.data || []
 
   // Join/leave stream tracking
@@ -144,7 +147,8 @@ export default function WatchStreamPage() {
     )
   }
 
-  const isLive = session.is_live
+  // `status` is the source of truth; `is_live` was never kept in step with it.
+  const isLive = session.status === "live"
 
   return (
     <div className="min-h-screen bg-background">
@@ -156,16 +160,10 @@ export default function WatchStreamPage() {
               <div className="aspect-video bg-black relative">
                 {isLive ? (
                   <>
-                    {/* Video would connect via LiveKit here */}
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      playsInline
-                      className="w-full h-full object-contain"
-                    />
-                    
+                    <StreamViewer sessionId={sessionId} />
+
                     {/* Live indicator */}
-                    <div className="absolute top-4 left-4 flex items-center gap-2">
+                    <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
                       <Badge variant="destructive" className="font-bold">
                         <CircleDot className="h-3 w-3 mr-1 animate-pulse" />
                         LIVE
@@ -176,13 +174,6 @@ export default function WatchStreamPage() {
                       </Badge>
                     </div>
 
-                    {/* Connecting message while video loads */}
-                    <div className="absolute inset-0 flex items-center justify-center text-white bg-black/50">
-                      <div className="text-center">
-                        <CircleDot className="h-8 w-8 mx-auto mb-2 animate-pulse" />
-                        <p>Connecting to stream...</p>
-                      </div>
-                    </div>
                   </>
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
