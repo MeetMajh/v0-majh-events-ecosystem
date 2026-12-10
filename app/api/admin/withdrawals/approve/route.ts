@@ -2,6 +2,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { requireStaffRoute } from "@/lib/auth/require-staff-route"
 import { getStripe } from "@/lib/stripe"
+import { sendGlobalPayout } from "@/lib/payouts/global"
 
 /**
  * Finance approves a withdrawal that waited for review (migration 122): $600+ in one withdrawal,
@@ -23,6 +24,21 @@ export async function POST(req: Request) {
   const a = approved as { method: string; net_cents: number; stripe_account_id: string | null; user_id: string }
 
   const admin = createAdminClient()
+  if (a.method === "global_payouts") {
+    // Reviewed ($600+): send it by Global Payouts now; the event route completes or refunds it.
+    const { data: p } = await createAdminClient().from("profiles").select("stripe_recipient_account_id").eq("id", a.user_id).single()
+    try {
+      if (!p?.stripe_recipient_account_id) throw new Error("the player has no Global Payouts recipient")
+      const pi = await sendGlobalPayout({ withdrawalId, recipientAccountId: p.stripe_recipient_account_id, amountCents: a.net_cents })
+      const { error: sentError } = await admin.rpc("mark_wallet_withdrawal_sent", { p_id: withdrawalId, p_payout_intent_id: pi.id })
+      if (sentError) console.error("[Approve] payout created but not recorded:", withdrawalId, pi.id, sentError)
+      return NextResponse.json({ success: true, message: "Sent by Stripe Global Payouts", payout_intent: pi.id, withdrawal_id: withdrawalId })
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "payout failed"
+      await admin.rpc("fail_wallet_withdrawal", { p_id: withdrawalId, p_reason: `Stripe Global Payouts: ${reason}` })
+      return NextResponse.json({ success: false, error: `Payout failed and the wallet was refunded: ${reason}` }, { status: 502 })
+    }
+  }
   if (a.method !== "stripe_connect") {
     const ref = String(reference || `manual:${a.method}:${user.id}`)
     const { error: doneError } = await admin.rpc("complete_wallet_withdrawal", { p_id: withdrawalId, p_transfer_id: ref })
