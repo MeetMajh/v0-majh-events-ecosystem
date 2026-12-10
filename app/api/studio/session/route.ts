@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import {
   getMyStreamSession,
   createStreamSession,
@@ -44,6 +45,26 @@ export async function POST(request: NextRequest) {
         const startResult = await startStreamSession(sessionId)
         console.log("[v0] Start result:", startResult)
         return NextResponse.json(startResult)
+
+      case "heartbeat": {
+        // The broadcaster's studio tab reports in every 30 s while live; a session silent for
+        // 3 minutes is ended by the database sweep (migration 134), so a closed tab never stays "live".
+        if (!sessionId) {
+          return NextResponse.json({ error: "Session ID required" }, { status: 400 })
+        }
+        const supabase = await createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+        const { data: alive, error } = await createAdminClient().rpc("stream_publisher_heartbeat", {
+          p_session: sessionId,
+          p_user: user.id,
+        })
+        if (error) {
+          console.error("[studio/session] heartbeat failed", error)
+          return NextResponse.json({ error: "Heartbeat failed" }, { status: 500 })
+        }
+        return NextResponse.json({ live: alive === true })
+      }
 
       case "end":
         if (!sessionId) {

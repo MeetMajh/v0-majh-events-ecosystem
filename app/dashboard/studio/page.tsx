@@ -72,6 +72,19 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import type { StreamSession, StreamLayout } from "@/lib/majh-studio-actions"
+import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
+import { useStreamEngagement } from "@/lib/streaming/use-engagement"
+import { watchUrl } from "@/lib/streaming/kinds"
+
+/** The broadcaster's view of their own counts (live from stream_stats; this page is not counted). */
+function StudioViewerBadge({ sessionId }: { sessionId: string }) {
+  const { stats } = useStreamEngagement("studio", sessionId, { track: false })
+  return (
+    <Badge variant="secondary">
+      {stats.viewers_now} watching · {stats.total_views} views · {stats.likes} likes
+    </Badge>
+  )
+}
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
@@ -137,6 +150,9 @@ function MajhStudioContent() {
 
   const session = sessionData?.data
   const games = gamesData?.data || []
+
+  // Sends the captured screen/camera/mic to the stream's LiveKit room while live.
+  const publisher = useStudioPublisher(screenStream, cameraStream)
 
   // Load session data into form
   useEffect(() => {
@@ -389,6 +405,10 @@ function MajhStudioContent() {
   }
 
   const goLive = async () => {
+    if (!screenStream && !cameraStream) {
+      toast.error("Set up your screen or camera first, then go live.")
+      return
+    }
     let currentSession = session
     
     // Create session if needed
@@ -422,6 +442,13 @@ function MajhStudioContent() {
 
     if (!currentSession) return
 
+    // Connect to the video room first: the stream is only marked live once viewers can see it.
+    const failure = await publisher.start(currentSession.id)
+    if (failure) {
+      toast.error(failure)
+      return
+    }
+
     // Now start the stream
     try {
       const res = await fetch("/api/studio/session", {
@@ -435,6 +462,7 @@ function MajhStudioContent() {
 
       const result = await res.json()
       if (result.error) {
+        await publisher.stop()
         toast.error(result.error)
         return
       }
@@ -443,6 +471,7 @@ function MajhStudioContent() {
       setIsLive(true)
       mutateSession()
     } catch (err) {
+      await publisher.stop()
       console.error("Error going live:", err)
       toast.error("Failed to start stream. Please try again.")
     }
@@ -467,6 +496,7 @@ function MajhStudioContent() {
         return
       }
 
+      await publisher.stop()
       toast.success("Stream ended")
       setIsLive(false)
       stopStream()
@@ -479,7 +509,7 @@ function MajhStudioContent() {
 
   const copyStreamLink = () => {
     if (session) {
-      navigator.clipboard.writeText(`${window.location.origin}/watch/${session.id}`)
+      navigator.clipboard.writeText(watchUrl("studio", session.id))
       setCopiedLink(true)
       setTimeout(() => setCopiedLink(false), 2000)
     }
@@ -510,6 +540,23 @@ function MajhStudioContent() {
                 <CircleDot className="h-3 w-3 mr-1" />
                 LIVE
               </Badge>
+            )}
+            {isLive && publisher.state === "live" && session && <StudioViewerBadge sessionId={session.id} />}
+            {isLive && publisher.state === "reconnecting" && (
+              <Badge variant="secondary">Reconnecting…</Badge>
+            )}
+            {isLive && (publisher.state === "idle" || publisher.state === "error") && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  if (!session) return
+                  const failure = await publisher.start(session.id)
+                  if (failure) toast.error(failure)
+                }}
+              >
+                Reconnect video
+              </Button>
             )}
           </div>
           <div className="flex items-center gap-3">

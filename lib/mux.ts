@@ -20,7 +20,7 @@ export async function createMuxLiveStream() {
 
   return {
     streamKey: stream.stream_key!,
-    rtmpUrl: "rtmps://global-live.mux.com:443/app",
+    rtmpUrl: process.env.MUX_RTMP_URL || "rtmps://global-live.mux.com:443/app",
     playbackId: stream.playback_ids?.[0]?.id,
     muxStreamId: stream.id,
   }
@@ -37,6 +37,15 @@ export async function getMuxLiveStream(muxStreamId: string) {
     console.error("Error fetching Mux stream:", error)
     return null
   }
+}
+
+/**
+ * Give a Mux live stream a new stream key (the old one stops working at once).
+ */
+export async function resetMuxStreamKey(muxStreamId: string): Promise<string> {
+  const stream = await mux.video.liveStreams.resetStreamKey(muxStreamId)
+  if (!stream.stream_key) throw new Error("Mux returned no stream key")
+  return stream.stream_key
 }
 
 /**

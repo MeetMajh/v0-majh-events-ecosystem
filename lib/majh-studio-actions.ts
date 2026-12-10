@@ -105,10 +105,7 @@ export async function generateLiveKitToken(options: TokenOptions) {
     }
     // Development fallback only
     console.warn("[DEV] LiveKit credentials not configured - streaming features limited")
-    return {
-      token: `dev_token_${options.roomName}_${options.participantIdentity}`,
-      wsUrl: process.env.NEXT_PUBLIC_LIVEKIT_URL || "wss://livekit.majhevents.com",
-    }
+    throw new Error("LiveKit credentials not configured (LIVEKIT_API_KEY / LIVEKIT_API_SECRET)")
   }
 
   // Use livekit-server-sdk in production
@@ -126,10 +123,13 @@ export async function generateLiveKitToken(options: TokenOptions) {
     canSubscribe: options.canSubscribe ?? true,
   })
 
-  return {
-    token: await at.toJwt(),
-    wsUrl: process.env.NEXT_PUBLIC_LIVEKIT_URL || "wss://livekit.majhevents.com",
+  // The LiveKit project's address (wss://<project>.livekit.cloud). No fallback: a wrong or missing
+  // address must fail loudly (see /api/studio/livekit-check), not point at a server that isn't there.
+  const wsUrl = process.env.NEXT_PUBLIC_LIVEKIT_URL?.trim()
+  if (!wsUrl || !/^wss?:\/\//.test(wsUrl)) {
+    throw new Error("NEXT_PUBLIC_LIVEKIT_URL is missing or does not start with wss://")
   }
+  return { token: await at.toJwt(), wsUrl }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -227,12 +227,30 @@ export async function startStreamSession(sessionId: string) {
     return { error: "Unauthorized" }
   }
 
+  // A session must have a video room before it can go live. Older rows (and rows made outside the
+  // studio) may not, so give them one now instead of going "live" with nothing to watch.
+  const { data: current } = await supabase
+    .from("stream_sessions")
+    .select("livekit_room_name, ended_at")
+    .eq("id", sessionId)
+    .eq("user_id", user.id)
+    .maybeSingle()
+  if (!current) {
+    return { error: "Stream not found" }
+  }
+  if (current.ended_at) {
+    return { error: "This stream has ended. Start a new one." }
+  }
+
+  const now = new Date().toISOString()
   const { data, error } = await supabase
     .from("stream_sessions")
     .update({
       status: "live",
-      started_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      is_live: true,
+      started_at: now,
+      updated_at: now,
+      ...(current.livekit_room_name ? {} : { livekit_room_name: `majh-${nanoid(12)}` }),
     })
     .eq("id", sessionId)
     .eq("user_id", user.id)
@@ -282,6 +300,7 @@ export async function endStreamSession(sessionId: string, vodUrl?: string) {
     .from("stream_sessions")
     .update({
       status: "ended",
+      is_live: false,
       ended_at: endedAt,
       updated_at: endedAt,
       vod_url: vodUrl || null,
@@ -352,9 +371,14 @@ export async function getMyStreamSession() {
     .select("*")
     .eq("user_id", user.id)
     .is("ended_at", null)
+    .in("status", ["offline", "live"])
+    .not("livekit_room_name", "is", null)
+    // An unfinished session is picked up only if it is live or was prepared in the last day;
+    // anything older is a leftover and the studio starts fresh instead of reusing it.
+    .or(`status.eq.live,created_at.gt.${new Date(Date.now() - 24 * 3600 * 1000).toISOString()}`)
     .order("created_at", { ascending: false })
     .limit(1)
-    .single()
+    .maybeSingle()
 
   if (error && error.code !== "PGRST116") {
     console.error("Error fetching stream session:", error)
@@ -374,7 +398,7 @@ export async function getStreamSession(sessionId: string) {
     .from("stream_sessions")
     .select(`
       *,
-      host:profiles!stream_sessions_user_id_fkey(id, first_name, last_name, avatar_url),
+      host:profiles!stream_sessions_user_id_fkey(id, display_name, avatar_url),
       game:games(id, name, icon_url)
     `)
     .eq("id", sessionId)
@@ -398,7 +422,7 @@ export async function getLiveStreamSessions(options?: { game_id?: string; limit?
     .from("stream_sessions")
     .select(`
       *,
-      host:profiles!stream_sessions_user_id_fkey(id, first_name, last_name, avatar_url),
+      host:profiles!stream_sessions_user_id_fkey(id, display_name, avatar_url),
       game:games(id, name, icon_url)
     `)
     .eq("status", "live")

@@ -18,6 +18,9 @@
 */
 
 import { use, useEffect, useState } from 'react'
+import { EngagementBar } from '@/components/streaming/engagement-bar'
+import { embedSrc } from '@/lib/streaming/embeds'
+import { watchUrl } from '@/lib/streaming/kinds'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight, Copy, Check } from 'lucide-react'
@@ -81,7 +84,7 @@ export default function StreamViewerPage({ params }: { params: Promise<{ id: str
   }
 
   const copyToClipboard = () => {
-    const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/watch/stream/${stream.id}`
+    const url = watchUrl('source', stream.id)
     navigator.clipboard.writeText(url)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
@@ -119,17 +122,13 @@ export default function StreamViewerPage({ params }: { params: Promise<{ id: str
           <div className="col-span-2">
             {/* Stream Embed/Iframe */}
             <div className="bg-black rounded-lg overflow-hidden mb-6 aspect-video">
-              {stream.embed_code ? (
-                <div
-                  dangerouslySetInnerHTML={{ __html: stream.embed_code }}
-                  className="w-full h-full"
-                />
-              ) : stream.embed_url ? (
+              {embedSrc(stream) ? (
                 <iframe
-                  src={stream.embed_url}
+                  src={embedSrc(stream)!}
                   className="w-full h-full"
                   allowFullScreen
-                  allow="autoplay"
+                  allow="autoplay; fullscreen; picture-in-picture"
+                  referrerPolicy="strict-origin-when-cross-origin"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -175,6 +174,8 @@ export default function StreamViewerPage({ params }: { params: Promise<{ id: str
                 </Button>
               </div>
             </div>
+
+            <EngagementBar kind="source" id={stream.id} track={!!stream.is_live} live={!!stream.is_live} className="mt-4" />
 
             {/* Navigation */}
             <div className="flex items-center justify-between gap-4 mt-6">

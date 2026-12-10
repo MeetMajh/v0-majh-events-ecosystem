@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { createClient } from "@/lib/supabase/client"
+import MuxPlayer from "@mux/mux-player-react"
+import { StreamViewer } from "@/components/streaming/stream-viewer"
+import { EngagementBar } from "@/components/streaming/engagement-bar"
+import { embedSrc } from "@/lib/streaming/embeds"
+import { watchUrl, type LiveStream, type StreamKind } from "@/lib/streaming/kinds"
 import { cn } from "@/lib/utils"
 import {
   Radio,
@@ -72,6 +77,8 @@ interface LiveTournament {
 
 interface Stream {
   id: string
+  /** studio | obs | source (lib/streaming/kinds.ts); decides the player and the watch page */
+  kind: StreamKind
   title: string
   platform: string
   embed_url: string
@@ -80,6 +87,47 @@ interface Stream {
   is_live: boolean
   scheduled_at?: string
   mux_playback_id?: string
+  watch_path: string
+}
+
+/** Plays any live stream in the hub with the right player for its kind. */
+function HubStreamPlayer({ stream }: { stream: Stream }) {
+  if (stream.kind === "studio") return <StreamViewer sessionId={stream.id} />
+  if (stream.kind === "obs" && stream.mux_playback_id) {
+    return (
+      <MuxPlayer
+        playbackId={stream.mux_playback_id}
+        streamType="ll-live"
+        autoPlay="muted"
+        className="absolute inset-0 h-full w-full"
+        metadata={{ video_id: stream.id, video_title: stream.title }}
+      />
+    )
+  }
+  if (stream.embed_url) {
+    return (
+      <iframe
+        src={stream.embed_url}
+        title={stream.title}
+        className="absolute inset-0 h-full w-full"
+        allowFullScreen
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+    )
+  }
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
+      <Play className="mb-3 h-16 w-16 opacity-30" />
+      <p>No player for this stream</p>
+      {stream.channel_url && (
+        <a href={stream.channel_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-primary hover:underline">
+          Watch on {stream.platform}
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      )}
+    </div>
+  )
 }
 
 function getPlayerName(player: any): string {
@@ -92,28 +140,6 @@ function getInitials(player: any): string {
   const first = player.first_name?.[0] || ""
   const last = player.last_name?.[0] || ""
   return (first + last).toUpperCase() || "?"
-}
-
-function getEmbedUrl(url: string, platform: string): string {
-  const hostname = typeof window !== "undefined" ? window.location.hostname : "majhevents.com"
-  
-  if (platform === "youtube") {
-    const videoId = url.match(/(?:v=|\/)([\w-]{11})/)?.[1]
-    if (videoId) return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1`
-  } else if (platform === "twitch") {
-    // Check if it's a VOD link (contains /video/ or video= parameter)
-    const videoMatch = url.match(/video[=/](\d+)/)
-    if (videoMatch) {
-      return `https://player.twitch.tv/?video=${videoMatch[1]}&parent=${hostname}&muted=true`
-    }
-    // Otherwise treat as live channel
-    const channel = url.match(/twitch\.tv\/(\w+)/)?.[1]
-    if (channel) return `https://player.twitch.tv/?channel=${channel}&parent=${hostname}&muted=true`
-  } else if (platform === "kick") {
-    const channel = url.match(/kick\.com\/(\w+)/)?.[1]
-    if (channel) return `https://player.kick.com/${channel}`
-  }
-  return url
 }
 
 export default function MajhLivePage() {
@@ -143,6 +169,51 @@ export default function MajhLivePage() {
   useEffect(() => {
     const supabase = createClient()
     console.log("[v0] Live page fetchData starting...")
+
+    // Live streams: one answer from /api/live (public.live_now: studio + OBS + admin-added
+    // channels, with viewer counts), plus admin-added channels scheduled to go live.
+    async function fetchStreams() {
+      const [liveRes, upcoming] = await Promise.all([
+        fetch("/api/live", { cache: "no-store" })
+          .then((r) => r.json())
+          .catch(() => null),
+        supabase
+          .from("stream_sources")
+          .select("id, title, platform, channel_url, embed_url, schedule_start")
+          .eq("is_live", false)
+          .neq("is_active", false)
+          .gt("schedule_start", new Date().toISOString())
+          .order("schedule_start", { ascending: true })
+          .limit(5),
+      ])
+      const live: Stream[] = ((liveRes?.streams ?? []) as LiveStream[]).map((l) => ({
+        id: l.id,
+        kind: l.kind,
+        title: l.title || `${l.streamer?.display_name ?? "MAJH"} live`,
+        platform: l.kind === "studio" ? "MAJH Studio" : l.kind === "obs" ? "MAJH Live" : l.platform || "stream",
+        embed_url: l.kind === "source" ? embedSrc(l) ?? "" : "",
+        channel_url: l.channel_url ?? undefined,
+        channel_name: l.streamer?.display_name ?? (l.kind === "source" ? l.title ?? undefined : undefined),
+        is_live: true,
+        scheduled_at: l.started_at ?? undefined,
+        mux_playback_id: l.mux_playback_id ?? undefined,
+        watch_path: l.watch_path,
+      }))
+      const soon: Stream[] = (upcoming.data ?? []).map((u: any) => ({
+        id: u.id,
+        kind: "source" as const,
+        title: u.title,
+        platform: u.platform || "stream",
+        embed_url: embedSrc(u) ?? "",
+        channel_url: u.channel_url ?? undefined,
+        is_live: false,
+        scheduled_at: u.schedule_start,
+        watch_path: `/watch/stream/${u.id}`,
+      }))
+      setStreams([...live, ...soon])
+      // Keep the selected stream if it is still live; drop it if it ended.
+      setSelectedStream((cur) => (cur ? live.find((x) => x.kind === cur.kind && x.id === cur.id) ?? null : cur))
+    }
 
     async function fetchData() {
       console.log("[v0] fetchData running")
@@ -263,36 +334,7 @@ export default function MajhLivePage() {
         setLiveTournaments(formattedTournaments)
       }
 
-      // Fetch from stream_sources (admin-added external streams)
-      // Show ALL stream_sources, not just is_active=true, so admins can toggle visibility
-      const { data: streamSourcesData, error: sourcesError } = await supabase
-        .from("stream_sources")
-        .select("*, game:games(id, name, icon_url)")
-        .order("is_live", { ascending: false })
-        .order("is_featured", { ascending: false })
-        .order("priority", { ascending: false })
-
-      console.log("[v0] stream_sources:", streamSourcesData?.length, "error:", sourcesError?.message)
-
-      // Fetch from stream_sessions (MAJH Studio user streams)
-      const { data: streamSessionsData, error: sessionsError } = await supabase
-        .from("stream_sessions")
-        .select("*, user:profiles(id, first_name, last_name, avatar_url)")
-        .eq("status", "live")
-        .eq("visibility", "public")
-        .order("viewer_count", { ascending: false })
-
-      console.log("[v0] stream_sessions:", streamSessionsData?.length, "error:", sessionsError?.message)
-
-      // Fetch from user_streams (OBS/external software streams via Mux)
-      const { data: userStreamsData, error: userStreamsError } = await supabase
-        .from("user_streams")
-        .select("*, user:profiles(id, first_name, last_name, avatar_url)")
-        .eq("status", "live")
-        .eq("is_public", true)
-        .order("total_views", { ascending: false })
-
-      console.log("[v0] user_streams:", userStreamsData?.length, "error:", userStreamsError?.message)
+      await fetchStreams()
 
       // Fetch recent VODs (ended streams) - simplified query without complex filters
       const { data: vodsData, error: vodsError } = await supabase
@@ -325,78 +367,6 @@ export default function MajhLivePage() {
       if (scheduledMedia) {
         setScheduledContent(scheduledMedia)
       }
-
-      // Combine streams from all sources
-      const combinedStreams: Stream[] = []
-      
-      // Convert stream_sources to Stream format
-      if (streamSourcesData) {
-        const hostname = typeof window !== "undefined" ? window.location.hostname : "majhevents.com"
-        const convertedSources = streamSourcesData.map((source: any) => {
-          // Generate proper embed URL from channel_url, fixing parent domain for Twitch
-          let embedUrl = source.embed_url || 
-            (source.channel_url ? getEmbedUrl(source.channel_url, source.platform || 'custom') : '')
-          
-          // Fix Twitch parent domain for current hostname
-          if (source.platform === 'twitch' && embedUrl.includes('player.twitch.tv')) {
-            embedUrl = embedUrl.replace(/parent=[^&]+/, `parent=${hostname}`)
-          }
-          
-          return {
-            id: source.id,
-            title: source.title,
-            platform: source.platform || 'custom',
-            embed_url: embedUrl,
-            channel_url: source.channel_url, // Keep original URL for fallback
-            channel_name: source.title,
-            is_live: source.is_live,
-            is_active: source.is_active, // Include active status
-            scheduled_at: source.created_at,
-          }
-        })
-        combinedStreams.push(...convertedSources)
-      }
-
-      // Convert stream_sessions (MAJH Studio) to Stream format
-      if (streamSessionsData) {
-        const convertedSessions = streamSessionsData.map((session: any) => {
-          const streamerName = session.profiles 
-            ? `${session.profiles.first_name || ''} ${session.profiles.last_name || ''}`.trim() || 'MAJH Streamer'
-            : 'MAJH Streamer'
-          return {
-            id: session.id,
-            title: session.title || `${streamerName}'s Stream`,
-            platform: 'majh',
-            embed_url: `/live?stream=${session.id}`,
-            channel_name: streamerName,
-            is_live: session.status === 'live',
-            scheduled_at: session.started_at,
-          }
-        })
-        combinedStreams.push(...convertedSessions)
-      }
-
-      // Convert user_streams (OBS/Mux streams) to Stream format
-      if (userStreamsData) {
-        const convertedUserStreams = userStreamsData.map((stream: any) => {
-          const streamerName = stream.user 
-            ? `${stream.user.first_name || ''} ${stream.user.last_name || ''}`.trim() || 'MAJH Creator'
-            : 'MAJH Creator'
-          return {
-            id: stream.id,
-            title: stream.title || `${streamerName}'s Stream`,
-            platform: 'mux',
-            embed_url: stream.playback_url || '',
-            channel_name: streamerName,
-            is_live: stream.status === 'live',
-            scheduled_at: stream.started_at,
-            mux_playback_id: stream.mux_playback_id,
-          }
-        })
-        combinedStreams.push(...convertedUserStreams)
-      }
-
-      setStreams(combinedStreams)
 
       // Fetch trending matches
       try {
@@ -432,12 +402,29 @@ export default function MajhLivePage() {
       )
       .subscribe()
 
+    // A stream starting, ending or changing (any kind), or its viewer/like counts moving,
+    // reloads the stream list within a second.
+    let streamTimer: ReturnType<typeof setTimeout> | null = null
+    const refreshStreams = () => {
+      if (streamTimer) clearTimeout(streamTimer)
+      streamTimer = setTimeout(() => void fetchStreams(), 800)
+    }
+    const streamChannel = supabase
+      .channel("live-streams")
+      .on("postgres_changes", { event: "*", schema: "public", table: "stream_sessions" }, refreshStreams)
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_streams" }, refreshStreams)
+      .on("postgres_changes", { event: "*", schema: "public", table: "stream_sources" }, refreshStreams)
+      .on("postgres_changes", { event: "*", schema: "public", table: "stream_stats" }, refreshStreams)
+      .subscribe()
+
     // Refresh every 30 seconds as backup
     const interval = setInterval(fetchData, 30000)
 
     return () => {
       supabase.removeChannel(matchChannel)
       supabase.removeChannel(tournamentChannel)
+      supabase.removeChannel(streamChannel)
+      if (streamTimer) clearTimeout(streamTimer)
       clearInterval(interval)
     }
   }, [])
@@ -534,42 +521,8 @@ export default function MajhLivePage() {
                 <div className="esports-card glass-panel overflow-hidden rounded-xl border-0">
                   {/* Stream Player for external/Mux streams */}
                   <div className="video-container">
-                    {selectedStream.mux_playback_id ? (
-                      <iframe
-                        src={`https://stream.mux.com/${selectedStream.mux_playback_id}.m3u8`}
-                        title={selectedStream.title}
-                        className="h-full w-full"
-                        allowFullScreen
-                        allow="autoplay; encrypted-media; fullscreen"
-                      />
-                    ) : selectedStream.embed_url ? (
-                      <iframe
-                        src={selectedStream.embed_url}
-                        title={selectedStream.title}
-                        className="h-full w-full"
-                        allowFullScreen
-                        allow="autoplay; encrypted-media; fullscreen"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center">
-                        <div className="text-center">
-                          <Play className="mx-auto mb-3 h-16 w-16 text-muted-foreground/30" />
-                          <p className="text-muted-foreground">No embed available</p>
-                          {selectedStream.channel_url && (
-                            <a 
-                              href={selectedStream.channel_url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
-                            >
-                              Watch on {selectedStream.platform}
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    
+                    <HubStreamPlayer stream={selectedStream} />
+
                     {/* Live badge overlay */}
                     <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent p-4">
                       <div className="flex items-center gap-2">
@@ -584,10 +537,27 @@ export default function MajhLivePage() {
 
                   {/* Stream Info Bar */}
                   <div className="border-t border-border bg-card p-4">
-                    <h3 className="font-bold text-lg text-foreground">{selectedStream.title}</h3>
-                    {selectedStream.channel_name && (
-                      <p className="text-sm text-muted-foreground mt-1">{selectedStream.channel_name}</p>
-                    )}
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="font-bold text-lg text-foreground">{selectedStream.title}</h3>
+                        {selectedStream.channel_name && (
+                          <p className="text-sm text-muted-foreground mt-1">{selectedStream.channel_name}</p>
+                        )}
+                      </div>
+                      <Button asChild variant="ghost" size="sm">
+                        <Link href={selectedStream.watch_path}>
+                          Open <ExternalLink className="ml-1 h-4 w-4" />
+                        </Link>
+                      </Button>
+                    </div>
+                    <EngagementBar
+                      key={`${selectedStream.kind}:${selectedStream.id}`}
+                      kind={selectedStream.kind}
+                      id={selectedStream.id}
+                      track
+                      live
+                      className="mt-3"
+                    />
                   </div>
                 </div>
               ) : selectedMatch ? (
@@ -596,7 +566,7 @@ export default function MajhLivePage() {
                   <div className="video-container">
                     {selectedMatch.streamUrl || selectedMatch.streamEmbedUrl ? (
                       <iframe
-                        src={selectedMatch.streamEmbedUrl || getEmbedUrl(selectedMatch.streamUrl!, selectedMatch.streamPlatform || "custom")}
+                        src={embedSrc({ embed_url: selectedMatch.streamEmbedUrl, channel_url: selectedMatch.streamUrl, platform: selectedMatch.streamPlatform }) ?? ""}
                         title="Feature Match Stream"
                         className="h-full w-full"
                         allowFullScreen
@@ -707,25 +677,7 @@ export default function MajhLivePage() {
               ) : liveStreams.length > 0 ? (
                 <div className="overflow-hidden rounded-2xl border border-primary/30 bg-card">
                   <div className="aspect-video bg-black relative">
-                    {liveStreams[0].embed_url && (liveStreams[0].embed_url.includes('twitch.tv') || liveStreams[0].embed_url.includes('youtube.com') || liveStreams[0].embed_url.includes('kick.com')) ? (
-                      <iframe
-                        src={liveStreams[0].embed_url}
-                        title={liveStreams[0].title}
-                        className="h-full w-full"
-                        allowFullScreen
-                        allow="autoplay; encrypted-media"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
-                        <Radio className="h-16 w-16 mb-4 opacity-50 animate-pulse text-destructive" />
-                        <p className="text-lg font-semibold text-foreground">{liveStreams[0].title}</p>
-                        <p className="text-sm">Stream is live on {liveStreams[0].platform}</p>
-                        <Badge className="mt-3 bg-destructive/10 text-destructive border-destructive/30">
-                          <span className="mr-1.5 h-2 w-2 rounded-full bg-destructive animate-pulse" />
-                          LIVE NOW
-                        </Badge>
-                      </div>
-                    )}
+                    <HubStreamPlayer stream={liveStreams[0]} />
                   </div>
                   <div className="border-t border-border p-4">
                     <div className="flex items-center justify-between">
@@ -742,15 +694,18 @@ export default function MajhLivePage() {
                           <p className="text-sm text-muted-foreground">{liveStreams[0].channel_name}</p>
                         )}
                       </div>
-                      <a
-                        href={liveStreams[0].embed_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-primary"
-                      >
+                      <Link href={liveStreams[0].watch_path} className="text-muted-foreground hover:text-primary" aria-label="Open this stream">
                         <ExternalLink className="h-5 w-5" />
-                      </a>
+                      </Link>
                     </div>
+                    <EngagementBar
+                      key={`${liveStreams[0].kind}:${liveStreams[0].id}`}
+                      kind={liveStreams[0].kind}
+                      id={liveStreams[0].id}
+                      track
+                      live
+                      className="mt-3"
+                    />
                   </div>
                 </div>
               ) : (
@@ -991,7 +946,7 @@ export default function MajhLivePage() {
                                   onClick={(e) => {
                                     e.preventDefault()
                                     e.stopPropagation()
-                                    const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : 'https://majhevents.com'}/watch/stream/${stream.id}`
+                                    const shareUrl = watchUrl(stream.kind, stream.id)
                                     navigator.clipboard.writeText(shareUrl).then(() => {
                                       console.log("[v0] Share link copied:", shareUrl)
                                     }).catch((err) => {

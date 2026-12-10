@@ -28,6 +28,12 @@ import {
 import Link from "next/link"
 import { cn } from "@/lib/utils"
 import type { StreamSession } from "@/lib/majh-studio-actions"
+import { StreamViewer } from "@/components/streaming/stream-viewer"
+import { EngagementBar } from "@/components/streaming/engagement-bar"
+import { FollowButton } from "@/components/esports/follow-button"
+import { createClient } from "@/lib/supabase/client"
+import { watchUrl } from "@/lib/streaming/kinds"
+import { toast } from "sonner"
 
 const fetcher = (url: string) => fetch(url).then(res => res.json())
 
@@ -46,15 +52,13 @@ export default function WatchStreamPage() {
   const params = useParams()
   const sessionId = params.sessionId as string
   
-  const videoRef = useRef<HTMLVideoElement>(null)
   const chatScrollRef = useRef<HTMLDivElement>(null)
   
   const [chatMessage, setChatMessage] = useState("")
   const [isSending, setIsSending] = useState(false)
-  const [viewerSessionId] = useState(() => `viewer_${Date.now()}_${Math.random().toString(36).slice(2)}`)
 
   // Fetch stream data
-  const { data: sessionData, error: sessionError } = useSWR<{ data: StreamSession }>(
+  const { data: sessionData, error: fetchError } = useSWR<{ data?: StreamSession; error?: string }>(
     `/api/studio/watch/${sessionId}`,
     fetcher,
     { refreshInterval: 5000 }
@@ -68,28 +72,19 @@ export default function WatchStreamPage() {
   )
 
   const session = sessionData?.data
+  // The API answers errors with a JSON body, not an HTTP error, so treat that as "not found" too
+  // instead of showing "Loading stream..." forever.
+  const sessionError = fetchError || (sessionData && !sessionData.data ? sessionData.error || "not found" : null)
   const messages = chatData?.data || []
 
-  // Join/leave stream tracking
+  // Views are counted by <EngagementBar track> (heartbeats to /api/watch/studio/<id>/view).
+  const [myUserId, setMyUserId] = useState<string | undefined>(undefined)
   useEffect(() => {
-    if (!sessionId) return
-
-    // Join stream
-    fetch(`/api/studio/viewer/${sessionId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "join", viewerSessionId }),
-    })
-
-    // Leave stream on unmount
-    return () => {
-      fetch(`/api/studio/viewer/${sessionId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "leave", viewerSessionId }),
-      })
-    }
-  }, [sessionId, viewerSessionId])
+    createClient()
+      .auth.getUser()
+      .then(({ data }) => setMyUserId(data.user?.id))
+      .catch(() => undefined)
+  }, [])
 
   // Auto-scroll chat
   useEffect(() => {
@@ -144,7 +139,8 @@ export default function WatchStreamPage() {
     )
   }
 
-  const isLive = session.is_live
+  // `status` is the source of truth; `is_live` was never kept in step with it.
+  const isLive = session.status === "live"
 
   return (
     <div className="min-h-screen bg-background">
@@ -156,33 +152,16 @@ export default function WatchStreamPage() {
               <div className="aspect-video bg-black relative">
                 {isLive ? (
                   <>
-                    {/* Video would connect via LiveKit here */}
-                    <video
-                      ref={videoRef}
-                      autoPlay
-                      playsInline
-                      className="w-full h-full object-contain"
-                    />
-                    
+                    <StreamViewer sessionId={sessionId} />
+
                     {/* Live indicator */}
-                    <div className="absolute top-4 left-4 flex items-center gap-2">
+                    <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
                       <Badge variant="destructive" className="font-bold">
                         <CircleDot className="h-3 w-3 mr-1 animate-pulse" />
                         LIVE
                       </Badge>
-                      <Badge variant="secondary">
-                        <Users className="h-3 w-3 mr-1" />
-                        {session.viewer_count || 0}
-                      </Badge>
                     </div>
 
-                    {/* Connecting message while video loads */}
-                    <div className="absolute inset-0 flex items-center justify-center text-white bg-black/50">
-                      <div className="text-center">
-                        <CircleDot className="h-8 w-8 mx-auto mb-2 animate-pulse" />
-                        <p>Connecting to stream...</p>
-                      </div>
-                    </div>
                   </>
                 ) : (
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
@@ -208,7 +187,7 @@ export default function WatchStreamPage() {
                     <div>
                       <h1 className="text-xl font-bold">{session.title}</h1>
                       <Link 
-                        href={`/esports/players/${session.host_id}`}
+                        href={`/esports/players/${session.user_id}`}
                         className="text-sm text-muted-foreground hover:text-foreground"
                       >
                         {session.host?.display_name || "Anonymous"}
@@ -223,21 +202,31 @@ export default function WatchStreamPage() {
                   </div>
                   
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm">
-                      <Heart className="h-4 w-4 mr-1" />
-                      Follow
-                    </Button>
-                    <Button variant="outline" size="sm">
+                    {session.user_id && session.user_id !== myUserId && (
+                      <FollowButton
+                        playerId={session.user_id}
+                        playerName={session.host?.display_name}
+                        currentUserId={myUserId}
+                        variant="compact"
+                      />
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label="Copy link to this stream"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(watchUrl("studio", session.id))
+                          .then(() => toast.success("Link copied"))
+                          .catch(() => toast.error("Could not copy the link"))
+                      }}
+                    >
                       <Share2 className="h-4 w-4" />
                     </Button>
-                    {session.allow_clips && (
-                      <Button variant="outline" size="sm">
-                        <Scissors className="h-4 w-4 mr-1" />
-                        Clip
-                      </Button>
-                    )}
                   </div>
                 </div>
+
+                <EngagementBar kind="studio" id={session.id} track={isLive} live={isLive} className="mt-4" />
 
                 {session.description && (
                   <p className="mt-4 text-sm text-muted-foreground">
