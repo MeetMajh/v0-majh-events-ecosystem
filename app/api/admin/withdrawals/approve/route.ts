@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   const admin = createAdminClient()
   if (a.method === "global_payouts") {
     // Reviewed ($600+): send it by Global Payouts now; the event route completes or refunds it.
-    const { data: p } = await admin.from("profiles").select("stripe_recipient_account_id").eq("id", a.user_id).single()
+    const { data: p } = await createAdminClient().from("profiles").select("stripe_recipient_account_id").eq("id", a.user_id).single()
     try {
       if (!p?.stripe_recipient_account_id) throw new Error("the player has no Global Payouts recipient")
       const pi = await sendGlobalPayout({ withdrawalId, recipientAccountId: p.stripe_recipient_account_id, amountCents: a.net_cents })

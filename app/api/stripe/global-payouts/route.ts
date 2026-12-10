@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         : related?.url ? ((await fetchRelated(related.url))?.account as string | undefined) ?? null : null
       if (accountId) {
         const status = await recipientStatus(accountId)
-        await admin.from("profiles").update({ stripe_recipient_status: status }).eq("stripe_recipient_account_id", accountId)
+        await createAdminClient().from("profiles").update({ stripe_recipient_status: status }).eq("stripe_recipient_account_id", accountId)
       }
     }
   } catch (e) {
