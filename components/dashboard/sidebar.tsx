@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { Logo } from "@/components/logo"
 import { cn } from "@/lib/utils"
 import {
+  ToggleRight,
   LayoutDashboard,
   User,
   Gift,
@@ -217,6 +218,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Rewards & Points", href: "/dashboard/admin/rewards", icon: Gift },
       { label: "Compliance", href: "/dashboard/admin/compliance", icon: ShieldCheck },
       { label: "Control Panel", href: "/dashboard/admin/control-panel", icon: Sliders },
+      { label: "Switchboard", href: "/dashboard/admin/switchboard", icon: ToggleRight },
       { label: "Stream Sources", href: "/dashboard/admin/streams", icon: Tv },
       { label: "Broadcast Control", href: "/dashboard/admin/broadcast", icon: Radio },
       { label: "Ops Command Center", href: "/dashboard/admin/ops", icon: Activity },
