@@ -208,7 +208,7 @@ export async function getMyStream() {
     .from("user_streams")
     .select("*")
     .eq("user_id", user.id)
-    .in("status", ["offline", "live"])
+    .in("status", ["offline", "live", "ended"])
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -217,8 +217,15 @@ export async function getMyStream() {
     console.error("Error fetching stream:", error)
     return { error: error.message }
   }
+  if (!data) return { data: null }
 
-  return { data: data ? await withOwnerKey(supabase, data as UserStream) : null }
+  // A Mux live stream is reusable: the same key and URL work for every broadcast, and the Mux
+  // webhook marks this row live again when OBS connects. So an ended stream is shown as ready
+  // ("offline") with its key, instead of a blank form that would mint another Mux stream and
+  // leave the old key working. The row itself stays "ended" (My Recordings lists it).
+  const stream = data as UserStream
+  const ready = stream.status === "ended" ? { ...stream, status: "offline" as UserStream["status"] } : stream
+  return { data: await withOwnerKey(supabase, ready) }
 }
 
 /**

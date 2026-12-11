@@ -5,6 +5,12 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 
 import { siteUrl } from "@/lib/site-url"
+
+/** The Turnstile answer from the form (components/auth/turnstile.tsx), if the check is on. */
+function captchaToken(formData: FormData): string | undefined {
+  const t = formData.get("cf-turnstile-response")
+  return typeof t === "string" && t ? t : undefined
+}
 export async function login(formData: FormData) {
   const supabase = await createClient()
 
@@ -13,7 +19,7 @@ export async function login(formData: FormData) {
     password: formData.get("password") as string,
   }
 
-  const { error } = await supabase.auth.signInWithPassword(data)
+  const { error } = await supabase.auth.signInWithPassword({ ...data, options: { captchaToken: captchaToken(formData) } })
 
   if (error) {
     redirect(`/auth/login?error=${encodeURIComponent(error.message)}`)
@@ -45,6 +51,7 @@ export async function signUp(formData: FormData) {
     email,
     password,
     options: {
+      captchaToken: captchaToken(formData),
       emailRedirectTo:
         process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
         `${siteUrl()}/dashboard`,
@@ -85,6 +92,7 @@ export async function resetPassword(formData: FormData) {
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${siteUrl()}/auth/update-password`,
+    captchaToken: captchaToken(formData),
   })
 
   if (error) {

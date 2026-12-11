@@ -1,5 +1,6 @@
 "use client"
 
+import { Turnstile } from "@/components/auth/turnstile"
 import { resetPassword } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,6 +20,7 @@ export function ForgotPasswordForm() {
           autoComplete="email"
         />
       </div>
+      <Turnstile />
       <Button type="submit" className="w-full">
         Send Reset Link
       </Button>

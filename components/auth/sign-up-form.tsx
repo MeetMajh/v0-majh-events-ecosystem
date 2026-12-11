@@ -1,5 +1,6 @@
 "use client"
 
+import { Turnstile } from "@/components/auth/turnstile"
 import { signUp } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -150,6 +151,7 @@ export function SignUpForm() {
         </div>
       </fieldset>
 
+      <Turnstile />
       <Button type="submit" className="w-full">
         Create Account
       </Button>

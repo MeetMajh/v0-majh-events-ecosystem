@@ -1,5 +1,6 @@
 "use client"
 
+import { Turnstile } from "@/components/auth/turnstile"
 import { login } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -31,6 +32,7 @@ export function LoginForm() {
           minLength={6}
         />
       </div>
+      <Turnstile />
       <Button type="submit" className="w-full">
         Log In
       </Button>
