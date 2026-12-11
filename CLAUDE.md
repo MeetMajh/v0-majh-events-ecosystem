@@ -120,7 +120,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   in `lib/tenant-brands.ts`.
 
 
-## Streaming (migrations 134-135, 2026-12-10)
+## Streaming (migrations 134-136, 2026-12-10)
 
 - **Three kinds of stream, one map:** `lib/streaming/kinds.ts`. `studio` = `stream_sessions` (browser
   studio, LiveKit), `obs` = `user_streams` (OBS/encoder, Mux, and its replay), `source` = `stream_sources`
@@ -145,5 +145,17 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   render saved embed HTML).
 - **Studio liveness:** the broadcaster's tab posts `action: "heartbeat"` to `/api/studio/session` every 30 s;
   the database sweep (pg_cron, every minute) ends a studio stream silent for 3 minutes and drops stale viewers.
+- **Recording studio streams (migration 136):** on go-live `/api/studio/session` calls `startStudioRecording`
+  (`lib/streaming/recording.ts`): only while `feature_running('tstream_egress')`, a one-off Mux live stream plus
+  LiveKit room-composite egress to it; `recording_status` starting -> recording -> processing -> ready (or failed/off,
+  with `recording_note`). The Mux webhook matches `stream_sessions.mux_stream_id`, stores `mux_vod_playback_id`
+  and deletes the one-off Mux stream; `/watch/<id>` then plays the replay. Recording never blocks going live.
+- **Admin-added sources are checked, not trusted:** `/api/cron/stream-sources-check` (every 10 min,
+  `lib/streaming/source-check.ts`) sets `stream_sources.is_live` from YouTube (`YOUTUBE_API_KEY`), Twitch
+  (`TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET`) and Mux. Mux Player links (`player.mux.com/<id>`) are the standard
+  for MAJH-hosted video; a recording's link is left as the admin set it.
+- **Legacy broadcast/room/clip functions** are not callable from browsers (migration 136): `lib/streaming-actions.ts`
+  checks `can_produce` / `can_manage_broadcast` with the user's session (`=== true`), then calls them with the
+  service role as that user. Match viewer sessions are written server-side.
 - **Setup check (admins):** `/api/studio/streaming-check` (LiveKit address/keys, Mux token, webhook secret,
   each OBS stream in Mux); `POST {"action":"repair_replays"}` fills missing replays from Mux.

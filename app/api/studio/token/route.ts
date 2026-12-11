@@ -106,7 +106,9 @@ export async function POST(request: NextRequest) {
       canPublish: role === "publisher",
       canSubscribe: true,
     })
-    return NextResponse.json({ token, wsUrl, roomName: session.livekit_room_name })
+    // isOwner: the broadcaster watching their own stream. Their player stays muted, or their
+    // shared audio would pick up its own playback and loop (feedback).
+    return NextResponse.json({ token, wsUrl, roomName: session.livekit_room_name, isOwner })
   } catch (err) {
     console.error("[studio/token] could not create a LiveKit token", err)
     return NextResponse.json({ error: "Live video is not configured on this server" }, { status: 500 })

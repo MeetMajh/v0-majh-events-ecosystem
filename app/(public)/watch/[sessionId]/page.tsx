@@ -29,6 +29,7 @@ import Link from "next/link"
 import { cn } from "@/lib/utils"
 import type { StreamSession } from "@/lib/majh-studio-actions"
 import { StreamViewer } from "@/components/streaming/stream-viewer"
+import MuxPlayer from "@mux/mux-player-react"
 import { EngagementBar } from "@/components/streaming/engagement-bar"
 import { FollowButton } from "@/components/esports/follow-button"
 import { createClient } from "@/lib/supabase/client"
@@ -163,11 +164,35 @@ export default function WatchStreamPage() {
                     </div>
 
                   </>
+                ) : session.mux_vod_playback_id ? (
+                  // The recording (LiveKit egress -> Mux, saved by the Mux webhook).
+                  <MuxPlayer
+                    playbackId={session.mux_vod_playback_id}
+                    streamType="on-demand"
+                    metadata={{ video_id: session.id, video_title: session.title }}
+                    className="absolute inset-0 h-full w-full"
+                  />
                 ) : (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground text-center px-6">
                     <AlertTriangle className="h-16 w-16 mb-4 opacity-30" />
-                    <p className="text-lg font-medium">Stream Offline</p>
-                    <p className="text-sm">This stream has ended or hasn&apos;t started yet.</p>
+                    {session.status === "ended" &&
+                    (session.recording_status === "recording" || session.recording_status === "processing") ? (
+                      <>
+                        <p className="text-lg font-medium">Replay processing</p>
+                        <p className="text-sm">The recording will appear here in a few minutes.</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-lg font-medium">Stream Offline</p>
+                        <p className="text-sm">
+                          {session.status === "ended"
+                            ? session.recording_status === "failed" || session.recording_status === "off"
+                              ? `This stream has ended and was not recorded${session.recording_note ? ` (${session.recording_note})` : ""}.`
+                              : "This stream has ended."
+                            : "This stream hasn\u2019t started yet."}
+                        </p>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

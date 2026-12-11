@@ -4149,8 +4149,10 @@ export async function trackViewerSession(
   matchId: string,
   sessionId: string
 ): Promise<{ sessionId?: string; error?: string }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  // Viewer sessions are written with the service role (migration 136 removed the open update
+  // policy); the session id is the viewer's own random id, and only last_ping/ended are touched.
+  const supabase = createAdminClient()
+  const { data: { user } } = await (await createClient()).auth.getUser()
 
   // Check for existing active session
   const { data: existing } = await supabase
@@ -4190,7 +4192,9 @@ export async function endViewerSession(
   matchId: string,
   sessionId: string
 ): Promise<{ success?: boolean; error?: string }> {
-  const supabase = await createClient()
+  // Viewer sessions are written with the service role (migration 136 removed the open update
+  // policy); the session id is the viewer's own random id, and only last_ping/ended are touched.
+  const supabase = createAdminClient()
 
   const { error } = await supabase
     .from("match_viewer_sessions")

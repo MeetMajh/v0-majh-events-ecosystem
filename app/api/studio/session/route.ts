@@ -6,6 +6,7 @@ import {
   startStreamSession,
   endStreamSession,
 } from "@/lib/majh-studio-actions"
+import { startStudioRecording, stopStudioRecording } from "@/lib/streaming/recording"
 
 export async function GET() {
   const result = await getMyStreamSession()
@@ -41,10 +42,11 @@ export async function POST(request: NextRequest) {
         if (!sessionId) {
           return NextResponse.json({ error: "Session ID required" }, { status: 400 })
         }
-        console.log("[v0] Starting stream session:", sessionId)
         const startResult = await startStreamSession(sessionId)
-        console.log("[v0] Start result:", startResult)
-        return NextResponse.json(startResult)
+        if ((startResult as { error?: string })?.error) return NextResponse.json(startResult)
+        // Record it (LiveKit egress -> Mux) when the switchboard runs recording. Never blocks going live.
+        const recording = await startStudioRecording(sessionId)
+        return NextResponse.json({ ...startResult, recording })
 
       case "heartbeat": {
         // The broadcaster's studio tab reports in every 30 s while live; a session silent for
@@ -71,6 +73,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "Session ID required" }, { status: 400 })
         }
         const endResult = await endStreamSession(sessionId)
+        if (!(endResult as { error?: string })?.error) await stopStudioRecording(sessionId)
         return NextResponse.json(endResult)
 
       default:

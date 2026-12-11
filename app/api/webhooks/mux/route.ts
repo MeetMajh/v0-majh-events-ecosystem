@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
+import { deleteMuxLiveStream } from "@/lib/mux"
 import { createAdminClient } from "@/lib/supabase/server"
 
 /*
@@ -8,7 +9,9 @@ import { createAdminClient } from "@/lib/supabase/server"
     video.live_stream.active  -> the stream is live (live page and watch page pick it up in real time)
     video.live_stream.idle    -> the stream has ended
     video.asset.ready         -> the recording is ready: its playback ID becomes the replay
-                                 (matched by the asset's live_stream_id; migration 135)
+                                 (matched by the asset's live_stream_id; migration 135). A studio
+                                 session's recording (stream_sessions.mux_stream_id, migration 136)
+                                 is stored there and its one-off Mux live stream deleted.
     video.live_stream.deleted -> the stream was deleted in Mux
 
   Every request must carry a valid Mux signature made with MUX_WEBHOOK_SECRET, at most 5 minutes
@@ -109,7 +112,30 @@ export async function POST(request: NextRequest) {
         const liveStreamId = event.data.live_stream_id
         const playbackId = event.data.playback_ids?.find((p) => p.policy === "public")?.id ?? event.data.playback_ids?.[0]?.id
         if (liveStreamId && playbackId) {
-          // The most recent broadcast of this Mux live stream gets the recording.
+          // A browser-studio recording (LiveKit egress -> a one-off Mux stream, migration 136)?
+          const { data: studio } = await admin
+            .from("stream_sessions")
+            .select("id")
+            .eq("mux_stream_id", liveStreamId)
+            .maybeSingle()
+          if (studio) {
+            const { error } = await admin
+              .from("stream_sessions")
+              .update({
+                mux_asset_id: event.data.id,
+                mux_vod_playback_id: playbackId,
+                thumbnail_url: `https://image.mux.com/${playbackId}/thumbnail.jpg`,
+                recording_status: "ready",
+                recording_note: null,
+                updated_at: now,
+              })
+              .eq("id", studio.id)
+            if (error) throw error
+            // The one-off Mux live stream has done its job; the recording (asset) stays.
+            await deleteMuxLiveStream(liveStreamId)
+            break
+          }
+          // Otherwise an OBS stream: the most recent broadcast of this Mux live stream gets the recording.
           const { data: latest } = await admin
             .from("user_streams")
             .select("id")
@@ -130,6 +156,17 @@ export async function POST(request: NextRequest) {
               .eq("id", latest.id)
             if (error) throw error
           }
+        }
+        break
+      }
+
+      case "video.asset.errored": {
+        const liveStreamId = event.data.live_stream_id
+        if (liveStreamId) {
+          await admin
+            .from("stream_sessions")
+            .update({ recording_status: "failed", recording_note: "Mux could not process the recording", updated_at: now })
+            .eq("mux_stream_id", liveStreamId)
         }
         break
       }

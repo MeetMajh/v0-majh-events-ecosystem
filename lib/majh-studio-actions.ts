@@ -40,6 +40,10 @@ export interface StreamSession {
   room_name?: string | null
   mux_stream_id?: string | null
   mux_playback_id?: string | null
+  // Recording (migration 136): LiveKit egress -> Mux; the replay's playback ID once Mux has it.
+  mux_vod_playback_id?: string | null
+  recording_status?: "starting" | "recording" | "processing" | "ready" | "failed" | "off" | null
+  recording_note?: string | null
   mux_asset_id?: string | null
   rtmp_url?: string | null
   host?: {
