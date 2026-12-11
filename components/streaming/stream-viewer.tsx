@@ -3,13 +3,16 @@
 import { useEffect, useRef, useState } from "react"
 import { ConnectionState, RemoteTrack, Room, RoomEvent, Track } from "livekit-client"
 import { Button } from "@/components/ui/button"
-import { AlertTriangle, CircleDot, Volume2 } from "lucide-react"
+import { AlertTriangle, CircleDot, Volume2, VolumeX } from "lucide-react"
 
 /*
   Plays a live MAJH Studio stream from its LiveKit room: the screen share fills the frame, the
   camera sits in the corner (or fills the frame when there is no screen), audio plays through
-  hidden elements. Browsers block sound until the viewer interacts, so a "Tap for sound" button
-  appears when needed.
+  hidden elements.
+
+  Sound starts OFF for everyone; "Sound on" turns it on. The broadcaster watching their own stream
+  (on the same computer) stays muted, because their shared screen audio would pick up this playback
+  and loop it back as feedback.
 */
 
 type Status = "connecting" | "playing" | "waiting" | "reconnecting" | "error"
@@ -23,7 +26,9 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [hasScreen, setHasScreen] = useState(false)
   const [hasCamera, setHasCamera] = useState(false)
-  const [needsAudioTap, setNeedsAudioTap] = useState(false)
+  const [soundOn, setSoundOn] = useState(false)
+  const [isOwner, setIsOwner] = useState(false)
+  const soundOnRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -51,6 +56,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
         if (el) track.attach(el)
       } else if (track.kind === Track.Kind.Audio && audioBox.current) {
         const el = track.attach()
+        el.muted = !soundOnRef.current
         audioBox.current.appendChild(el)
       }
       refresh()
@@ -68,7 +74,6 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
       .on(RoomEvent.ParticipantDisconnected, refresh)
       .on(RoomEvent.Reconnecting, () => setStatus("reconnecting"))
       .on(RoomEvent.Reconnected, refresh)
-      .on(RoomEvent.AudioPlaybackStatusChanged, () => setNeedsAudioTap(!room.canPlaybackAudio))
       .on(RoomEvent.Disconnected, () => {
         if (!cancelled) setStatus("waiting")
       })
@@ -83,6 +88,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
         const body = await res.json().catch(() => ({}))
         if (!res.ok || !body.token || !body.wsUrl) throw new Error(body.error || "Could not open the stream")
         if (cancelled) return
+        setIsOwner(!!body.isOwner)
         await room.connect(body.wsUrl, body.token, { autoSubscribe: true })
         if (cancelled) {
           await room.disconnect()
@@ -94,7 +100,6 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
             if (pub.track) attach(pub.track as RemoteTrack)
           }
         }
-        setNeedsAudioTap(!room.canPlaybackAudio)
         refresh()
       } catch (err) {
         if (!cancelled) {
@@ -137,16 +142,31 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
       />
       <div ref={audioBox} className="hidden" />
 
-      {needsAudioTap && status === "playing" && (
-        <Button
-          size="sm"
-          className="absolute bottom-4 left-4 z-20"
-          onClick={() => void roomRef.current?.startAudio().then(() => setNeedsAudioTap(false))}
-        >
-          <Volume2 className="mr-2 h-4 w-4" />
-          Tap for sound
-        </Button>
-      )}
+      {status === "playing" &&
+        (isOwner ? (
+          <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2 rounded-md bg-black/70 px-3 py-1.5 text-xs text-white">
+            <VolumeX className="h-4 w-4" />
+            Your own stream: sound stays off here to avoid feedback
+          </div>
+        ) : (
+          <Button
+            size="sm"
+            variant={soundOn ? "secondary" : "default"}
+            className="absolute bottom-4 left-4 z-20"
+            onClick={() => {
+              const next = !soundOn
+              soundOnRef.current = next
+              setSoundOn(next)
+              audioBox.current?.querySelectorAll("audio").forEach((a) => {
+                a.muted = !next
+              })
+              if (next) void roomRef.current?.startAudio()
+            }}
+          >
+            {soundOn ? <Volume2 className="mr-2 h-4 w-4" /> : <VolumeX className="mr-2 h-4 w-4" />}
+            {soundOn ? "Sound on" : "Turn sound on"}
+          </Button>
+        ))}
 
       {status !== "playing" && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-center text-white">

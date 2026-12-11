@@ -1,5 +1,6 @@
 /*
-  Embeds for admin-added channels (public.stream_sources): YouTube, Twitch, Kick, Facebook.
+  Embeds for admin-added channels (public.stream_sources): Mux Player links (the standard for
+  MAJH-hosted video), YouTube, Twitch, Kick, Facebook.
 
   - embedSrc() turns a channel/video URL, a saved embed URL, or a pasted <iframe> snippet into a
     player URL, but only for the hosts below. Anything else is refused, so a saved snippet can never
@@ -16,6 +17,8 @@ const ALLOWED_HOSTS = [
   "clips.twitch.tv",
   "player.kick.com",
   "www.facebook.com",
+  // Mux Player links (https://player.mux.com/<playback id>): the standard for MAJH-hosted video.
+  "player.mux.com",
 ]
 
 function currentHost(): string | null {

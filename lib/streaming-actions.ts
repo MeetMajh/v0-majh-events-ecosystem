@@ -1,6 +1,30 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
+
+/*
+  Authorization (migration 136). The broadcast/room/clip functions below are security-definer and
+  can't be called from a browser any more. Each action here: signs the caller in, asks the database
+  whether they may do this (can_produce / can_manage_broadcast / can_manage_tournament, which answer
+  for the caller), then runs the function with the service role, always as the signed-in user.
+*/
+type Guard = { fn: "can_produce" | "can_manage_broadcast" | "can_manage_tournament"; args: Record<string, unknown> }
+
+async function signedIn() {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  return { supabase, user }
+}
+
+async function allowed(supabase: Awaited<ReturnType<typeof createClient>>, guard: Guard): Promise<boolean> {
+  const { data, error } = await supabase.rpc(guard.fn, guard.args)
+  if (error) console.error(`[streaming-actions] ${guard.fn} failed`, error)
+  return data === true
+}
+
+const NOT_ALLOWED = { error: "You don't have permission to do that" } as const
 import { revalidatePath } from "next/cache"
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -236,14 +260,15 @@ export async function createStreamRoom(input: {
   tableNumber?: number
   roomType?: StreamRoom['room_type']
 }) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user } = await signedIn()
   if (!user) {
     return { error: "Unauthorized" }
   }
+  if (!(await allowed(supabase, { fn: "can_produce", args: { p_tenant: input.tenantId || null, p_tournament: input.tournamentId || null } }))) {
+    return NOT_ALLOWED
+  }
 
-  const { data, error } = await supabase.rpc('create_stream_room', {
+  const { data, error } = await createAdminClient().rpc('create_stream_room', {
     p_tenant_id: input.tenantId || null,
     p_name: input.name,
     p_tournament_id: input.tournamentId || null,
@@ -399,14 +424,15 @@ export async function createBroadcastSession(input: {
   description?: string
   tournamentId?: string
 }) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user } = await signedIn()
   if (!user) {
     return { error: "Unauthorized" }
   }
+  if (!(await allowed(supabase, { fn: "can_produce", args: { p_tenant: input.tenantId || null, p_tournament: input.tournamentId || null } }))) {
+    return NOT_ALLOWED
+  }
 
-  const { data, error } = await supabase.rpc('create_broadcast_session', {
+  const { data, error } = await createAdminClient().rpc('create_broadcast_session', {
     p_tenant_id: input.tenantId || null,
     p_producer_id: user.id,
     p_title: input.title,
@@ -435,9 +461,11 @@ export async function addBroadcastSource(input: {
   mediaUrl?: string
   metadata?: Record<string, unknown>
 }) {
-  const supabase = await createClient()
-  
-  const { data, error } = await supabase.rpc('add_broadcast_source', {
+  const { supabase, user } = await signedIn()
+  if (!user) return { error: "Unauthorized" }
+  if (!(await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: input.sessionId } }))) return NOT_ALLOWED
+
+  const { data, error } = await createAdminClient().rpc('add_broadcast_source', {
     p_session_id: input.sessionId,
     p_source_type: input.sourceType,
     p_name: input.name,
@@ -467,9 +495,12 @@ export async function addSourceToScene(input: {
   height?: number
   zIndex?: number
 }) {
-  const supabase = await createClient()
-  
-  const { data, error } = await supabase.rpc('add_source_to_scene', {
+  const { supabase, user } = await signedIn()
+  if (!user) return { error: "Unauthorized" }
+  const { data: scene } = await supabase.from("broadcast_scenes").select("session_id").eq("id", input.sceneId).maybeSingle()
+  if (!scene || !(await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: scene.session_id } }))) return NOT_ALLOWED
+
+  const { data, error } = await createAdminClient().rpc('add_source_to_scene', {
     p_scene_id: input.sceneId,
     p_source_id: input.sourceId,
     p_x: input.x ?? 0,
@@ -491,14 +522,13 @@ export async function addSourceToScene(input: {
  * Start a broadcast (go live)
  */
 export async function startBroadcast(sessionId: string) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user } = await signedIn()
   if (!user) {
     return { error: "Unauthorized" }
   }
+  if (!(await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: sessionId } }))) return NOT_ALLOWED
 
-  const { data, error } = await supabase.rpc('start_broadcast', {
+  const { data, error } = await createAdminClient().rpc('start_broadcast', {
     p_session_id: sessionId,
     p_producer_id: user.id
   })
@@ -517,14 +547,13 @@ export async function startBroadcast(sessionId: string) {
  * End a broadcast
  */
 export async function endBroadcast(sessionId: string, recordingUrl?: string) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user } = await signedIn()
   if (!user) {
     return { error: "Unauthorized" }
   }
+  if (!(await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: sessionId } }))) return NOT_ALLOWED
 
-  const { data, error } = await supabase.rpc('end_broadcast', {
+  const { data, error } = await createAdminClient().rpc('end_broadcast', {
     p_session_id: sessionId,
     p_producer_id: user.id,
     p_recording_url: recordingUrl || null
@@ -562,14 +591,13 @@ export async function getBroadcastSession(sessionId: string) {
  * Switch the active scene in a broadcast
  */
 export async function switchBroadcastScene(sessionId: string, sceneId: string) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+  const { supabase, user } = await signedIn()
   if (!user) {
     return { error: "Unauthorized" }
   }
+  if (!(await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: sessionId } }))) return NOT_ALLOWED
 
-  const { data, error } = await supabase.rpc('switch_broadcast_scene', {
+  const { data, error } = await createAdminClient().rpc('switch_broadcast_scene', {
     p_session_id: sessionId,
     p_scene_id: sceneId,
     p_producer_id: user.id
@@ -603,14 +631,13 @@ export async function createClip(input: {
   startTimeSeconds?: number
   endTimeSeconds?: number
 }) {
-  const supabase = await createClient()
-  
-  const { data: { user } } = await supabase.auth.getUser()
+  // Any signed-in viewer may clip; the clip is always theirs (p_created_by = the caller).
+  const { user } = await signedIn()
   if (!user) {
     return { error: "Unauthorized" }
   }
 
-  const { data, error } = await supabase.rpc('create_clip', {
+  const { data, error } = await createAdminClient().rpc('create_clip', {
     p_tenant_id: input.tenantId || null,
     p_created_by: user.id,
     p_title: input.title,
@@ -645,9 +672,11 @@ export async function generateHighlightClip(input: {
   highlightScore?: number
   title?: string
 }) {
-  const supabase = await createClient()
-  
-  const { data, error } = await supabase.rpc('generate_highlight_clip', {
+  const { supabase, user } = await signedIn()
+  if (!user) return { error: "Unauthorized" }
+  if (!(await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: input.broadcastSessionId } }))) return NOT_ALLOWED
+
+  const { data, error } = await createAdminClient().rpc('generate_highlight_clip', {
     p_broadcast_session_id: input.broadcastSessionId,
     p_highlight_type: input.highlightType,
     p_start_time_seconds: input.startTimeSeconds,
@@ -716,9 +745,20 @@ export async function addVODChapter(input: {
   chapterType?: VODChapter['chapter_type']
   description?: string
 }) {
-  const supabase = await createClient()
-  
-  const { data, error } = await supabase.rpc('add_vod_chapter', {
+  const { supabase, user } = await signedIn()
+  if (!user) return { error: "Unauthorized" }
+  const { data: vod } = await supabase
+    .from("stream_vods")
+    .select("tenant_id, tournament_id, broadcast_session_id")
+    .eq("id", input.vodId)
+    .maybeSingle()
+  const mayEdit =
+    !!vod &&
+    ((vod.broadcast_session_id && (await allowed(supabase, { fn: "can_manage_broadcast", args: { p_session: vod.broadcast_session_id } }))) ||
+      (await allowed(supabase, { fn: "can_produce", args: { p_tenant: vod.tenant_id, p_tournament: vod.tournament_id } })))
+  if (!mayEdit) return NOT_ALLOWED
+
+  const { data, error } = await createAdminClient().rpc('add_vod_chapter', {
     p_vod_id: input.vodId,
     p_title: input.title,
     p_timestamp_seconds: input.timestampSeconds,
@@ -784,9 +824,11 @@ export async function updateViewerCount(
   targetId: string,
   delta: number
 ) {
-  const supabase = await createClient()
-  
-  const { data, error } = await supabase.rpc('update_viewer_count', {
+  // Viewers join (+1) or leave (-1); nothing else is accepted.
+  if (!["room", "broadcast", "live_event"].includes(targetType) || (delta !== 1 && delta !== -1)) {
+    return { error: "Invalid viewer update" }
+  }
+  const { data, error } = await createAdminClient().rpc('update_viewer_count', {
     p_target_type: targetType,
     p_target_id: targetId,
     p_delta: delta

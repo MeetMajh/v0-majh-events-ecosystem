@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { StreamingHealth } from "@/components/admin/streaming-health"
 import type { ProviderRow, Switchboard, SwitchClass, SwitchRow } from "@/lib/switches"
 
 /*
@@ -120,6 +121,8 @@ export default function SwitchboardClient({ board }: { board: Switchboard }) {
           spend this month ({board.month.slice(0, 7)}), and who approved the features that need a document.
         </p>
       </div>
+
+      <StreamingHealth />
 
       {flash && (
         <div

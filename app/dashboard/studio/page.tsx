@@ -468,6 +468,11 @@ function MajhStudioContent() {
       }
 
       toast.success("You are now LIVE!")
+      if (result.recording?.recording) {
+        toast.info("Recording: the replay will be on your watch page when you end.")
+      } else if (result.recording?.reason) {
+        toast.warning(`Not recording: ${result.recording.reason}`)
+      }
       setIsLive(true)
       mutateSession()
     } catch (err) {

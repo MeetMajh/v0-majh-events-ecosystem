@@ -40,9 +40,10 @@ export function LiveStatsBar({
       try {
         const data = await getLiveStats()
         // Merge API stats with realtime stream data
+        // Matches are feature matches; streams are counted on their own (they used to be
+        // folded into "matches", which is how 7 streams showed as "7 matches").
         setStats({
           ...data,
-          liveMatches: Math.max(data.liveMatches, liveStreamCount),
           activeViewers: data.activeViewers + liveStreams.reduce((sum, s) => sum + s.viewerCount, 0)
         })
       } catch (error) {
@@ -50,7 +51,7 @@ export function LiveStatsBar({
         // Fallback to realtime data only
         setStats({
           activeViewers: liveStreams.reduce((sum, s) => sum + s.viewerCount, 0),
-          liveMatches: liveStreamCount,
+          liveMatches: 0,
           liveTournaments: 0,
         })
       } finally {
@@ -63,7 +64,7 @@ export function LiveStatsBar({
     return () => clearInterval(interval)
   }, [refreshInterval, liveStreams, liveStreamCount])
 
-  const hasActivity = stats.activeViewers > 0 || stats.liveMatches > 0 || stats.liveTournaments > 0
+  const hasActivity = stats.activeViewers > 0 || stats.liveMatches > 0 || stats.liveTournaments > 0 || liveStreamCount > 0
 
   if (variant === "minimal") {
     return (
@@ -97,6 +98,12 @@ export function LiveStatsBar({
           <Badge variant="secondary" className="gap-1.5">
             <Radio className="h-3.5 w-3.5 text-destructive" />
             {stats.liveMatches} Match{stats.liveMatches !== 1 ? "es" : ""} Streaming
+          </Badge>
+        )}
+        {liveStreamCount > 0 && (
+          <Badge variant="secondary" className="gap-1.5">
+            <Radio className="h-3.5 w-3.5 text-destructive" />
+            {liveStreamCount} Stream{liveStreamCount !== 1 ? "s" : ""} Live
           </Badge>
         )}
         {stats.activeViewers > 0 && (
@@ -147,6 +154,12 @@ export function LiveStatsBar({
           value={stats.liveMatches} 
           label="matches"
           highlight={stats.liveMatches > 0}
+        />
+        <StatItem 
+          icon={Radio} 
+          value={liveStreamCount} 
+          label="streams"
+          highlight={liveStreamCount > 0}
         />
         <StatItem 
           icon={Eye} 

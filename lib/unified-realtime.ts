@@ -34,7 +34,7 @@ export interface LiveEvent {
 }
 
 // Global singleton for realtime subscriptions
-let globalChannel: RealtimeChannel | null = null
+let globalChannels: RealtimeChannel[] = []
 let subscribers: Set<(streams: LiveStream[]) => void> = new Set()
 let eventSubscribers: Set<(event: LiveEvent) => void> = new Set()
 let currentStreams: LiveStream[] = []
@@ -44,82 +44,40 @@ let currentStreams: LiveStream[] = []
 // ============================================================================
 
 export function initializeRealtimeConnection() {
-  if (globalChannel) return // Already initialized
+  if (globalChannels.length) return // Already initialized
 
   const supabase = createClient()
 
-  // Subscribe to all live stream changes across tables
-  globalChannel = supabase
-    .channel("unified-live-state")
-    // Stream sessions (MAJH Studio)
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "stream_sessions",
-        filter: "visibility=eq.public",
-      },
-      (payload) => {
-        handleStreamSessionChange(payload)
-      }
-    )
-    // User streams (Go Live OBS)
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "user_streams",
-        filter: "is_public=eq.true",
-      },
-      (payload) => {
-        handleUserStreamChange(payload)
-      }
-    )
-    // Stream sources (Admin external)
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "stream_sources",
-        filter: "is_active=eq.true",
-      },
-      (payload) => {
-        handleStreamSourceChange(payload)
-      }
-    )
-    // Viewer and like counts (migration 134)
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "stream_stats" },
-      () => {
-        void fetchAllLiveStreams()
-      }
-    )
-    // Player media (new clips)
-    .on(
-      "postgres_changes",
-      {
-        event: "INSERT",
-        schema: "public",
-        table: "player_media",
-        filter: "visibility=eq.public",
-      },
-      (payload) => {
-        emitEvent({
-          id: payload.new.id,
-          type: "clip_created",
-          data: payload.new,
-          timestamp: new Date().toISOString(),
-        })
-      }
-    )
-    .subscribe()
+  // One channel per table: if one subscription is refused (for example a table missing from the
+  // supabase_realtime publication), the others keep working. A single shared channel used to fail
+  // as a whole, so the live count never heard "stream ended".
+  const listen = (name: string, table: string, handler: (payload: any) => void, event: "*" | "INSERT" = "*", filter?: string) =>
+    supabase
+      .channel(`unified:${name}`)
+      .on("postgres_changes", { event, schema: "public", table, ...(filter ? { filter } : {}) }, handler)
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn(`[realtime] ${table} subscription ${status.toLowerCase()}`)
+        }
+      })
+
+  globalChannels = [
+    listen("studio", "stream_sessions", handleStreamSessionChange),
+    listen("obs", "user_streams", handleUserStreamChange),
+    listen("sources", "stream_sources", handleStreamSourceChange),
+    listen("stats", "stream_stats", () => void fetchAllLiveStreams()),
+    listen("clips", "player_media", (payload) =>
+      emitEvent({ id: payload.new.id, type: "clip_created", data: payload.new, timestamp: new Date().toISOString() }),
+      "INSERT", "visibility=eq.public"),
+  ]
 
   // Initial fetch
   fetchAllLiveStreams()
+}
+
+/** Was this stream in the live list we last loaded? (Realtime UPDATEs don't carry the old row.) */
+function wasLive(id: string) {
+  return currentStreams.some((s) => s.id === id)
 }
 
 function handleStreamSessionChange(payload: any) {
@@ -132,7 +90,7 @@ function handleStreamSessionChange(payload: any) {
       data: newRecord,
       timestamp: new Date().toISOString(),
     })
-  } else if (eventType === "UPDATE" && oldRecord?.status === "live" && newRecord.status !== "live") {
+  } else if (eventType === "UPDATE" && newRecord.status !== "live" && wasLive(newRecord.id)) {
     emitEvent({
       id: newRecord.id,
       type: "stream_ended",
@@ -154,7 +112,7 @@ function handleUserStreamChange(payload: any) {
       data: newRecord,
       timestamp: new Date().toISOString(),
     })
-  } else if (eventType === "UPDATE" && oldRecord?.status === "live" && newRecord.status !== "live") {
+  } else if (eventType === "UPDATE" && newRecord.status !== "live" && wasLive(newRecord.id)) {
     emitEvent({
       id: newRecord.id,
       type: "stream_ended",
@@ -169,14 +127,14 @@ function handleUserStreamChange(payload: any) {
 function handleStreamSourceChange(payload: any) {
   const { eventType, new: newRecord, old: oldRecord } = payload
 
-  if (eventType === "UPDATE" && !oldRecord?.is_live && newRecord.is_live) {
+  if (eventType === "UPDATE" && newRecord.is_live && !wasLive(newRecord.id)) {
     emitEvent({
       id: newRecord.id,
       type: "stream_started",
       data: newRecord,
       timestamp: new Date().toISOString(),
     })
-  } else if (eventType === "UPDATE" && oldRecord?.is_live && !newRecord.is_live) {
+  } else if (eventType === "UPDATE" && !newRecord.is_live && wasLive(newRecord.id)) {
     emitEvent({
       id: newRecord.id,
       type: "stream_ended",
@@ -317,10 +275,10 @@ export function useRefreshStreams() {
 // ============================================================================
 
 export function cleanupRealtimeConnection() {
-  if (globalChannel) {
+  if (globalChannels.length) {
     const supabase = createClient()
-    supabase.removeChannel(globalChannel)
-    globalChannel = null
+    globalChannels.forEach((c) => void supabase.removeChannel(c))
+    globalChannels = []
   }
   subscribers.clear()
   eventSubscribers.clear()
