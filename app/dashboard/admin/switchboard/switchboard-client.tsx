@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { StreamingHealth } from "@/components/admin/streaming-health"
+import { DiscordSetup } from "@/components/admin/discord-setup"
 import type { ProviderRow, Switchboard, SwitchClass, SwitchRow } from "@/lib/switches"
 
 /*
@@ -123,6 +124,7 @@ export default function SwitchboardClient({ board }: { board: Switchboard }) {
       </div>
 
       <StreamingHealth />
+      <DiscordSetup />
 
       {flash && (
         <div

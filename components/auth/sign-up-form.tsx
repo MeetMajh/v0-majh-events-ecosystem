@@ -43,9 +43,10 @@ const COUNTRIES = [
   { code: "OTHER", name: "Other" },
 ]
 
-export function SignUpForm() {
+export function SignUpForm({ next }: { next?: string } = {}) {
   return (
     <form action={signUp} className="space-y-6">
+      {next && <input type="hidden" name="next" value={next} />}
       {/* Personal info */}
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold text-foreground">Personal Information</legend>

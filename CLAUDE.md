@@ -159,3 +159,17 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   service role as that user. Match viewer sessions are written server-side.
 - **Setup check (admins):** `/api/studio/streaming-check` (LiveKit address/keys, Mux token, webhook secret,
   each OBS stream in Mux); `POST {"action":"repair_replays"}` fills missing replays from Mux.
+
+## Open queue and match rooms (migration 138, ME-003 first slice)
+
+- `/play` (games), `/play/<game>` (the queue, deep-linkable with utm_* kept as the entry's `source`),
+  `/play/room/<id>` (ready check, IDs, chat, report, leave, block/report). Casual 1v1: unranked, no prizes.
+- The database decides everything (switch `open_queue`, 13+ age, game ID, pairing). Join through
+  `POST /api/play/join` (it also DMs the waiting player on Discord when linked); everything else is the
+  player's own RPC (`room_ready`, `room_say`, `room_report`, `room_leave`, `player_block`, `queue_leave`,
+  `set_game_handle`, `set_my_birthday`). Never write the queue tables directly.
+- A new game is a `public.queue_games` row, never code. Re-register the Discord commands after adding one.
+- **Discord (D-030: advertising and alerts, never required):** `lib/discord.ts`; slash commands `/spar` and
+  `/queue` at `/api/discord/interactions` (Ed25519-verified, `DISCORD_PUBLIC_KEY`); register from the
+  switchboard (`DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`). "Continue with Discord" shows only when Supabase
+  has the provider on (`lib/auth/providers.ts`). OAuth and e-mail links land on `/auth/callback`.

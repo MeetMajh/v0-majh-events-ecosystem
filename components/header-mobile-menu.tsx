@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 
 const NAV_ITEMS = [
   { label: "Esports", href: "/esports" },
+  { label: "Play", href: "/play" },
   { label: "Live", href: "/live" },
   { label: "Clips", href: "/clips" },
   { label: "Bar / Cafe", href: "/bar-cafe" },

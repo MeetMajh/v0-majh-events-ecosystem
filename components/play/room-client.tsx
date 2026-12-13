@@ -1,0 +1,323 @@
+"use client"
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
+import { Loader2, Copy, Check, Flag, ShieldBan, Send, Trophy, LogOut, Swords } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
+import { reasonText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
+
+/*
+  /play/room/<id>: the match room (migration 138). Ready check -> both IDs shown -> play in the game ->
+  each player reports -> done. Chat, leave, block and report are always here (D-033). The room,
+  its players and its messages are Realtime tables, readable only by the two players.
+*/
+
+const HOW_TO: Record<MatchRoom["game"]["join_method"], (seat1: string) => string> = {
+  direct_challenge: (seat1) =>
+    `${seat1} sends the challenge: in MTG Arena open Social (bottom right), add your opponent's Arena ID, then challenge them from the Challenges folder with the agreed format. The other player accepts.`,
+  lobby_code: (seat1) => `${seat1} hosts: make a room in the game and post its room code in this chat. The other player joins it.`,
+  gamertag: (seat1) => `${seat1} sends the invite: add your opponent by the ID shown, then invite them to a private/custom match.`,
+  in_person: () => "Sit down at your table and play. Report the result here when you finish.",
+}
+
+export function RoomClient({ roomId }: { roomId: string }) {
+  const supabase = useMemo(() => createClient(), [])
+  const [room, setRoom] = useState<MatchRoom | null>(null)
+  const [denied, setDenied] = useState(false)
+  const [messages, setMessages] = useState<RoomMessage[]>([])
+  const [text, setText] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [confirmBlock, setConfirmBlock] = useState(false)
+  const [, tick] = useState(0)
+  const chatEnd = useRef<HTMLDivElement>(null)
+  const lastStatus = useRef<string | null>(null)
+
+  const loadRoom = useCallback(async () => {
+    const { data, error } = await supabase.rpc("match_room", { p_room: roomId })
+    if (error) {
+      setDenied(true)
+      return
+    }
+    setRoom(data as MatchRoom)
+  }, [supabase, roomId])
+
+  const loadMessages = useCallback(async () => {
+    const { data } = await supabase
+      .from("match_room_messages")
+      .select("id, user_id, body, created_at")
+      .eq("room_id", roomId)
+      .order("id", { ascending: true })
+      .limit(200)
+    setMessages((data as RoomMessage[] | null) ?? [])
+  }, [supabase, roomId])
+
+  useEffect(() => {
+    void loadRoom()
+    void loadMessages()
+    const channel = supabase
+      .channel(`room:${roomId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "match_rooms", filter: `id=eq.${roomId}` }, () => void loadRoom())
+      .on("postgres_changes", { event: "*", schema: "public", table: "match_room_players", filter: `room_id=eq.${roomId}` }, () => void loadRoom())
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "match_room_messages", filter: `room_id=eq.${roomId}` }, () => void loadMessages())
+      .subscribe()
+    const poll = setInterval(() => {
+      void loadRoom()
+      void loadMessages()
+    }, 10000)
+    const clock = setInterval(() => tick((n) => n + 1), 1000)
+    return () => {
+      clearInterval(poll)
+      clearInterval(clock)
+      void supabase.removeChannel(channel)
+    }
+  }, [supabase, roomId, loadRoom, loadMessages])
+
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+  }, [messages.length])
+
+  // A short sound + notification when the ready check opens or the match starts.
+  useEffect(() => {
+    if (!room || room.status === lastStatus.current) return
+    const first = lastStatus.current === null
+    lastStatus.current = room.status
+    if (first && room.status !== "ready_check") return
+    if (room.status === "ready_check" || room.status === "playing") {
+      try {
+        const ctx = new AudioContext()
+        const osc = ctx.createOscillator()
+        osc.frequency.value = room.status === "ready_check" ? 880 : 660
+        osc.connect(ctx.destination)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.15)
+      } catch {
+        /* no audio */
+      }
+      if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
+        new Notification(room.status === "ready_check" ? "Match found: ready up!" : "Both ready: go play!", { body: room.game.name })
+      }
+    }
+  }, [room])
+
+  async function act(fn: string, args: Record<string, unknown>) {
+    setBusy(true)
+    setNote(null)
+    const { data, error } = await supabase.rpc(fn, args)
+    const r = data as { ok?: boolean; reason?: string } | null
+    if (error || r?.ok === false) setNote(reasonText(r?.reason))
+    await loadRoom()
+    await loadMessages()
+    setBusy(false)
+    return r
+  }
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault()
+    const body = text.trim()
+    if (!body) return
+    setText("")
+    await act("room_say", { p_room: roomId, p_body: body })
+  }
+
+  if (denied) {
+    return (
+      <div className="rounded-lg border p-6">
+        <p>This room is private to its two players.</p>
+        <Button asChild variant="link" className="px-0">
+          <Link href="/play">Back to the queue</Link>
+        </Button>
+      </div>
+    )
+  }
+  if (!room) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+
+  const me = room.players.find((p) => p.user_id === room.me)
+  const opp = room.players.find((p) => p.user_id !== room.me)
+  const seat1 = room.players.find((p) => p.seat === 1)
+  const secondsLeft = room.ready_deadline ? Math.max(0, Math.ceil((Date.parse(room.ready_deadline) - Date.now()) / 1000)) : 0
+  const ended = ["completed", "disputed", "ended", "cancelled"].includes(room.status)
+  const names = (id: string | null) => (id === null ? "MAJH" : room.players.find((p) => p.user_id === id)?.display_name ?? "Player")
+
+  async function copyOpp() {
+    if (!opp?.handle) return
+    await navigator.clipboard.writeText(opp.handle)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr,360px]">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{room.game.name}</Badge>
+          {room.format_label && <Badge variant="secondary">{room.format_label}</Badge>}
+          <Badge variant="outline">Casual · unranked · no prizes</Badge>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {room.players.map((p) => (
+            <div key={p.user_id} className={cn("rounded-lg border p-4", p.user_id === room.me && "border-primary/50")}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium">
+                  {p.display_name}
+                  {p.user_id === room.me && <span className="text-muted-foreground"> (you)</span>}
+                </span>
+                {room.status === "ready_check" && (
+                  <Badge variant={p.ready ? "default" : "outline"}>{p.ready ? "Ready" : "Not ready"}</Badge>
+                )}
+                {room.status === "playing" && p.reported && <Badge variant="secondary">Reported</Badge>}
+                {p.left && <Badge variant="outline">Left</Badge>}
+              </div>
+              <div className="mt-2 text-sm text-muted-foreground">
+                {room.game.handle_label}:{" "}
+                <span className="font-mono text-foreground">{p.handle ?? "shown when both are ready"}</span>
+                {p.platform && <> · {p.platform}</>}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {room.status === "ready_check" && (
+          <div className="space-y-3 rounded-lg border border-primary/50 p-5">
+            <p className="text-lg font-semibold">Match found! Ready up: {secondsLeft}s</p>
+            <div className="flex gap-2">
+              <Button size="lg" onClick={() => act("room_ready", { p_room: roomId })} disabled={busy || me?.ready}>
+                {me?.ready ? "Waiting for opponent…" : "Ready"}
+              </Button>
+              <Button variant="outline" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
+                Decline
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {room.status === "playing" && (
+          <div className="space-y-4 rounded-lg border p-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <Swords className="h-5 w-5 text-primary" />
+              <span className="font-semibold">Your opponent&apos;s {room.game.handle_label}:</span>
+              <span className="font-mono text-lg">{opp?.handle}</span>
+              <Button size="sm" variant="outline" onClick={copyOpp}>
+                {copied ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
+                {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {HOW_TO[room.game.join_method](seat1?.user_id === room.me ? "You" : seat1?.display_name ?? "Player 1")}
+            </p>
+            {room.game.handle_help && <p className="text-xs text-muted-foreground">{room.game.handle_help}</p>}
+            <div className="space-y-2">
+              <p className="text-sm font-medium">{me?.reported ? `You reported: ${me.report}. Waiting for your opponent.` : "When you're done, report the result:"}</p>
+              <div className="flex flex-wrap gap-2">
+                {(["win", "loss", "draw"] as const).map((r) => (
+                  <Button key={r} variant={me?.report === r ? "default" : "outline"} onClick={() => act("room_report", { p_room: roomId, p_result: r })} disabled={busy}>
+                    {r === "win" ? "I won" : r === "loss" ? "I lost" : "Draw"}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {ended && (
+          <div className="space-y-3 rounded-lg border p-5">
+            <p className="flex items-center gap-2 text-lg font-semibold">
+              <Trophy className="h-5 w-5 text-primary" />
+              {room.status === "completed"
+                ? room.is_draw
+                  ? "Draw."
+                  : room.winner_id === room.me
+                    ? "You won. GG!"
+                    : `${names(room.winner_id)} won. GG!`
+                : room.status === "disputed"
+                  ? "The two results disagree, so this match is marked disputed (unranked, nothing else changes)."
+                  : room.end_reason === "ready_check_missed"
+                    ? "The ready check was missed."
+                    : "This match ended without a result."}
+            </p>
+            <Button asChild>
+              <Link href={`/play/${room.game.slug}`}>Queue again</Link>
+            </Button>
+          </div>
+        )}
+
+        {note && <p className="text-sm text-muted-foreground">{note}</p>}
+
+        <div className="flex flex-wrap gap-2 border-t pt-4">
+          {!ended && room.status !== "ready_check" && (
+            <Button variant="ghost" size="sm" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
+              <LogOut className="mr-1 h-4 w-4" /> Leave room
+            </Button>
+          )}
+          {opp &&
+            (confirmBlock ? (
+              <span className="flex flex-wrap items-center gap-2 text-sm">
+                Block {opp.display_name} and report to moderators?
+                {(["harassment", "hate_speech", "spam", "other"] as const).map((reason) => (
+                  <Button
+                    key={reason}
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      await act("player_block", { p_user: opp.user_id, p_report_reason: reason, p_message: null, p_room: roomId })
+                      setConfirmBlock(false)
+                      setNote(`${opp.display_name} is blocked and reported. You won't be matched again.`)
+                    }}
+                  >
+                    {reason.replace("_", " ")}
+                  </Button>
+                ))}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    await act("player_block", { p_user: opp.user_id, p_report_reason: null, p_message: null, p_room: roomId })
+                    setConfirmBlock(false)
+                    setNote(`${opp.display_name} is blocked. You won't be matched again.`)
+                  }}
+                >
+                  Just block
+                </Button>
+              </span>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => setConfirmBlock(true)}>
+                <ShieldBan className="mr-1 h-4 w-4" /> Block or report
+                <Flag className="ml-1 h-3.5 w-3.5" />
+              </Button>
+            ))}
+        </div>
+      </div>
+
+      <div className="flex h-[480px] flex-col rounded-lg border">
+        <div className="border-b px-4 py-2 text-sm font-medium">Room chat</div>
+        <div className="flex-1 space-y-2 overflow-y-auto p-3 text-sm">
+          {messages.map((m) => (
+            <div key={m.id} className={cn(m.user_id === null && "text-muted-foreground italic")}>
+              {m.user_id !== null && <span className="font-medium">{names(m.user_id)}: </span>}
+              {m.body}
+            </div>
+          ))}
+          <div ref={chatEnd} />
+        </div>
+        <form onSubmit={send} className="flex gap-2 border-t p-2">
+          <Input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={ended ? "This room is closed" : "Message your opponent"}
+            maxLength={500}
+            disabled={ended && room.status !== "disputed"}
+          />
+          <Button type="submit" size="icon" disabled={!text.trim() || (ended && room.status !== "disputed")} aria-label="Send">
+            <Send className="h-4 w-4" />
+          </Button>
+        </form>
+      </div>
+    </div>
+  )
+}

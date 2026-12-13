@@ -1,14 +1,18 @@
 import Link from "next/link"
 import { Logo } from "@/components/logo"
 import { SignUpForm } from "@/components/auth/sign-up-form"
+import { SocialSignIn } from "@/components/auth/social-sign-in"
+import { enabledProviders } from "@/lib/auth/providers"
 
 export const metadata = { title: "Sign Up" }
 
 export default async function SignUpPage(props: {
-  searchParams: Promise<{ error?: string }>
+  searchParams: Promise<{ error?: string; next?: string }>
 }) {
   const searchParams = await props.searchParams
   const error = searchParams.error
+  const next = searchParams.next?.startsWith("/") && !searchParams.next.startsWith("//") ? searchParams.next : undefined
+  const providers = await enabledProviders()
 
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-background px-4 py-12">
@@ -30,7 +34,8 @@ export default async function SignUpPage(props: {
           </div>
         )}
 
-        <SignUpForm />
+        <SocialSignIn discord={providers.discord} next={next} />
+        <SignUpForm next={next} />
 
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}

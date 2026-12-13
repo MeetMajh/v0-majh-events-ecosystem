@@ -6,6 +6,12 @@ import { createClient } from "@/lib/supabase/server"
 
 import { siteUrl } from "@/lib/site-url"
 
+/** A same-site path to return to after signing in (e.g. /play/mtg-arena), else null. */
+function safeNext(formData: FormData): string | null {
+  const n = formData.get("next")
+  return typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : null
+}
+
 /** The Turnstile answer from the form (components/auth/turnstile.tsx), if the check is on. */
 function captchaToken(formData: FormData): string | undefined {
   const t = formData.get("cf-turnstile-response")
@@ -21,12 +27,13 @@ export async function login(formData: FormData) {
 
   const { error } = await supabase.auth.signInWithPassword({ ...data, options: { captchaToken: captchaToken(formData) } })
 
+  const next = safeNext(formData)
   if (error) {
-    redirect(`/auth/login?error=${encodeURIComponent(error.message)}`)
+    redirect(`/auth/login?error=${encodeURIComponent(error.message)}${next ? `&next=${encodeURIComponent(next)}` : ""}`)
   }
 
   revalidatePath("/", "layout")
-  redirect("/dashboard")
+  redirect(next ?? "/dashboard")
 }
 
 export async function signUp(formData: FormData) {
@@ -54,7 +61,7 @@ export async function signUp(formData: FormData) {
       captchaToken: captchaToken(formData),
       emailRedirectTo:
         process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ||
-        `${siteUrl()}/dashboard`,
+        `${siteUrl()}/auth/callback?next=${encodeURIComponent(safeNext(formData) ?? "/dashboard")}`,
       data: {
         first_name: firstName,
         last_name: lastName,
