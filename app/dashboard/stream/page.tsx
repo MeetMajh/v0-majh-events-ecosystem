@@ -253,10 +253,17 @@ export default function GoLivePage() {
     if (!stream) return
     
     try {
-      await regenerateStreamKey(stream.id)
+      const result = (await regenerateStreamKey(stream.id)) as { error?: string } | undefined
+      if (result?.error) {
+        toast.error(result.error)
+        return
+      }
+      toast.success("New stream key made. The old key no longer works; paste the new one into OBS.")
+      setShowStreamKey(true)
       mutate()
     } catch (err) {
       console.error("Error regenerating key:", err)
+      toast.error("Could not reset the key. Please try again.")
     }
   }
 
