@@ -14,13 +14,19 @@ export async function GET(request: NextRequest) {
   const { data } = await createAdminClient().rpc("production_program", { p_tournament: t, p_key: key })
   const prog = data as { ok: boolean; reason?: string; room_name?: string | null; feature_match_id?: string | null; technical_difficulties?: boolean } | null
   if (!prog?.ok) return NextResponse.json({ ok: false, reason: prog?.reason ?? "refused" }, { status: 403 })
+  // seats: player 1 on the left, player 2 on the right (same as the scoreboard)
+  let seats: (string | null)[] = [null, null]
+  if (prog.feature_match_id) {
+    const { data: m } = await createAdminClient().from("tournament_matches").select("player1_id, player2_id").eq("id", prog.feature_match_id).maybeSingle()
+    seats = [m?.player1_id ?? null, m?.player2_id ?? null]
+  }
   const url = process.env.NEXT_PUBLIC_LIVEKIT_URL
   const apiKey = process.env.LIVEKIT_API_KEY
   const secret = process.env.LIVEKIT_API_SECRET
   if (!prog.room_name || !url || !apiKey || !secret) {
-    return NextResponse.json({ ok: true, room: null, featureMatchId: prog.feature_match_id ?? null, slate: !!prog.technical_difficulties })
+    return NextResponse.json({ ok: true, room: null, featureMatchId: prog.feature_match_id ?? null, seats, slate: !!prog.technical_difficulties })
   }
   const token = new AccessToken(apiKey, secret, { identity: `program-${t}`, name: "MAJH Broadcast", ttl: "8h" })
   token.addGrant({ room: prog.room_name, roomJoin: true, canPublish: false, canPublishData: false, canSubscribe: true, hidden: true })
-  return NextResponse.json({ ok: true, room: prog.room_name, token: await token.toJwt(), url, featureMatchId: prog.feature_match_id, slate: !!prog.technical_difficulties })
+  return NextResponse.json({ ok: true, room: prog.room_name, token: await token.toJwt(), url, featureMatchId: prog.feature_match_id, seats, slate: !!prog.technical_difficulties })
 }

@@ -14,7 +14,7 @@ import { BroadcastStateLayer, useBroadcastState } from "@/components/overlay/bro
   It signs in with the production key in its address; the key only lets it watch.
 */
 
-type Pass = { ok: boolean; room?: string | null; token?: string; url?: string; featureMatchId?: string | null; reason?: string }
+type Pass = { ok: boolean; room?: string | null; token?: string; url?: string; featureMatchId?: string | null; seats?: (string | null)[]; reason?: string }
 
 function Program() {
   const { id } = useParams<{ id: string }>()
@@ -34,7 +34,7 @@ function Program() {
       <BroadcastStateLayer tournament={id} />
       {pass?.ok && pass.room && pass.token && pass.url ? (
         <LiveKitRoom key={pass.room} token={pass.token} serverUrl={pass.url} connect audio={false} video={false} style={{ width: "100%", height: "100%" }}>
-          <ProgramStage />
+          <ProgramStage seats={pass.seats ?? []} />
           <RoomAudioRenderer />
         </LiveKitRoom>
       ) : (
@@ -67,14 +67,24 @@ function Tile({ track, style }: { track?: TrackReferenceOrPlaceholder; style: Re
   )
 }
 
-function ProgramStage() {
+function ProgramStage({ seats }: { seats: (string | null)[] }) {
   const screens = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: true })
   const cams = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }], { onlySubscribed: true })
-  // seat order: keep each player on the same side (sorted by identity)
-  const byId = (a: TrackReferenceOrPlaceholder, b: TrackReferenceOrPlaceholder) => a.participant.identity.localeCompare(b.participant.identity)
-  const s = [...screens].sort(byId)
-  const c = [...cams].sort(byId)
-  if (s.length === 0) {
+  // player 1 left, player 2 right, matching the scoreboard; anyone else after them
+  const seatOf = (t: TrackReferenceOrPlaceholder) => {
+    const i = seats.indexOf(t.participant.identity)
+    return i === -1 ? 9 : i
+  }
+  const bySeat = (list: TrackReferenceOrPlaceholder[]) => {
+    const out: (TrackReferenceOrPlaceholder | undefined)[] = [undefined, undefined]
+    const rest: TrackReferenceOrPlaceholder[] = []
+    for (const t of list) { const i = seatOf(t); if (i < 2 && !out[i]) out[i] = t; else rest.push(t) }
+    for (const t of rest) { const free = out.findIndex((x) => !x); if (free === -1) break; out[free] = t }
+    return out
+  }
+  const s = bySeat(screens)
+  const c = bySeat(cams)
+  if (!s[0] && !s[1]) {
     // no game screens yet: the cameras fill the stage
     return (
       <>
