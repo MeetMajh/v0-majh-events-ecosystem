@@ -2205,110 +2205,14 @@ export async function getTournamentMatches(tournamentId: string, roundId?: strin
 // ═══════════════════════════���═��════════════════════════════════════════════════
 
 // Point system for placements
-const PLACEMENT_POINTS: Record<number, number> = {
-  1: 100,
-  2: 75,
-  3: 50,
-  4: 35,
-  5: 25,
-  6: 20,
-  7: 15,
-  8: 10,
-}
-
-function getPlacementPoints(placement: number, totalPlayers: number): number {
-  if (PLACEMENT_POINTS[placement]) return PLACEMENT_POINTS[placement]
-  if (placement <= 12) return 8
-  if (placement <= 16) return 5
-  if (placement <= 32) return 3
-  return 1 // Participation points
-}
-
 export async function awardTournamentResults(tournamentId: string) {
   const supabase = await createClient()
-
-  // Get tournament info
-  const { data: tournament } = await supabase
-    .from("tournaments")
-    .select("id, name, game_id, games(name, slug)")
-    .eq("id", tournamentId)
-    .single()
-
-  if (!tournament) return { error: "Tournament not found" }
-
-  // Get final standings
-  const { data: allStats, error: statsError } = await supabase
-    .from("tournament_player_stats")
-    .select("*, profiles(id, first_name, last_name)")
-    .eq("tournament_id", tournamentId)
-    .order("standing")
-
-  if (statsError) {
-    return { error: `Failed to get standings: ${statsError.message}` }
-  }
-
-  if (!allStats || allStats.length === 0) return { error: "No standings found" }
-
-  const totalPlayers = allStats.length
-
-  // Award points to each player
-  for (const stat of allStats) {
-    const placement = stat.standing ?? 999
-    const points = getPlacementPoints(placement, totalPlayers)
-
-    // Create tournament result record
-    await supabase.from("tournament_results").upsert({
-      tournament_id: tournamentId,
-      user_id: stat.player_id,
-      placement,
-      ranking_points_awarded: points,
-      match_wins: stat.match_wins ?? 0,
-      match_losses: stat.match_losses ?? 0,
-      match_draws: stat.match_draws ?? 0,
-      game_wins: stat.game_wins ?? 0,
-      game_losses: stat.game_losses ?? 0,
-      game_draws: stat.game_draws ?? 0,
-    }, { onConflict: "tournament_id,user_id" })
-
-    // Update or create leaderboard entry
-    const { data: existing } = await supabase
-      .from("leaderboard_entries")
-      .select("*")
-      .eq("user_id", stat.player_id)
-      .eq("game_id", tournament.game_id)
-      .single()
-
-    if (existing) {
-      await supabase.from("leaderboard_entries").update({
-        ranking_points: (existing.ranking_points ?? 0) + points,
-        total_wins: (existing.total_wins ?? 0) + (stat.match_wins ?? 0),
-        total_losses: (existing.total_losses ?? 0) + (stat.match_losses ?? 0),
-        total_draws: (existing.total_draws ?? 0) + (stat.match_draws ?? 0),
-        tournaments_played: (existing.tournaments_played ?? 0) + 1,
-        tournaments_won: placement === 1 ? (existing.tournaments_won ?? 0) + 1 : (existing.tournaments_won ?? 0),
-        best_placement: existing.best_placement ? Math.min(existing.best_placement, placement) : placement,
-        updated_at: new Date().toISOString(),
-      }).eq("id", existing.id)
-    } else {
-      await supabase.from("leaderboard_entries").insert({
-        user_id: stat.player_id,
-        game_id: tournament.game_id,
-        ranking_points: points,
-        total_wins: stat.match_wins ?? 0,
-        total_losses: stat.match_losses ?? 0,
-        total_draws: stat.match_draws ?? 0,
-        tournaments_played: 1,
-        tournaments_won: placement === 1 ? 1 : 0,
-        best_placement: placement,
-      })
-    }
-
-    // Note: career_wins/losses/tournaments columns don't exist in profiles table yet
-    // Skip career stats update until migration is applied
-  }
-
+  const { data, error } = await supabase.rpc("tournament_finalize_results", { p_tournament: tournamentId })
+  if (error) return { error: error.message }
+  const r = data as { ok: boolean; players?: number; reason?: string }
+  if (!r?.ok) return { error: r?.reason === "no_phase" ? "This tournament has no rounds to rank." : "Could not record results" }
   revalidatePath("/esports/leaderboards")
-  return { success: true, playersAwarded: allStats.length }
+  return { success: true, playersAwarded: r.players ?? 0 }
 }
 
 export async function getGameLeaderboard(gameId: string, limit = 50) {
