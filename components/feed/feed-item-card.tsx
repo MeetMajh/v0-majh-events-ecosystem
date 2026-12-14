@@ -345,14 +345,11 @@ function VodRenderer({
 
   return (
     <div className="relative h-full w-full bg-black">
-      <video
-        ref={videoRef}
-        src={item.media_url}
-        poster={item.thumbnail_url}
-        playsInline
-        muted={isMuted}
-        className="h-full w-full object-cover"
-      />
+      {isActive ? (
+        <MediaPlayer ref={videoRef} media={item} autoPlay muted={isMuted} controls className="h-full w-full pt-20 pb-40" />
+      ) : (
+        item.thumbnail_url && <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover" />
+      )}
 
       {/* VOD badge */}
       <div className="absolute top-4 left-4">

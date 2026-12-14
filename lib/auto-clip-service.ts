@@ -301,13 +301,13 @@ export async function publishClipFromJob(job: ClipJob): Promise<ClipGenerationRe
   
   // Get match info for metadata
   const { data: match } = await supabase
-    .from("matches")
+    .from("tournament_matches")
     .select(`
       id,
-      game_id,
       tournament_id,
-      player1:players!matches_player1_id_fkey(id, display_name),
-      player2:players!matches_player2_id_fkey(id, display_name)
+      tournament:tournaments(game_id),
+      player1:profiles!tournament_matches_player1_id_fkey(id, display_name),
+      player2:profiles!tournament_matches_player2_id_fkey(id, display_name)
     `)
     .eq("id", job.match_id)
     .single()
@@ -347,7 +347,7 @@ export async function publishClipFromJob(job: ClipJob): Promise<ClipGenerationRe
       is_highlight: true,
       auto_generated: true,
       match_id: job.match_id,
-      game_id: match?.game_id,
+      game_id: one(match?.tournament)?.game_id,
       tournament_id: match?.tournament_id,
       highlight_type: job.highlight_type,
       highlight_score: job.highlight_score,

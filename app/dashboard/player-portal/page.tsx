@@ -125,8 +125,11 @@ export default async function PlayerPortalPage() {
 
   // Group by status
   const activeTournaments = tournaments.filter(t => t.status === "in_progress")
-  const upcomingTournaments = tournaments.filter(t => t.status === "registration" || t.status === "pending")
-  const pastTournaments = tournaments.filter(t => t.status === "completed" || t.status === "cancelled")
+  // A tournament whose start date has passed but that never started isn't "upcoming": it's listed with
+  // past events and labelled so (its organizer never ran it).
+  const startPassed = (t: { start_date?: string | null }) => !!t.start_date && new Date(t.start_date).getTime() < Date.now() - 24 * 3600 * 1000
+  const upcomingTournaments = tournaments.filter(t => (t.status === "registration" || t.status === "pending") && !startPassed(t))
+  const pastTournaments = tournaments.filter(t => t.status === "completed" || t.status === "cancelled" || ((t.status === "registration" || t.status === "pending") && startPassed(t)))
 
   return (
     <div className="space-y-8">
@@ -377,7 +380,7 @@ function TournamentCard({
               )}>
                 {variant === "active" && "Live"}
                 {variant === "upcoming" && "Upcoming"}
-                {variant === "past" && (tournament.status === "completed" ? "Ended" : "Cancelled")}
+                {variant === "past" && (tournament.status === "completed" ? "Ended" : tournament.status === "cancelled" ? "Cancelled" : "Never started")}
               </Badge>
               
               <Button size="sm" variant={variant === "active" ? "default" : "ghost"}>

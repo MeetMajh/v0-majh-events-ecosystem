@@ -11,26 +11,32 @@ export async function GET() {
 
   try {
     // Fetch live feature matches (actually streaming now)
-    const { data: liveMatches } = await supabase
-      .from("feature_matches")
+    // Live feature tables: tournament matches marked as the feature match whose broadcast is live
+    // (feature_matches/matches were never filled; their profile links don't exist).
+    const { data: featured } = await supabase
+      .from("tournament_matches")
       .select(`
-        id,
-        stream_url,
-        viewer_count,
-        started_at,
-        match:matches(
-          id,
-          round,
-          status,
-          tournament:tournaments(id, name, game_id),
-          player1:profiles!matches_player1_id_fkey(id, display_name, avatar_url),
-          player2:profiles!matches_player2_id_fkey(id, display_name, avatar_url)
-        ),
-        game:games(id, name, logo_url)
+        id, stream_url, viewer_count, timer_started_at,
+        round:tournament_rounds(round_number),
+        tournament:tournaments(id, name, game_id, games(id, name, icon_url)),
+        player1:profiles!tournament_matches_player1_id_fkey(id, display_name, avatar_url),
+        player2:profiles!tournament_matches_player2_id_fkey(id, display_name, avatar_url)
       `)
-      .eq("status", "live")
-      .order("viewer_count", { ascending: false })
+      .eq("is_feature_match", true)
+      .in("status", ["pending", "in_progress"])
       .limit(5)
+    const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null)
+    const liveMatches = (featured ?? []).map((m: any) => {
+      const t = one(m.tournament) as any
+      return {
+        id: m.id,
+        stream_url: m.stream_url,
+        viewer_count: m.viewer_count ?? 0,
+        started_at: m.timer_started_at,
+        match: { id: m.id, round: one(m.round)?.round_number ? `Round ${one(m.round)?.round_number}` : null, status: "live", tournament: t, player1: one(m.player1), player2: one(m.player2) },
+        game: t ? one(t.games) : null,
+      }
+    })
 
     // Fetch upcoming tournaments (starting within 24 hours)
     const now = new Date()

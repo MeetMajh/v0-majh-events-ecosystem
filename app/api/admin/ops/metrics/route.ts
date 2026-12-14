@@ -41,9 +41,9 @@ export async function GET() {
       supabase.from("profiles").select("id", { count: "exact", head: true }),
       
       // Live matches
-      supabase.from("matches")
-        .select("id, tournament:tournaments(name), player1_score, player2_score, player1:players!matches_player1_id_fkey(gamertag), player2:players!matches_player2_id_fkey(gamertag)")
-        .eq("status", "in_progress"),
+      supabase.from("tournament_matches")
+        .select("id, tournament:tournaments(name), player1_score:player1_wins, player2_score:player2_wins, player1:profiles!tournament_matches_player1_id_fkey(gamertag:display_name), player2:profiles!tournament_matches_player2_id_fkey(gamertag:display_name)")
+        .in("status", ["in_progress", "player1_reported", "player2_reported"]),
       
       // Active streams
       supabase.from("user_streams")

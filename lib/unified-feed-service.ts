@@ -256,26 +256,35 @@ async function fetchLiveMatches(
   supabase: any,
   options: { gameFilter?: string; avoidGames: string[] }
 ) {
-  let query = supabase
-    .from("matches")
+  // The feature tables being broadcast: tournament matches marked as the feature match (D-035 / migration 155).
+  // ("matches"/"feature_matches" were never filled and their team links don't exist.)
+  const query = supabase
+    .from("tournament_matches")
     .select(`
-      id,
-      round,
-      status,
-      scheduled_time,
-      team_1:teams!matches_team_1_id_fkey(id, name, logo_url),
-      team_2:teams!matches_team_2_id_fkey(id, name, logo_url),
-      tournament:tournaments!matches_tournament_id_fkey(
-        id, name, logo_url, game_id,
-        games!tournaments_game_id_fkey(id, name, logo_url)
-      ),
-      feature_matches(stream_url, thumbnail_url, viewer_count)
+      id, status, stream_url, viewer_count,
+      round:tournament_rounds(round_number),
+      player1:profiles!tournament_matches_player1_id_fkey(id, display_name, avatar_url),
+      player2:profiles!tournament_matches_player2_id_fkey(id, display_name, avatar_url),
+      tournament:tournaments(id, name, slug, game_id, games(id, name, icon_url))
     `)
-    .eq("status", "in_progress")
+    .eq("is_feature_match", true)
+    .in("status", ["pending", "in_progress"])
 
   const { data } = await query
-  
-  let matches = data || []
+  const one = (v: any) => (Array.isArray(v) ? v[0] ?? null : v ?? null)
+  let matches = (data || []).map((m: any) => {
+    const t = one(m.tournament)
+    return {
+      id: m.id,
+      round: one(m.round)?.round_number ?? "",
+      status: m.status,
+      scheduled_time: null,
+      team_1: { name: one(m.player1)?.display_name ?? "Player 1", logo_url: one(m.player1)?.avatar_url },
+      team_2: { name: one(m.player2)?.display_name ?? "Player 2", logo_url: one(m.player2)?.avatar_url },
+      tournament: t ? { ...t, logo_url: null, games: t.games ? { ...one(t.games), logo_url: one(t.games)?.icon_url } : null } : null,
+      feature_matches: [{ stream_url: m.stream_url, thumbnail_url: null, viewer_count: m.viewer_count ?? 0 }],
+    }
+  })
   
   // Filter by game
   if (options.gameFilter) {
@@ -293,39 +302,26 @@ async function fetchVods(
   supabase: any,
   options: { gameFilter?: string; limit: number; avoidGames: string[] }
 ) {
-  let query = supabase
-    .from("vod_archives")
-    .select(`
-      id,
-      title,
-      description,
-      stream_url,
-      thumbnail_url,
-      duration_minutes,
-      view_count,
-      created_at,
-      tournament:tournaments!vod_archives_tournament_id_fkey(
-        id, name, logo_url, game_id,
-        games!tournaments_game_id_fkey(id, name, logo_url)
-      )
-    `)
-    .eq("status", "available")
-    .order("created_at", { ascending: false })
+  // Replays of finished streams (user_streams with a Mux asset); vod_archives never existed.
+  const { data } = await supabase
+    .from("user_streams")
+    .select("id, title, description, mux_vod_playback_id, thumbnail_url, total_views, ended_at, created_at")
+    .eq("is_public", true)
+    .not("mux_vod_playback_id", "is", null)
+    .order("ended_at", { ascending: false })
     .limit(options.limit)
-
-  const { data } = await query
-  
-  let vods = data || []
-  
-  if (options.gameFilter) {
-    vods = vods.filter((v: any) => v.tournament?.game_id === options.gameFilter)
-  }
-  
-  if (options.avoidGames.length > 0) {
-    vods = vods.filter((v: any) => !options.avoidGames.includes(v.tournament?.game_id))
-  }
-
-  return vods
+  return (data || []).map((v: any) => ({
+    id: v.id,
+    title: v.title,
+    description: v.description,
+    stream_url: null,
+    embed_url: `https://player.mux.com/${v.mux_vod_playback_id}`,
+    thumbnail_url: v.thumbnail_url || `https://image.mux.com/${v.mux_vod_playback_id}/thumbnail.jpg`,
+    duration_minutes: null,
+    view_count: v.total_views || 0,
+    created_at: v.ended_at || v.created_at,
+    tournament: null,
+  }))
 }
 
 async function fetchUserPreferences(supabase: any, userId: string) {
@@ -413,6 +409,7 @@ function transformVod(vod: any): UnifiedFeedItem {
     title: vod.title || "Match VOD",
     description: vod.description,
     media_url: vod.stream_url,
+    embed_url: vod.embed_url || undefined,
     thumbnail_url: vod.thumbnail_url,
     duration_seconds: (vod.duration_minutes || 0) * 60,
     creator_id: undefined,

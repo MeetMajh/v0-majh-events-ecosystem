@@ -79,7 +79,7 @@ export async function getFlaggedContent(options?: {
       moderation_status,
       is_flagged,
       created_at,
-      profiles!player_media_user_id_fkey(
+      profiles!player_media_player_id_fkey(
         first_name,
         last_name,
         avatar_url,

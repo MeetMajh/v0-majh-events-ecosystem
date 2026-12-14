@@ -53,7 +53,7 @@ export async function getPlayerTournamentData(tournamentId: string) {
     .select(`
       *,
       games (name, slug, icon_url),
-      organizer:profiles!tournaments_organizer_id_fkey (first_name, last_name)
+      organizer:profiles!tournaments_created_by_fkey (first_name, last_name)
     `)
     .eq("id", tournamentId)
     .single()

@@ -528,8 +528,7 @@ export async function getPayoutHistory(options?: { tournamentId?: string; player
     .from("tournament_payouts")
     .select(`
       *,
-      tournaments(id, name, slug),
-      profiles!tournament_payouts_player_id_fkey(id, first_name, last_name, avatar_url)
+      tournaments(id, name, slug)
     `)
     .order("created_at", { ascending: false })
 
@@ -538,15 +537,20 @@ export async function getPayoutHistory(options?: { tournamentId?: string; player
   }
 
   if (options?.playerId) {
-    query = query.eq("player_id", options.playerId)
+    query = query.eq("user_id", options.playerId)
   } else {
     // Show only user's own payouts unless they're staff
     const isStaff = await isManagerOrAbove()
     if (!isStaff) {
-      query = query.eq("player_id", user.id)
+      query = query.eq("user_id", user.id)
     }
   }
 
   const { data } = await query
-  return data ?? []
+  const rows = data ?? []
+  const ids = [...new Set(rows.map((r: { user_id: string }) => r.user_id))]
+  const { data: people } = ids.length
+    ? await supabase.from("profiles").select("id, first_name, last_name, avatar_url").in("id", ids)
+    : { data: [] as { id: string; first_name: string | null; last_name: string | null; avatar_url: string | null }[] }
+  return rows.map((r: { user_id: string }) => ({ ...r, profiles: (people ?? []).find((p) => p.id === r.user_id) ?? null }))
 }

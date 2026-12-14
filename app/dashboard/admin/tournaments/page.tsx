@@ -51,7 +51,7 @@ export default async function TournamentAdminPage({
       id, name, slug, status, format, start_date, end_date,
       entry_fee_cents, max_participants, created_at,
       games(name, slug),
-      profiles!tournaments_organizer_id_fkey(id, first_name, last_name, avatar_url),
+      profiles!tournaments_created_by_fkey(id, first_name, last_name, avatar_url),
       tournament_registrations(count)
     `)
     .order("created_at", { ascending: false })
