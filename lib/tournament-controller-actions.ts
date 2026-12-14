@@ -308,6 +308,9 @@ export async function createSwissRound(tournamentId: string, phaseId: string) {
       }
     }
 
+    // Byes count as wins: rebuild standings from the confirmed matches (migration 142).
+    await supabase.rpc("tournament_refresh_standings", { p_tournament: tournamentId, p_phase: phaseId })
+
     // Create announcement using admin client to bypass RLS
     const adminClient = createAdminClient()
     const { error: annError } = await adminClient.from("tournament_announcements").insert({
@@ -540,9 +543,15 @@ export async function completeRound(roundId: string) {
 
 // ── Match Result Reporting ──
 
+/*
+  Reporting goes through the referee (migration 142, public.tournament_report_result): each player's full
+  claim is kept; equal claims confirm, different claims dispute; an organizer's report is final. Standings
+  are rebuilt from confirmed matches in the same transaction. `reportingPlayerId` is kept for callers;
+  the database uses the signed-in user.
+*/
 export async function reportMatchResult(
   matchId: string,
-  reportingPlayerId: string,
+  _reportingPlayerId: string,
   player1Wins: number,
   player2Wins: number,
   draws: number = 0
@@ -551,387 +560,38 @@ export async function reportMatchResult(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }
 
-  const { data: match } = await supabase
-    .from("tournament_matches")
-    .select("*, tournament_rounds(phase_id, tournament_phases(win_points, draw_points, loss_points))")
-    .eq("id", matchId)
-    .single()
-
-  if (!match) return { error: "Match not found" }
-
-  // Check if reporting player is in this match (player_id from registrations)
-  const isPlayer1 = match.player1_id === reportingPlayerId || match.player1_id === user.id
-  const isPlayer2 = match.player2_id === reportingPlayerId || match.player2_id === user.id
-  const isPlayer = isPlayer1 || isPlayer2
-  
-  // Check if TO
-  const auth = await requireTournamentOrganizer(match.tournament_id)
-  const isTO = !("error" in auth)
-
-  if (!isPlayer && !isTO) {
-    return { error: "Not authorized to report this match" }
-  }
-
-  // Determine winner
-  let winnerId: string | null = null
-  if (player1Wins > player2Wins) {
-    winnerId = match.player1_id
-  } else if (player2Wins > player1Wins) {
-    winnerId = match.player2_id
-  }
-  // If equal and no draws, it's a draw match
-
-  // Update match based on who is reporting
-  const now = new Date().toISOString()
-  const updates: Record<string, unknown> = {
-    updated_at: now,
-  }
-
-  if (isTO) {
-    // TO confirms directly with final values
-    updates.status = "confirmed"
-    updates.confirmed_at = now
-    updates.confirmed_by = user.id
-    updates.player1_wins = player1Wins
-    updates.player2_wins = player2Wins
-    updates.draws = draws
-    updates.winner_id = winnerId
-    if (winnerId) {
-      updates.loser_id = winnerId === match.player1_id ? match.player2_id : match.player1_id
-    }
-  } else if (isPlayer1) {
-    // Player 1 is reporting - use reported_player1 columns
-    updates.reported_player1_wins = player1Wins
-    updates.reported_player1_draws = draws
-    updates.player1_reported_at = now
-    
-    if (match.status === "player2_reported") {
-      // Player 2 already reported - check if results match
-      // Player 1 reports: player1Wins (my wins), player2Wins (opponent wins)
-      // Player 2 reported: reported_player2_wins (their wins = my losses)
-      const p2ReportedTheirWins = match.reported_player2_wins ?? 0
-      const p2ReportedTheirDraws = match.reported_player2_draws ?? 0
-      
-      // Results match if: Player 1's claimed wins == Player 2's claimed losses
-      // and Player 1's claimed losses == Player 2's claimed wins
-      const resultsMatch = (player1Wins === (match.player2_wins ?? p2ReportedTheirWins) || 
-                           player1Wins === p2ReportedTheirWins) &&
-                          (player2Wins === p2ReportedTheirWins || p2ReportedTheirWins === player2Wins) &&
-                          draws === p2ReportedTheirDraws
-      
-      // Simpler check: both players agree on the same result
-      const p1ClaimsWin = player1Wins > player2Wins
-      const p2ClaimsWin = p2ReportedTheirWins > (match.reported_player1_wins ?? player1Wins)
-      const bothClaimDraw = player1Wins === player2Wins && p2ReportedTheirWins === player1Wins
-      
-      if (p1ClaimsWin === p2ClaimsWin || bothClaimDraw || resultsMatch) {
-        // Results agree - confirm
-        updates.status = "confirmed"
-        updates.confirmed_at = now
-        updates.player1_wins = player1Wins
-        updates.player2_wins = player2Wins
-        updates.draws = draws
-        updates.winner_id = winnerId
-        if (winnerId) {
-          updates.loser_id = winnerId === match.player1_id ? match.player2_id : match.player1_id
-        }
-      } else {
-        // Results disagree - mark as disputed
-        updates.status = "disputed"
-        updates.dispute_reason = `Result mismatch: Player 1 reports ${player1Wins}-${player2Wins}, Player 2 reported ${p2ReportedTheirWins} wins`
-      }
-    } else {
-      updates.status = "player1_reported"
-    }
-  } else if (isPlayer2) {
-    // Player 2 is reporting - use reported_player2 columns
-    updates.reported_player2_wins = player2Wins
-    updates.reported_player2_draws = draws
-    updates.player2_reported_at = now
-    
-    if (match.status === "player1_reported") {
-      // Player 1 already reported - check if results match
-      const p1ReportedTheirWins = match.reported_player1_wins ?? 0
-      const p1ReportedTheirDraws = match.reported_player1_draws ?? 0
-      
-      // Results match if both players agree on who won
-      const p1ClaimsWin = p1ReportedTheirWins > (match.reported_player2_wins ?? player2Wins)
-      const p2ClaimsWin = player2Wins > player1Wins
-      const bothClaimDraw = p1ReportedTheirWins === player2Wins && player1Wins === player2Wins
-      
-      // Check if reported results are consistent
-      const resultsMatch = p1ReportedTheirWins === player1Wins && 
-                          draws === p1ReportedTheirDraws
-      
-      if ((!p1ClaimsWin && !p2ClaimsWin) || bothClaimDraw || resultsMatch) {
-        // Results agree - confirm
-        updates.status = "confirmed"
-        updates.confirmed_at = now
-        updates.player1_wins = player1Wins
-        updates.player2_wins = player2Wins
-        updates.draws = draws
-        updates.winner_id = winnerId
-        if (winnerId) {
-          updates.loser_id = winnerId === match.player1_id ? match.player2_id : match.player1_id
-        }
-      } else {
-        // Results disagree - mark as disputed
-        updates.status = "disputed"
-        updates.dispute_reason = `Result mismatch: Player 1 reported ${p1ReportedTheirWins} wins, Player 2 reports ${player2Wins}-${player1Wins}`
-      }
-    } else {
-      updates.status = "player2_reported"
-    }
-  }
-
-  const { error } = await supabase
-    .from("tournament_matches")
-    .update(updates)
-    .eq("id", matchId)
-
+  const { data, error } = await supabase.rpc("tournament_report_result", {
+    p_match: matchId,
+    p_p1_wins: player1Wins,
+    p_p2_wins: player2Wins,
+    p_draws: draws,
+  })
   if (error) return { error: error.message }
+  const r = data as { ok: boolean; status?: string; reason?: string }
+  if (!r?.ok) return { error: REPORT_REASONS[r?.reason ?? ""] ?? "Could not record the result" }
 
-  // If confirmed, update player stats
-  if (updates.status === "confirmed") {
-    try {
-      const phaseId = match.tournament_rounds?.phase_id
-      const winPoints = match.tournament_rounds?.tournament_phases?.win_points ?? 3
-      const drawPoints = match.tournament_rounds?.tournament_phases?.draw_points ?? 1
-      const lossPoints = match.tournament_rounds?.tournament_phases?.loss_points ?? 0
-
-      // Update player 1 stats - use RPC or manual check for existing record
-      if (match.player1_id && phaseId) {
-        const p1Won = winnerId === match.player1_id
-        const isDraw = winnerId === null && draws > 0
-        const p1Points = p1Won ? winPoints : (isDraw ? drawPoints : lossPoints)
-        
-        // Check if stats exist
-        const { data: existing1 } = await supabase
-          .from("tournament_player_stats")
-          .select("id, match_wins, match_losses, match_draws, game_wins, game_losses, game_draws, points")
-          .eq("tournament_id", match.tournament_id)
-          .eq("phase_id", phaseId)
-          .eq("player_id", match.player1_id)
-          .single()
-        
-        if (existing1) {
-          // Update existing
-          await supabase.from("tournament_player_stats").update({
-            match_wins: (existing1.match_wins || 0) + (p1Won ? 1 : 0),
-            match_losses: (existing1.match_losses || 0) + (!p1Won && !isDraw ? 1 : 0),
-            match_draws: (existing1.match_draws || 0) + (isDraw ? 1 : 0),
-            game_wins: (existing1.game_wins || 0) + player1Wins,
-            game_losses: (existing1.game_losses || 0) + player2Wins,
-            game_draws: (existing1.game_draws || 0) + draws,
-            points: (existing1.points || 0) + p1Points,
-          }).eq("id", existing1.id)
-        } else {
-          // Insert new
-          await supabase.from("tournament_player_stats").insert({
-            tournament_id: match.tournament_id,
-            phase_id: phaseId,
-            player_id: match.player1_id,
-            match_wins: p1Won ? 1 : 0,
-            match_losses: !p1Won && !isDraw ? 1 : 0,
-            match_draws: isDraw ? 1 : 0,
-            game_wins: player1Wins,
-            game_losses: player2Wins,
-            game_draws: draws,
-            points: p1Points,
-          })
-        }
-      }
-
-      // Update player 2 stats
-      if (match.player2_id && phaseId) {
-        const p2Won = winnerId === match.player2_id
-        const isDraw = winnerId === null && draws > 0
-        const p2Points = p2Won ? winPoints : (isDraw ? drawPoints : lossPoints)
-        
-        // Check if stats exist
-        const { data: existing2 } = await supabase
-          .from("tournament_player_stats")
-          .select("id, match_wins, match_losses, match_draws, game_wins, game_losses, game_draws, points")
-          .eq("tournament_id", match.tournament_id)
-          .eq("phase_id", phaseId)
-          .eq("player_id", match.player2_id)
-          .single()
-        
-        if (existing2) {
-          // Update existing
-          await supabase.from("tournament_player_stats").update({
-            match_wins: (existing2.match_wins || 0) + (p2Won ? 1 : 0),
-            match_losses: (existing2.match_losses || 0) + (!p2Won && !isDraw ? 1 : 0),
-            match_draws: (existing2.match_draws || 0) + (isDraw ? 1 : 0),
-            game_wins: (existing2.game_wins || 0) + player2Wins,
-            game_losses: (existing2.game_losses || 0) + player1Wins,
-            game_draws: (existing2.game_draws || 0) + draws,
-            points: (existing2.points || 0) + p2Points,
-          }).eq("id", existing2.id)
-        } else {
-          // Insert new
-          await supabase.from("tournament_player_stats").insert({
-            tournament_id: match.tournament_id,
-            phase_id: phaseId,
-            player_id: match.player2_id,
-            match_wins: p2Won ? 1 : 0,
-            match_losses: !p2Won && !isDraw ? 1 : 0,
-            match_draws: isDraw ? 1 : 0,
-            game_wins: player2Wins,
-            game_losses: player1Wins,
-            game_draws: draws,
-            points: p2Points,
-          })
-        }
-      }
-    } catch (statsErr) {
-      console.error("Error updating player stats:", statsErr)
-      // Don't fail the match report just because stats update failed
-    }
-  }
-
-  revalidatePath(`/dashboard/tournaments/${match.tournament_id}`)
+  const { data: match } = await supabase.from("tournament_matches").select("tournament_id").eq("id", matchId).single()
+  if (match) revalidatePath(`/dashboard/tournaments/${match.tournament_id}`)
   revalidatePath(`/esports/tournaments`)
-  return { success: true }
+  return { success: true, status: r.status }
 }
 
-// ── Tiebreaker Calculations ──
+const REPORT_REASONS: Record<string, string> = {
+  bad_score: "That score isn't valid.",
+  not_found: "Match not found.",
+  bye: "A bye needs no result.",
+  already_confirmed: "This result is already confirmed.",
+  disputed_wait_for_organizer: "The two reports differ: an organizer will decide.",
+  round_not_active: "Results can be reported once the round has started.",
+}
 
+/* Standings are rebuilt from confirmed matches by the database (migration 142), never incremented. */
 export async function recalculateStandings(tournamentId: string, phaseId: string) {
-  try {
-    const supabase = await createClient()
-
-    // Get all player stats (no join - we don't need profiles for tiebreaker calculation)
-    const { data: allStats, error: statsError } = await supabase
-      .from("tournament_player_stats")
-      .select("*")
-      .eq("tournament_id", tournamentId)
-      .eq("phase_id", phaseId)
-
-    if (statsError) {
-      console.error("Error fetching player stats for recalculation:", statsError)
-      return
-    }
-    
-    if (!allStats || allStats.length === 0) return
-
-    // Get all confirmed matches
-    const { data: matches } = await supabase
-      .from("tournament_matches")
-      .select("*")
-      .eq("tournament_id", tournamentId)
-      .eq("status", "confirmed")
-
-    // Build opponent map
-    const opponentMap = new Map<string, string[]>()
-    for (const match of matches ?? []) {
-      if (match.player1_id && match.player2_id) {
-        const p1Opponents = opponentMap.get(match.player1_id) ?? []
-        p1Opponents.push(match.player2_id)
-        opponentMap.set(match.player1_id, p1Opponents)
-
-        const p2Opponents = opponentMap.get(match.player2_id) ?? []
-        p2Opponents.push(match.player1_id)
-        opponentMap.set(match.player2_id, p2Opponents)
-      }
-    }
-
-    // Calculate tiebreakers for each player
-    const playerStatsMap = new Map<string, typeof allStats[0]>()
-    for (const stat of allStats) {
-      playerStatsMap.set(stat.player_id, stat)
-    }
-
-    const standings: Array<{
-      playerId: string
-      points: number
-      omw: number
-      gw: number
-      ogw: number
-    }> = []
-
-    for (const stat of allStats) {
-      const opponents = opponentMap.get(stat.player_id) ?? []
-      
-      // OMW% - Opponent Match Win Percentage (min 33%)
-      let omwSum = 0
-      let omwCount = 0
-      for (const oppId of opponents) {
-        const oppStats = playerStatsMap.get(oppId)
-        if (oppStats) {
-          const oppMatches = oppStats.match_wins + oppStats.match_losses + oppStats.match_draws
-          if (oppMatches > 0) {
-            const oppMwp = oppStats.match_wins / oppMatches
-            omwSum += Math.max(0.33, oppMwp)
-            omwCount++
-          }
-        }
-      }
-      const omw = omwCount > 0 ? (omwSum / omwCount) * 100 : 33
-
-      // GW% - Game Win Percentage (min 33%)
-      const totalGames = stat.game_wins + stat.game_losses + stat.game_draws
-      const gw = totalGames > 0 
-        ? Math.max(33, (stat.game_wins / totalGames) * 100)
-        : 33
-
-      // OGW% - Opponent Game Win Percentage (min 33%)
-      let ogwSum = 0
-      let ogwCount = 0
-      for (const oppId of opponents) {
-        const oppStats = playerStatsMap.get(oppId)
-        if (oppStats) {
-          const oppGames = oppStats.game_wins + oppStats.game_losses + oppStats.game_draws
-          if (oppGames > 0) {
-            const oppGwp = oppStats.game_wins / oppGames
-            ogwSum += Math.max(0.33, oppGwp)
-            ogwCount++
-          }
-        }
-      }
-      const ogw = ogwCount > 0 ? (ogwSum / ogwCount) * 100 : 33
-
-      standings.push({
-        playerId: stat.player_id,
-        points: stat.points,
-        omw: Math.round(omw * 100) / 100,
-        gw: Math.round(gw * 100) / 100,
-        ogw: Math.round(ogw * 100) / 100,
-      })
-    }
-
-    // Sort by points, then OMW%, then GW%, then OGW%
-    standings.sort((a, b) => {
-      if (b.points !== a.points) return b.points - a.points
-      if (b.omw !== a.omw) return b.omw - a.omw
-      if (b.gw !== a.gw) return b.gw - a.gw
-      return b.ogw - a.ogw
-    })
-
-    // Update standings in database
-    for (let i = 0; i < standings.length; i++) {
-      const s = standings[i]
-      await supabase
-        .from("tournament_player_stats")
-        .update({
-          omw_percent: s.omw,
-          gw_percent: s.gw,
-          ogw_percent: s.ogw,
-          standing: i + 1,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("tournament_id", tournamentId)
-        .eq("phase_id", phaseId)
-        .eq("player_id", s.playerId)
-    }
-
-    revalidatePath(`/dashboard/tournaments/${tournamentId}`)
-  } catch (err) {
-    console.error("Error recalculating standings:", err)
-  }
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("tournament_refresh_standings", { p_tournament: tournamentId, p_phase: phaseId })
+  if (error) console.error("[standings] refresh failed:", error.message)
+  revalidatePath(`/dashboard/tournaments/${tournamentId}`)
 }
-
-// ── Player Management ──
 
 export async function dropPlayer(tournamentId: string, playerId: string, roundNumber?: number) {
   const auth = await requireTournamentOrganizer(tournamentId)
@@ -1123,7 +783,7 @@ export async function completeTournament(tournamentId: string) {
   // Update tournament status
   const { error } = await supabase
     .from("tournaments")
-    .update({ status: "complete" })
+    .update({ status: "completed" })
     .eq("id", tournamentId)
 
   if (error) return { error: error.message }
@@ -3028,6 +2688,7 @@ export async function deleteAnnouncement(announcementId: string) {
 // DISPUTE RESOLUTION
 // ==========================================
 
+/* An organizer's ruling on a disputed match, through the referee (final result + standings rebuild). */
 export async function resolveDispute(
   matchId: string,
   resolution: "player1" | "player2" | "custom",
@@ -3037,170 +2698,47 @@ export async function resolveDispute(
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  // Get match details
   const { data: match } = await supabase
     .from("tournament_matches")
-    .select("*, tournament_rounds(phase_id, tournament_phases(win_points, draw_points, loss_points))")
+    .select("tournament_id, status, p1_claim, p2_claim")
     .eq("id", matchId)
     .single()
-
   if (!match) return { error: "Match not found" }
   if (match.status !== "disputed") return { error: "Match is not disputed" }
 
-  // Verify TO authorization
   const auth = await requireTournamentOrganizer(match.tournament_id)
   if ("error" in auth) return { error: auth.error }
 
-  // Determine final result based on resolution type
-  let player1Wins: number
-  let player2Wins: number
-  let draws: number
+  type Claim = { p1_wins: number; p2_wins: number; draws: number } | null
+  const claim: Claim =
+    resolution === "player1" ? (match.p1_claim as Claim) : resolution === "player2" ? (match.p2_claim as Claim) : null
+  const result =
+    resolution === "custom" && customResult
+      ? customResult
+      : claim
+        ? { player1Wins: claim.p1_wins, player2Wins: claim.p2_wins, draws: claim.draws }
+        : null
+  if (!result) return { error: "That player's report isn't available: enter the result instead." }
 
-  if (resolution === "player1") {
-    // Accept Player 1's report
-    player1Wins = match.reported_player1_wins ?? 0
-    player2Wins = match.player2_wins ?? 0
-    draws = match.reported_player1_draws ?? 0
-  } else if (resolution === "player2") {
-    // Accept Player 2's report
-    player1Wins = match.player1_wins ?? 0
-    player2Wins = match.reported_player2_wins ?? 0
-    draws = match.reported_player2_draws ?? 0
-  } else if (resolution === "custom" && customResult) {
-    // Use TO's custom result
-    player1Wins = customResult.player1Wins
-    player2Wins = customResult.player2Wins
-    draws = customResult.draws
-  } else {
-    return { error: "Invalid resolution parameters" }
-  }
-
-  // Determine winner
-  let winnerId: string | null = null
-  let loserId: string | null = null
-  if (player1Wins > player2Wins) {
-    winnerId = match.player1_id
-    loserId = match.player2_id
-  } else if (player2Wins > player1Wins) {
-    winnerId = match.player2_id
-    loserId = match.player1_id
-  }
-
-  const now = new Date().toISOString()
-
-  // Update match with resolved result
-  const { error } = await supabase
-    .from("tournament_matches")
-    .update({
-      status: "confirmed",
-      player1_wins: player1Wins,
-      player2_wins: player2Wins,
-      draws: draws,
-      winner_id: winnerId,
-      loser_id: loserId,
-      confirmed_at: now,
-      confirmed_by: user.id,
-      dispute_reason: `Resolved by TO: ${resolution}`,
-      updated_at: now,
-    })
-    .eq("id", matchId)
-
+  const { data, error } = await supabase.rpc("tournament_report_result", {
+    p_match: matchId,
+    p_p1_wins: result.player1Wins,
+    p_p2_wins: result.player2Wins,
+    p_draws: result.draws,
+  })
   if (error) return { error: error.message }
+  if (!(data as { ok: boolean })?.ok) return { error: "Could not record the ruling" }
 
-  // Update player stats (same logic as reportMatchResult)
-  try {
-    const phaseId = match.tournament_rounds?.phase_id
-    const winPoints = match.tournament_rounds?.tournament_phases?.win_points ?? 3
-    const drawPoints = match.tournament_rounds?.tournament_phases?.draw_points ?? 1
-    const lossPoints = match.tournament_rounds?.tournament_phases?.loss_points ?? 0
-
-    // Update player 1 stats
-    if (match.player1_id && phaseId) {
-      const p1Won = winnerId === match.player1_id
-      const isDraw = winnerId === null
-      const p1Points = p1Won ? winPoints : (isDraw ? drawPoints : lossPoints)
-      
-      const { data: existing1 } = await supabase
-        .from("tournament_player_stats")
-        .select("id, match_wins, match_losses, match_draws, game_wins, game_losses, game_draws, points")
-        .eq("tournament_id", match.tournament_id)
-        .eq("phase_id", phaseId)
-        .eq("player_id", match.player1_id)
-        .single()
-      
-      if (existing1) {
-        await supabase.from("tournament_player_stats").update({
-          match_wins: (existing1.match_wins || 0) + (p1Won ? 1 : 0),
-          match_losses: (existing1.match_losses || 0) + (!p1Won && !isDraw ? 1 : 0),
-          match_draws: (existing1.match_draws || 0) + (isDraw ? 1 : 0),
-          game_wins: (existing1.game_wins || 0) + player1Wins,
-          game_losses: (existing1.game_losses || 0) + player2Wins,
-          game_draws: (existing1.game_draws || 0) + draws,
-          points: (existing1.points || 0) + p1Points,
-        }).eq("id", existing1.id)
-      } else {
-        await supabase.from("tournament_player_stats").insert({
-          tournament_id: match.tournament_id,
-          phase_id: phaseId,
-          player_id: match.player1_id,
-          match_wins: p1Won ? 1 : 0,
-          match_losses: !p1Won && !isDraw ? 1 : 0,
-          match_draws: isDraw ? 1 : 0,
-          game_wins: player1Wins,
-          game_losses: player2Wins,
-          game_draws: draws,
-          points: p1Points,
-        })
-      }
-    }
-
-    // Update player 2 stats
-    if (match.player2_id && phaseId) {
-      const p2Won = winnerId === match.player2_id
-      const isDraw = winnerId === null
-      const p2Points = p2Won ? winPoints : (isDraw ? drawPoints : lossPoints)
-      
-      const { data: existing2 } = await supabase
-        .from("tournament_player_stats")
-        .select("id, match_wins, match_losses, match_draws, game_wins, game_losses, game_draws, points")
-        .eq("tournament_id", match.tournament_id)
-        .eq("phase_id", phaseId)
-        .eq("player_id", match.player2_id)
-        .single()
-      
-      if (existing2) {
-        await supabase.from("tournament_player_stats").update({
-          match_wins: (existing2.match_wins || 0) + (p2Won ? 1 : 0),
-          match_losses: (existing2.match_losses || 0) + (!p2Won && !isDraw ? 1 : 0),
-          match_draws: (existing2.match_draws || 0) + (isDraw ? 1 : 0),
-          game_wins: (existing2.game_wins || 0) + player2Wins,
-          game_losses: (existing2.game_losses || 0) + player1Wins,
-          game_draws: (existing2.game_draws || 0) + draws,
-          points: (existing2.points || 0) + p2Points,
-        }).eq("id", existing2.id)
-      } else {
-        await supabase.from("tournament_player_stats").insert({
-          tournament_id: match.tournament_id,
-          phase_id: phaseId,
-          player_id: match.player2_id,
-          match_wins: p2Won ? 1 : 0,
-          match_losses: !p2Won && !isDraw ? 1 : 0,
-          match_draws: isDraw ? 1 : 0,
-          game_wins: player2Wins,
-          game_losses: player1Wins,
-          game_draws: draws,
-          points: p2Points,
-        })
-      }
-    }
-  } catch (statsError) {
-    console.error("Error updating player stats after dispute resolution:", statsError)
-  }
-
+  await createAdminClient().from("tournament_announcements").insert({
+    tournament_id: match.tournament_id,
+    author_id: user.id,
+    message: `A disputed match has been resolved by an organizer: ${result.player1Wins}-${result.player2Wins}${result.draws ? `-${result.draws}` : ""}.`,
+    priority: "normal",
+  })
+  revalidatePath(`/dashboard/tournaments/${match.tournament_id}`)
   return { success: true }
 }
 
-// Get disputed matches for a tournament
 export async function getDisputedMatches(tournamentId: string): Promise<{ 
   matches?: Array<{
     id: string
@@ -3287,81 +2825,45 @@ export async function getDisputedMatches(tournamentId: string): Promise<{
 // ==========================================
 
 // Confirm all matches where both players reported matching results
+/*
+  Matching reports confirm themselves through the referee (migration 142). This catches any match left
+  half-confirmed from before: where both players' claims are present and equal, the organizer confirms it.
+*/
 export async function confirmAllMatchingReports(roundId: string): Promise<{ success?: boolean; confirmedCount?: number; error?: string }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Not authenticated" }
 
-  // Get round to verify tournament access
-  const { data: round, error: roundError } = await supabase
-    .from("tournament_rounds")
-    .select("tournament_id")
-    .eq("id", roundId)
-    .single()
-
-  if (roundError || !round) return { error: "Round not found" }
-
+  const { data: round } = await supabase.from("tournament_rounds").select("tournament_id").eq("id", roundId).single()
+  if (!round) return { error: "Round not found" }
   const auth = await requireTournamentOrganizer(round.tournament_id)
   if ("error" in auth) return { error: auth.error }
 
-  // Find all matches where:
-  // - status is player1_reported or player2_reported
-  // - both players have reported the same result
-  const { data: matches, error: matchError } = await supabase
+  const { data: matches, error } = await supabase
     .from("tournament_matches")
-    .select("id, reported_player1_wins, reported_player2_wins, reported_player1_draws, reported_player2_draws")
+    .select("id, p1_claim, p2_claim")
     .eq("round_id", roundId)
     .in("status", ["player1_reported", "player2_reported"])
-    .not("reported_player1_wins", "is", null)
-    .not("reported_player2_wins", "is", null)
+  if (error) return { error: error.message }
 
-  if (matchError) return { error: matchError.message }
-
-  // Filter to only matching reports
-  const matchingMatches = matches?.filter(m => {
-    // Check if the reports match (P1 says X-Y, P2 says X-Y)
-    const p1ReportedP1Wins = m.reported_player1_wins
-    const p2ReportedP1Wins = m.reported_player2_wins // P2's report of P1's wins
-    const p1Draws = m.reported_player1_draws ?? 0
-    const p2Draws = m.reported_player2_draws ?? 0
-    
-    // Match if both reported the same scores
-    return p1ReportedP1Wins === p2ReportedP1Wins && p1Draws === p2Draws
-  }) || []
-
-  if (matchingMatches.length === 0) {
-    return { success: true, confirmedCount: 0 }
-  }
-
-  // Confirm each match
+  type Claim = { p1_wins: number; p2_wins: number; draws: number } | null
   let confirmedCount = 0
-  for (const match of matchingMatches) {
-    const p1Wins = match.reported_player1_wins!
-    const p2Wins = match.reported_player2_wins!
-    const draws = match.reported_player1_draws ?? 0
-    
-    const winnerId = p1Wins > p2Wins ? "player1" : p2Wins > p1Wins ? "player2" : null
-    
-    const { error: updateError } = await supabase
-      .from("tournament_matches")
-      .update({
-        player1_wins: p1Wins,
-        player2_wins: p2Wins,
-        draws,
-        status: "confirmed",
-        confirmed_at: new Date().toISOString(),
-        confirmed_by: user.id,
-      })
-      .eq("id", match.id)
-
-    if (!updateError) confirmedCount++
+  for (const m of matches ?? []) {
+    const a = m.p1_claim as Claim
+    const b = m.p2_claim as Claim
+    if (!a || !b || a.p1_wins !== b.p1_wins || a.p2_wins !== b.p2_wins || a.draws !== b.draws) continue
+    const { data } = await supabase.rpc("tournament_report_result", {
+      p_match: m.id,
+      p_p1_wins: a.p1_wins,
+      p_p2_wins: a.p2_wins,
+      p_draws: a.draws,
+    })
+    if ((data as { ok: boolean })?.ok) confirmedCount++
   }
-
-  revalidatePath(`/dashboard/tournaments`)
+  revalidatePath(`/dashboard/tournaments/${round.tournament_id}`)
   return { success: true, confirmedCount }
 }
 
-// Force complete all pending matches in a round (marks them as draws)
 export async function forceCompleteRound(roundId: string): Promise<{ success?: boolean; forcedCount?: number; error?: string }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
