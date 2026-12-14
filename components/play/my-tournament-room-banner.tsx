@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { DoorOpen } from "lucide-react"
+import { DoorOpen, ChevronDown, ChevronUp } from "lucide-react"
+import { RoomClient } from "@/components/play/room-client"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 
@@ -12,6 +13,8 @@ type MyRoom = { room_id: string; status: string; tournament_name: string; round:
    player (public.my_tournament_rooms, migration 158), refreshed when rooms change. */
 export function MyTournamentRoomBanner() {
   const [rooms, setRooms] = useState<MyRoom[]>([])
+  // The room runs right here in the player controller (ready check, chat, score); "Open full page" is optional.
+  const [openRoom, setOpenRoom] = useState<string | null>(null)
   useEffect(() => {
     const supabase = createClient()
     const load = () => supabase.rpc("my_tournament_rooms").then(({ data }) => setRooms((data as MyRoom[] | null) ?? []))
@@ -34,7 +37,18 @@ export function MyTournamentRoomBanner() {
               {r.status === "playing" ? "playing" : r.i_am_ready ? "you're ready, waiting for your opponent" : "ready up before the no-show clock runs out"}
             </p>
           </div>
-          <Button asChild><Link href={`/play/room/${r.room_id}`}><DoorOpen className="mr-2 h-4 w-4" />Go to room</Link></Button>
+          <div className="flex gap-2">
+            <Button onClick={() => setOpenRoom(openRoom === r.room_id ? null : r.room_id)}>
+              {openRoom === r.room_id ? <ChevronUp className="mr-2 h-4 w-4" /> : <ChevronDown className="mr-2 h-4 w-4" />}
+              {openRoom === r.room_id ? "Hide room" : "Open room here"}
+            </Button>
+            <Button asChild variant="outline"><Link href={`/play/room/${r.room_id}`}><DoorOpen className="mr-2 h-4 w-4" />Full page</Link></Button>
+          </div>
+          {(openRoom === r.room_id || (openRoom === null && rooms.length === 1)) && (
+            <div className="w-full basis-full rounded-lg border bg-background p-3">
+              <RoomClient roomId={r.room_id} />
+            </div>
+          )}
         </div>
       ))}
     </div>

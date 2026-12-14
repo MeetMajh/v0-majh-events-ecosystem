@@ -13,17 +13,23 @@ export function RegistrationButton({
   isOpen,
   isFull,
   entryFeeCents = 0,
+  returnPath,
+  tournamentName,
 }: {
   tournamentId: string
   isRegistered: boolean
   isOpen: boolean
   isFull: boolean
   entryFeeCents?: number
+  /** where to come back to after adding funds */
+  returnPath?: string
+  tournamentName?: string
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [registered, setRegistered] = useState(isRegistered)
+  const [short, setShort] = useState<{ need: number; have: number } | null>(null)
 
   if (!isOpen) {
     return <Button disabled variant="outline">Registration Closed</Button>
@@ -51,19 +57,12 @@ export function RegistrationButton({
         // Join tournament using wallet
         const result = await joinTournament(tournamentId)
         
-        if (result.error) {
+        if (result.insufficientFunds) {
+          // Not an error to dismiss: show what's needed and the way to the wallet (no automatic entry)
+          setShort({ need: result.requiredCents ?? entryFeeCents, have: result.balanceCents ?? 0 })
+        } else if (result.error) {
           setError(result.error)
           toast.error(result.error)
-          
-          // If insufficient funds, suggest adding funds
-          if (result.insufficientFunds) {
-            toast.info("Add funds to your wallet to register", {
-              action: {
-                label: "Add Funds",
-                onClick: () => router.push("/dashboard/wallet")
-              }
-            })
-          }
         } else {
           setRegistered(true)
           toast.success("Successfully joined tournament!")
@@ -97,6 +96,21 @@ export function RegistrationButton({
         {buttonText}
       </Button>
       {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+      {short && (
+        <div className="mt-3 max-w-sm rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <p className="font-medium">
+            The entry fee is ${(short.need / 100).toFixed(2)}; your wallet has ${(short.have / 100).toFixed(2)}.
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            Add at least ${(Math.max(0, short.need - short.have) / 100).toFixed(2)}, then come back and press Join. Adding funds doesn&apos;t enter you.
+          </p>
+          <Button asChild size="sm" className="mt-2 gap-2">
+            <a href={`/dashboard/wallet?need=${short.need - short.have}&return=${encodeURIComponent(returnPath ?? (typeof window !== "undefined" ? window.location.pathname : "/esports/tournaments"))}${tournamentName ? `&for=${encodeURIComponent(tournamentName)}` : ""}`}>
+              <Wallet className="h-4 w-4" /> Add funds to my wallet
+            </a>
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

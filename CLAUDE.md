@@ -242,3 +242,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   no result, high-severity ticket. Staff overrule with an organizer report.
 - Players see their open room on the player controller (`<MyTournamentRoomBanner>`, `my_tournament_rooms()`).
 - Feature match + backup + "Use backup" live on the same card (`broadcast_control`).
+- **Megaphone (migration 160):** announcements, round starts and re-pairings notify every active player (triggers on
+  `tournament_announcements`, `tournament_rounds`, `tournament_matches`); tournament tables are in Realtime and
+  `<TournamentLiveRefresh>` keeps the player and organizer controllers live. Standings come from
+  `tournament_player_stats` (there is no `tournament_standings` table).
+- **Joining closes at the start (161):** `join_tournament` refuses after `registration_deadline`, else `start_date`, and after
+  `end_date`, whatever the status says. Short of funds -> reason `insufficient_funds`; the Join button links to
+  `/dashboard/wallet?need=&return=` and never enters the player by itself.
+- **Top cut (162-163):** `<TopCutCard>` on the controller: automatic size from `core.top_cut_rules` (rows by game and
+  round-1 players) or the organizer's pick; `tournament_start_top_cut` seeds single elimination and marks the rest
+  eliminated; `tournament_top_cut_replace` brings in the next player before the first cut round starts; elimination
+  rounds advance on close; `tournament_finalize_results` places by bracket. Money on the controller is
+  `tournament_payment_summary` (what was really collected; flags "paid" entries with no payment).

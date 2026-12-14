@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { Wallet, ArrowUpRight, ArrowDownLeft, Plus } from "lucide-react"
@@ -10,11 +11,15 @@ export const metadata = {
   description: "Manage your wallet balance",
 }
 
-export default async function WalletPage() {
+export default async function WalletPage({ searchParams }: { searchParams: Promise<{ need?: string; return?: string; for?: string }> }) {
+  const sp = await searchParams
+  // Sent here from a tournament Join without enough funds: say how much is needed and how to get back.
+  const backTo = sp.return?.startsWith("/") && !sp.return.startsWith("//") ? sp.return : null
+  const needCents = Number.isFinite(Number(sp.need)) ? Number(sp.need) : null
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (!user) redirect("/auth/login")
+  if (!user) redirect(`/auth/login?next=${encodeURIComponent("/dashboard/wallet")}`)
 
   // Get wallet - create if doesn't exist
   let { data: wallet } = await supabase
@@ -46,6 +51,18 @@ export default async function WalletPage() {
         <h2 className="text-2xl font-bold tracking-tight text-foreground">Wallet</h2>
         <p className="text-muted-foreground">Manage your funds for tournament entry fees</p>
       </div>
+
+      {backTo && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="font-medium">
+            {needCents ? `You need $${(needCents / 100).toFixed(2)} for the entry fee${sp.for ? ` of ${sp.for}` : ""}.` : "Add funds for your entry fee."}
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            Adding funds does not enter you in the tournament. When your balance covers the fee, go back and press Join.
+          </p>
+          <Link href={backTo} className="mt-2 inline-block font-medium text-primary hover:underline">Back to the tournament →</Link>
+        </div>
+      )}
 
       {/* Balance Card */}
       <div className="rounded-xl border border-green-500/20 bg-green-500/5 p-8">

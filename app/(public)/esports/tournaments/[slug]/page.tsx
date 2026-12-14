@@ -31,6 +31,11 @@ export default async function TournamentDetailPage({ params }: { params: Promise
   const { slug } = await params
   const tournament = await getTournamentBySlug(slug)
   if (!tournament) notFound()
+  // Same rule as join_tournament (migration 161): closes at the deadline, else at the start, always after the end.
+  const closesAt = tournament.registration_deadline ?? tournament.start_date
+  const registrationOpen = tournament.status === "registration"
+    && (!closesAt || Date.now() < new Date(closesAt).getTime())
+    && (!tournament.end_date || Date.now() < new Date(tournament.end_date).getTime())
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -105,14 +110,16 @@ export default async function TournamentDetailPage({ params }: { params: Promise
             <RegistrationButton
               tournamentId={tournament.id}
               isRegistered={isRegistered}
-              isOpen={tournament.status === "registration"}
+              isOpen={registrationOpen}
               isFull={isFull}
               entryFeeCents={tournament.entry_fee_cents || 0}
+              returnPath={`/esports/tournaments/${tournament.slug}`}
+              tournamentName={tournament.name}
             />
           ) : (
-            tournament.status === "registration" && (
+            registrationOpen && (
               <Button asChild>
-                <Link href="/auth/login">Sign in to Register</Link>
+                <Link href={`/auth/login?next=${encodeURIComponent(`/esports/tournaments/${tournament.slug}`)}`}>Sign in to Register</Link>
               </Button>
             )
           )}

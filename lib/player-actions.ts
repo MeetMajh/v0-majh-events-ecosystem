@@ -155,15 +155,27 @@ export async function getPlayerTournamentData(tournamentId: string) {
     .single()
 
   // Get standings
-  const { data: standings } = await supabase
-    .from("tournament_standings")
-    .select(`
-      *,
-      player:profiles!tournament_standings_player_id_fkey (id, first_name, last_name, avatar_url)
-    `)
+  // Standings are rebuilt by the referee into tournament_player_stats (migration 142).
+  // ("tournament_standings" never existed, so this list used to be empty.)
+  const { data: statRows } = await supabase
+    .from("tournament_player_stats")
+    .select("player_id, standing, points, match_wins, match_losses, match_draws, omw_percent, gw_percent, is_dropped")
     .eq("tournament_id", tournamentId)
-    .order("rank", { ascending: true })
-    .limit(50)
+    .order("standing", { ascending: true })
+    .limit(200)
+  const statIds = (statRows ?? []).map((r) => r.player_id)
+  const { data: statPeople } = statIds.length
+    ? await supabase.from("profiles").select("id, first_name, last_name, display_name, avatar_url").in("id", statIds)
+    : { data: [] as { id: string; first_name: string | null; last_name: string | null; display_name: string | null; avatar_url: string | null }[] }
+  const standings = (statRows ?? []).map((r) => ({
+    ...r,
+    rank: r.standing,
+    match_points: r.points,
+    wins: r.match_wins,
+    losses: r.match_losses,
+    draws: r.match_draws,
+    player: (statPeople ?? []).find((p) => p.id === r.player_id) ?? null,
+  }))
 
   // Get announcements
   const adminClient = createAdminClient()

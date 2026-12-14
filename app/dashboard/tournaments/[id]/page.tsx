@@ -60,6 +60,7 @@ export default async function TournamentControllerPage({
     totalCollected: 0,
     totalRefunded: 0,
     netRevenue: 0,
+    unbackedPaidCount: 0,
   }
   let standings: Awaited<ReturnType<typeof getTournamentStandings>> = []
   let allRounds: Awaited<ReturnType<typeof getAllTournamentRounds>> = []
@@ -85,6 +86,7 @@ export default async function TournamentControllerPage({
       totalCollected: 0,
       totalRefunded: 0,
       netRevenue: 0,
+      unbackedPaidCount: 0,
     }
 
     // Get standings for current phase if exists

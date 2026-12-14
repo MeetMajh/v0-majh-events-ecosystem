@@ -367,46 +367,20 @@ export async function markPaymentManually(
 }
 
 export async function getPaymentSummary(tournamentId: string) {
-  const defaultSummary = {
-    totalRegistrations: 0,
-    paidCount: 0,
-    pendingCount: 0,
-    refundedCount: 0,
-    totalCollected: 0,
-    totalRefunded: 0,
-    netRevenue: 0,
-  }
-
+  // One answer from the database (migration 162): wallet entry fees + paid checkouts actually recorded,
+  // refunds, and entries marked paid with no payment behind them.
+  const empty = { totalRegistrations: 0, paidCount: 0, pendingCount: 0, refundedCount: 0, totalCollected: 0, totalRefunded: 0, netRevenue: 0, unbackedPaidCount: 0 }
   try {
     const supabase = await createClient()
-
-    const { data: registrations, error } = await supabase
-      .from("tournament_registrations")
-      .select("payment_status, payment_amount_cents, refund_amount_cents")
-      .eq("tournament_id", tournamentId)
-
-    if (error || !registrations) {
-      return defaultSummary
-    }
-
-    const summary = {
-      totalRegistrations: registrations.length,
-      paidCount: registrations.filter(r => r.payment_status === "paid").length,
-      pendingCount: registrations.filter(r => r.payment_status === "pending").length,
-      refundedCount: registrations.filter(r => r.payment_status === "refunded").length,
-      totalCollected: registrations
-        .filter(r => r.payment_status === "paid")
-        .reduce((sum, r) => sum + (r.payment_amount_cents ?? 0), 0),
-      totalRefunded: registrations
-        .reduce((sum, r) => sum + (r.refund_amount_cents ?? 0), 0),
-    }
-
+    const { data, error } = await supabase.rpc("tournament_payment_summary", { p_tournament: tournamentId })
+    const r = data as { ok?: boolean; entries?: number; paidCount?: number; pendingCount?: number; refundedCount?: number; totalCollected?: number; totalRefunded?: number; netRevenue?: number; unbackedPaidCount?: number } | null
+    if (error || !r?.ok) return empty
     return {
-      ...summary,
-      netRevenue: summary.totalCollected - summary.totalRefunded,
+      totalRegistrations: r.entries ?? 0, paidCount: r.paidCount ?? 0, pendingCount: r.pendingCount ?? 0, refundedCount: r.refundedCount ?? 0,
+      totalCollected: r.totalCollected ?? 0, totalRefunded: r.totalRefunded ?? 0, netRevenue: r.netRevenue ?? 0, unbackedPaidCount: r.unbackedPaidCount ?? 0,
     }
   } catch {
-    return defaultSummary
+    return empty
   }
 }
 

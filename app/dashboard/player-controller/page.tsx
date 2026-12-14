@@ -179,19 +179,16 @@ export default async function PlayerControllerPage() {
 
     // Fetch standings for all tournaments (try player_id first, fall back to user_id)
     const { data: allStandings } = await adminClient
-      .from("tournament_standings")
-      .select(`
-        *,
-        player:profiles (id, first_name, last_name, avatar_url)
-      `)
+      .from("tournament_player_stats")
+      .select("tournament_id, player_id, standing, points, match_wins, match_losses, match_draws")
       .in("tournament_id", tournamentIds)
-      .order("rank", { ascending: true })
+      .order("standing", { ascending: true })
 
     allStandings?.forEach(s => {
       if (!standingsMap[s.tournament_id]) {
         standingsMap[s.tournament_id] = []
       }
-      standingsMap[s.tournament_id].push(s)
+      standingsMap[s.tournament_id].push({ ...s, rank: s.standing, match_points: s.points, wins: s.match_wins, losses: s.match_losses })
     })
 
     // Fetch rounds for all tournaments
