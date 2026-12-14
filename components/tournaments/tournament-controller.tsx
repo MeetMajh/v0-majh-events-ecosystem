@@ -1,5 +1,6 @@
 "use client"
 
+import { OfflinePaymentsCard } from "@/components/tournaments/offline-payments-card"
 import { TopCutCard } from "@/components/tournaments/top-cut-card"
 import { TournamentLiveRefresh } from "@/components/tournaments/tournament-live-refresh"
 import { useState, useTransition, useEffect, useCallback } from "react"
@@ -2730,12 +2731,9 @@ const handleAddPlayer = () => {
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {paymentSummary?.paidCount ?? 0} paid / {paymentSummary?.pendingCount ?? 0} pending
-                      {(paymentSummary as { unbackedPaidCount?: number } | null)?.unbackedPaidCount ? (
-                        <span className="block text-amber-600">
-                          {(paymentSummary as { unbackedPaidCount?: number }).unbackedPaidCount} marked paid with no payment on record: check with finance before refunds or payouts.
-                        </span>
-                      ) : null}
+
                     </div>
+                    <OfflinePaymentsCard tournamentId={tournament.id} entryFeeCents={tournament.entry_fee_cents ?? 0} />
                   </CardContent>
                 </Card>
 
