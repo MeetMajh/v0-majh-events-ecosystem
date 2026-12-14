@@ -123,7 +123,8 @@ export default async function PlayerControllerPage() {
     ...tournamentIdsFromParticipants
   ])]
 
-  // Debug data to display in UI
+  // Diagnostics: platform admins only (players never see raw records)
+  const { data: showDebug } = await supabase.rpc("is_platform_admin")
   const debugData = {
     userId: user.id,
     userEmail: user.email,
@@ -307,7 +308,7 @@ export default async function PlayerControllerPage() {
       </div>
 
       {/* Debug Panel - Collapsible */}
-      <DebugPanel debugData={debugData} />
+      {showDebug === true && <DebugPanel debugData={debugData} />}
 
       {/* Overall Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
