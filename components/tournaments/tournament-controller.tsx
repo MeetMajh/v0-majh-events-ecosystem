@@ -114,6 +114,8 @@ import { getTournamentIssues, updateIssueStatus, createIssue } from "@/lib/tourn
 import { ISSUE_CATEGORIES } from "@/lib/tournament-issue-constants"
 import type { TournamentStatus } from "@/lib/tournament-controller-actions"
 import { useTournamentRealtime } from "@/hooks/use-tournament-realtime"
+import { RoundGateDialog } from "@/components/tournaments/round-gate-dialog"
+import type { RoundCheck } from "@/lib/tournament-controller-actions"
 
 interface TournamentControllerProps {
   tournament: {
@@ -288,6 +290,10 @@ export function TournamentController({
     progressPercent: number
   } | null>(null)
   const [showAutoAdvanceDialog, setShowAutoAdvanceDialog] = useState(false)
+  // Round gate (D-039): what's still open, and what to do once the round closes.
+  const [roundGate, setRoundGate] = useState<RoundCheck | null>(null)
+  const [roundGateOpen, setRoundGateOpen] = useState(false)
+  const [afterRoundClose, setAfterRoundClose] = useState<"next" | "finish">("next")
   const [bulkActionPending, setBulkActionPending] = useState(false)
 
   const activePhase = phases.find(p => p.is_current) || phases[0]
@@ -461,19 +467,38 @@ export function TournamentController({
     })
   }
 
-  const handleCompleteRound = () => {
+  // Close the round through the gate; if anything is open, show it (fix it, or override with a reason).
+  const closeRound = (then: "next" | "finish", override?: { reason: string }) => {
     if (!currentRound) return
+    setAfterRoundClose(then)
     startTransition(async () => {
-      const result = await completeRound(currentRound.id)
+      const result = await completeRound(currentRound.id, !!override, override?.reason)
       if ("error" in result) {
-        toast.error(result.error)
-      } else {
-        toast.success("Round completed!")
-        setShowAutoAdvanceDialog(false)
-        router.refresh()
+        if ("check" in result && result.check) {
+          setRoundGate(result.check as RoundCheck)
+          setRoundGateOpen(true)
+        } else {
+          toast.error(result.error)
+        }
+        return
       }
+      setRoundGateOpen(false)
+      setRoundGate(null)
+      toast.success(result.overridden ? "Round closed with an override (noted for the review)." : "Round completed!")
+      if (then === "finish") {
+        const finishResult = await completeTournament(tournament.id)
+        if ("error" in finishResult) {
+          toast.error(finishResult.error)
+          return
+        }
+        toast.success("Tournament completed! The review is ready.")
+      }
+      setShowAutoAdvanceDialog(false)
+      router.refresh()
     })
   }
+
+  const handleCompleteRound = () => closeRound("next")
   
   // Bulk action: Confirm all matching reports
   const handleConfirmAllMatching = async () => {
@@ -661,6 +686,13 @@ const handleAddPlayer = () => {
 
   return (
     <div className="flex h-[calc(100vh-4rem)]">
+      <RoundGateDialog
+        check={roundGate}
+        open={roundGateOpen}
+        onOpenChange={setRoundGateOpen}
+        pending={isPending}
+        onOverride={(reason) => closeRound(afterRoundClose, { reason })}
+      />
       {/* Sidebar Navigation */}
       <aside className="w-64 border-r bg-card/50 flex flex-col">
         <div className="p-4 border-b">
@@ -670,6 +702,14 @@ const handleAddPlayer = () => {
               Back to Tournaments
             </Link>
           </Button>
+          <div className="mb-3 flex flex-wrap gap-1">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/dashboard/staff">Staff portal</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/dashboard/tournaments/${tournament.id}/review`}>Review</Link>
+            </Button>
+          </div>
           <div className="flex items-center gap-3">
             {tournament.games?.icon_url && (
               <img src={tournament.games.icon_url} alt="" className="h-8 w-8 rounded" />
@@ -3017,21 +3057,7 @@ const handleAddPlayer = () => {
                 variant="outline"
                 onClick={() => {
                   if (window.confirm("This will end the tournament and calculate final standings. Are you sure?")) {
-                    startTransition(async () => {
-                      const completeResult = await completeRound(currentRound!.id)
-                      if ("error" in completeResult) {
-                        toast.error(completeResult.error)
-                        return
-                      }
-                      const finishResult = await completeTournament(tournament.id)
-                      if ("error" in finishResult) {
-                        toast.error(finishResult.error)
-                      } else {
-                        toast.success("Tournament completed!")
-                        setShowAutoAdvanceDialog(false)
-                        router.refresh()
-                      }
-                    })
+                    closeRound("finish")
                   }
                 }}
                 disabled={isPending}

@@ -489,56 +489,44 @@ export async function startRound(roundId: string) {
   return { success: true }
 }
 
-export async function completeRound(roundId: string) {
+export type RoundCheck = {
+  ready: boolean
+  round: number
+  open_items: { kind: string; label: string; count: number; items: Record<string, unknown>[] }[]
+}
+
+/* The round gate (migration 148, D-039): what is still open before this round can close. */
+export async function checkRound(roundId: string): Promise<{ check?: RoundCheck; error?: string }> {
   const supabase = await createClient()
+  const { data, error } = await supabase.rpc("tournament_round_check", { p_round: roundId })
+  if (error) return { error: error.message }
+  return { check: data as RoundCheck }
+}
 
-  const { data: round } = await supabase
-    .from("tournament_rounds")
-    .select("tournament_id, phase_id, round_number")
-    .eq("id", roundId)
-    .single()
-
+/*
+  Complete a round through the gate: refused while anything is open, unless an organizer or TO overrides
+  with a reason (kept with who and what for the post-tournament review).
+*/
+export async function completeRound(roundId: string, override = false, reason?: string) {
+  const supabase = await createClient()
+  const { data: round } = await supabase.from("tournament_rounds").select("tournament_id").eq("id", roundId).single()
   if (!round) return { error: "Round not found" }
 
-  const auth = await requireTournamentOrganizer(round.tournament_id)
-  if ("error" in auth) return auth
-  const { userId } = auth
-
-  // Check all matches are confirmed
-  const { data: matches } = await supabase
-    .from("tournament_matches")
-    .select("status")
-    .eq("round_id", roundId)
-
-  const unfinished = matches?.filter(m => !["confirmed"].includes(m.status))
-  if (unfinished && unfinished.length > 0) {
-    return { error: `${unfinished.length} matches still need results` }
-  }
-
-  const { error } = await supabase
-    .from("tournament_rounds")
-    .update({
-      status: "complete",
-      completed_at: new Date().toISOString(),
-    })
-    .eq("id", roundId)
-
-  if (error) return { error: error.message }
-
-  // Recalculate standings
-  await recalculateStandings(round.tournament_id, round.phase_id)
-
-  // Create announcement using admin client
-  const adminClient = createAdminClient()
-  await adminClient.from("tournament_announcements").insert({
-    tournament_id: round.tournament_id,
-    author_id: userId,
-    message: `Round ${round.round_number} is now COMPLETE. Standings have been updated. Please wait for the next round to begin.`,
-    priority: "normal",
+  const { data, error } = await supabase.rpc("tournament_round_complete", {
+    p_round: roundId,
+    p_override: override,
+    p_reason: reason ?? null,
   })
-
+  if (error) return { error: error.message }
+  const r = data as { ok: boolean; reason?: string; check?: RoundCheck; overridden?: boolean }
+  if (!r.ok) {
+    return {
+      error: r.reason === "override_reason_required" ? "Say what was missed and why you're moving on." : "This round still has open items.",
+      check: r.check,
+    }
+  }
   revalidatePath(`/dashboard/tournaments/${round.tournament_id}`)
-  return { success: true }
+  return { success: true, overridden: !!r.overridden }
 }
 
 // ── Match Result Reporting ──

@@ -16,6 +16,9 @@ export const ISSUE_CATEGORIES = {
   judge_call: { label: "Judge Call", description: "Rules question or dispute requiring judge" },
   dispute: { label: "Dispute", description: "Player dispute or disagreement" },
   technical: { label: "Technical Issue", description: "Other technical problems" },
+  extension_request: { label: "Extension Request", description: "Need more time (connection, crash, late arrival)" },
+  no_show: { label: "No-Show", description: "Opponent did not show or ready up" },
+  conduct: { label: "Conduct", description: "Unsporting conduct, harassment or abuse" },
   other: { label: "Other", description: "Other issue type" },
 } as const
 

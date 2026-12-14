@@ -17,9 +17,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   // Get user profile and permissions using the unified authorization system
-  const [{ data: profile }, permissions] = await Promise.all([
+  const [{ data: profile }, permissions, { count: staffSeats }] = await Promise.all([
     supabase.from("my_profile").select("*").eq("id", user.id).single(),
     getUserPermissions(),
+    supabase.from("tournament_staff").select("tournament_id", { count: "exact", head: true }).eq("user_id", user.id),
   ])
 
   const displayName = profile?.first_name
@@ -40,6 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     canCreateBroadcasts: permissions?.canCreateBroadcasts ?? false,
     isPlatformLevel: permissions?.isPlatformLevel ?? false,
     isTenantLevel: permissions?.isTenantLevel ?? false,
+    isTournamentStaff: (staffSeats ?? 0) > 0,
   }
 
   return (

@@ -178,3 +178,16 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   new room opens playing; both pages follow `rematch_room_id`). `components/play/play-companion.tsx` runs in the
   `/play` layout: title flash + beep + notification for the ready check, "How did it go?" when the player returns
   mid-match, timed result reminders, and a pop-out mini window (Document Picture-in-Picture) over the game.
+
+## Tournaments: referee, round gate, staff, reviews (migrations 142-148, D-038/D-039/D-040)
+
+- **Results, disputes and standings** go through `tournament_report_result` and the database rebuild; scores by
+  seat. Never write `tournament_matches` results or `tournament_player_stats` from the app.
+- **Closing a round** is `completeRound(roundId, override?, reason?)` -> `tournament_round_complete`: refused while
+  anything is open (shown with `<RoundGateDialog>`), unless an organizer/TO overrides with a reason (logged).
+- **Results and leaderboards:** `tournament_finalize_results` (also saves the public and internal reviews).
+- **Tickets:** `lib/tournament-issue-actions.ts` (openTicket, replyToTicket, updateTicket, getIssueThread) over the
+  migration-146 functions. Players: `<PlayerHelp>` in the player controller. Staff: `/dashboard/staff`
+  (organizer, TOs, moderators: live ticket inbox, internal notes, round check, staff designation).
+- **Reviews (D-040):** `/dashboard/tournaments/<id>/review` (public + SENSITIVE internal, print/PDF) and
+  `/esports/tournaments/<slug>/review` (public only). A public output never carries names, ids, e-mails or money.

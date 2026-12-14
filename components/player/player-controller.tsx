@@ -1,5 +1,6 @@
 "use client"
 
+import { PlayerHelp } from "@/components/tournaments/player-help"
 import { useState, useTransition, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { format, formatDistanceToNow } from "date-fns"
@@ -343,6 +344,13 @@ export function PlayerController({
             tournamentId={tournament.id}
           />
         </CollapsiblePanel>
+
+        {/* Help from the tournament staff (tickets, migration 146) */}
+        <Card>
+          <CardContent className="p-4">
+            <PlayerHelp tournamentId={tournament.id} matchId={currentMatch?.id ?? null} />
+          </CardContent>
+        </Card>
 
         {/* Tournament Announcements */}
         <CollapsiblePanel

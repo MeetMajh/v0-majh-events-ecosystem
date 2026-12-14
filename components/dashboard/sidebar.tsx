@@ -47,6 +47,7 @@ import {
   Key,
   Shield,
   type LucideIcon,
+  LifeBuoy,
 } from "lucide-react"
 import { signOut } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
@@ -84,6 +85,8 @@ export interface SidebarPermissions {
   canCreateBroadcasts: boolean
   isPlatformLevel: boolean
   isTenantLevel: boolean
+  /** Designated TO or moderator on at least one tournament (migration 146). */
+  isTournamentStaff?: boolean
 }
 
 // Base navigation items (visible to all users)
@@ -113,6 +116,12 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Create Tournament", href: "/dashboard/tournaments/new", icon: CalendarCheck },
     ],
     isVisible: (p) => p.canOrganize,
+  },
+  {
+    id: "tournament-staff",
+    title: "Tournament Staff",
+    items: [{ label: "Staff Portal", href: "/dashboard/staff", icon: LifeBuoy }],
+    isVisible: (p) => p.canOrganize || !!p.isTournamentStaff,
   },
   {
     id: "advertising",
