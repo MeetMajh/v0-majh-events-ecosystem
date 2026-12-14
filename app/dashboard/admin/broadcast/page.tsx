@@ -100,9 +100,9 @@ export default function BroadcastControlPage() {
   const [selectedTournament, setSelectedTournament] = useState<string>("")
   const [overlaySettings, setOverlaySettings] = useState<OverlaySettings>(DEFAULT_OVERLAY)
   const [scenes, setScenes] = useState<Scene[]>([
-    { id: "1", name: "Match Overlay", type: "match", config: {} },
-    { id: "2", name: "Standings", type: "standings", config: {} },
-    { id: "3", name: "Bracket View", type: "bracket", config: {} },
+    { id: "match", name: "Match Overlay", type: "match", config: {} },
+    { id: "standings", name: "Standings", type: "standings", config: {} },
+    { id: "bracket", name: "Bracket View", type: "bracket", config: {} },
   ])
   const [activeScene, setActiveScene] = useState<string>("1")
   const [isLive, setIsLive] = useState(false)
@@ -142,7 +142,7 @@ export default function BroadcastControlPage() {
     if (!st) return
     setIsLive(!!st.on_air)
     setTechDifficulties(!!st.technical_difficulties)
-    if (st.scene) setActiveScene(st.scene)
+    if (st.scene) setActiveScene(({ "1": "match", "2": "standings", "3": "bracket" } as Record<string, string>)[st.scene] ?? st.scene)
     setOverlaySettings({ ...DEFAULT_OVERLAY, ...(st.overlay || {}) })
   }, [supabase, selectedTournament])
   useEffect(() => {
@@ -157,10 +157,17 @@ export default function BroadcastControlPage() {
 
   const control = async (action: string, payload: Record<string, unknown> = {}, done?: string) => {
     if (!selectedTournament) { toast.error("Pick a tournament first"); return false }
+    // a tab left open for hours can hold an expired sign-in: refresh it first, and say so plainly if it's gone
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session) { toast.error("Your sign-in expired. Sign in again, then retry."); return false }
     const { data, error } = await supabase.rpc("broadcast_control", { p_tournament: selectedTournament, p_action: action, p_payload: payload })
     const res = data as { ok: boolean; reason?: string } | null
     if (error || !res?.ok) {
-      toast.error(res?.reason === "organizer_or_to_only" ? "Only this tournament's organizer or TOs can control its broadcast." : error?.message || res?.reason || "Not saved")
+      const denied = error?.code === "42501" || /permission denied/i.test(error?.message ?? "")
+      toast.error(
+        res?.reason === "organizer_or_to_only" ? "Only this tournament's organizer or TOs can control its broadcast."
+        : denied ? "Your sign-in expired. Sign in again, then retry."
+        : error?.message || res?.reason || "Not saved")
       return false
     }
     if (done) toast.success(done)
@@ -196,6 +203,12 @@ export default function BroadcastControlPage() {
         break
       case "standings":
         url = `${window.location.origin}/overlay/tournament/${tournament.slug}/standings`
+        break
+      case "bracket":
+        url = `${window.location.origin}/overlay/tournament/${tournament.slug}/bracket`
+        break
+      case "scene":
+        url = `${window.location.origin}/overlay/tournament/${tournament.slug}/scene`
         break
     }
 
@@ -473,6 +486,8 @@ export default function BroadcastControlPage() {
                 {[
                   { label: "Match Overlay", type: "match", recommended: "1920x200" },
                   { label: "Standings", type: "standings", recommended: "400x800" },
+                  { label: "Bracket / pairings", type: "bracket", recommended: "1920x1080" },
+                  { label: "Program (follows Scenes)", type: "scene", recommended: "1920x1080" },
                 ].map((item) => (
                   <div
                     key={item.type}

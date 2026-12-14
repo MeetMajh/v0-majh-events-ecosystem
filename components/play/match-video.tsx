@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import { Track } from "livekit-client"
 import {
-  LiveKitRoom, GridLayout, ParticipantTile, RoomAudioRenderer, TrackToggle, useTracks, useLocalParticipant,
+  LiveKitRoom, RoomAudioRenderer, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
+  type TrackReference, type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react"
 import "@livekit/components-styles"
 import { Loader2, Video } from "lucide-react"
@@ -72,19 +73,55 @@ export function MatchVideo({ roomId, watchOnly = false }: { roomId: string; watc
   )
 }
 
+function Feed({ track, fit, className }: { track?: TrackReferenceOrPlaceholder; fit: "contain" | "cover"; className?: string }) {
+  if (!track || !("publication" in track) || !track.publication) return null
+  return <VideoTrack trackRef={track as TrackReference} className={className} style={{ width: "100%", height: "100%", objectFit: fit }} />
+}
+
+/*
+  Broadcast-style layout: each player gets a 16:9 panel. Their game screen fills it (never cropped); their camera
+  sits small in the corner. With no game screen, the camera fills the panel. One panel per player, side by side.
+*/
 function MatchStage({ canPublish }: { canPublish: boolean }) {
-  const tracks = useTracks(
-    [{ source: Track.Source.Camera, withPlaceholder: true }, { source: Track.Source.ScreenShare, withPlaceholder: false }],
-    { onlySubscribed: false },
-  )
+  const screens = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false })
+  const cams = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }], { onlySubscribed: false })
+  const participants = useParticipants()
   const { localParticipant } = useLocalParticipant()
   const [ready, setReady] = useState(false)
   useEffect(() => { if (localParticipant) setReady(true) }, [localParticipant])
-  if (!ready) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-white/60" /></div>
+  if (!ready) return <div className="flex aspect-video items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-white/60" /></div>
+
+  // players who can publish (staff watch hidden and never appear); you first
+  const people = participants
+    .filter((p) => p.permissions?.canPublish !== false)
+    .sort((a, b) => (a.isLocal === b.isLocal ? a.identity.localeCompare(b.identity) : a.isLocal ? -1 : 1))
+    .slice(0, 2)
+
   return (
     <div>
-      <div style={{ height: 360 }}>
-        <GridLayout tracks={tracks}><ParticipantTile /></GridLayout>
+      <div className={`grid gap-1 p-1 ${people.length > 1 ? "sm:grid-cols-2" : ""}`}>
+        {people.map((p) => {
+          const screen = screens.find((t) => t.participant.identity === p.identity)
+          const cam = cams.find((t) => t.participant.identity === p.identity)
+          return (
+            <div key={p.identity} className="relative aspect-video overflow-hidden rounded-md bg-neutral-900">
+              {screen ? <Feed track={screen} fit="contain" /> : cam ? <Feed track={cam} fit="cover" /> : (
+                <div className="flex h-full items-center justify-center text-sm text-white/50">
+                  {p.isLocal ? "Turn on your camera or share your game screen" : "Camera off"}
+                </div>
+              )}
+              {screen && cam && (
+                <div className="absolute bottom-2 right-2 aspect-video w-1/4 min-w-[96px] overflow-hidden rounded-md border border-white/30 shadow-lg">
+                  <Feed track={cam} fit="cover" />
+                </div>
+              )}
+              <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
+                {p.isLocal ? "You" : p.name || "Opponent"}
+              </span>
+            </div>
+          )
+        })}
+        {people.length === 0 && <div className="flex aspect-video items-center justify-center text-sm text-white/50">Nobody is in the room yet.</div>}
       </div>
       {canPublish && (
         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 p-2">

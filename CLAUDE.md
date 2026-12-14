@@ -273,3 +273,10 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   the Mux webhook (`video.asset.ready` -> `fileRecording`) files the replay and deletes the one-off live stream;
   `POST /api/production/recording` (`findRecording`) asks Mux directly when the webhook was missed. Replays show on
   the desk (all, with status) and the public live page (ready ones only). Writes are server-only.
+- **Scenes, overlays, overview (170-171, 2026-12-14):** scenes are stored by name (`match`/`standings`/`bracket`); the
+  program page and `/overlay/tournament/<slug>/scene` (one OBS source) follow them. Public tournament data for overlays and
+  pages comes from `lib/tournament-public-data.ts` (standings from `tournament_player_stats`, rounds/matches; names only).
+  `/overlay/tournament/<slug>/bracket` (top cut, else latest Swiss pairings). `/esports/tournaments/<slug>/overview` is
+  the shareable one-page summary. Create Tournament sends top cut (`top_cut_size`: null auto / 0 none / 4/8/16), check-in,
+  decklist and Swiss rounds; the automatic cut is explained from `public.top_cut_rules_for(game)`.
+  A finished broadcast is published once to the media library (`player_media`, `full_match`, `tournament_broadcasts.media_id`).

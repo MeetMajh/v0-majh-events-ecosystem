@@ -29,6 +29,16 @@ function Program() {
     return () => { live = false }
   }, [id, key, state?.feature_match_id])
 
+  const slug = state?.tournament_slug
+  const scene = state?.scene === "standings" || state?.scene === "bracket" ? state.scene : "match"
+  if (slug && scene !== "match") {
+    return (
+      <div style={{ width: 1920, height: 1080, background: "#05060a", position: "relative", overflow: "hidden" }}>
+        <iframe key={scene} src={`/overlay/tournament/${slug}/${scene}`} title={scene}
+          style={{ position: "absolute", inset: 0, width: 1920, height: 1080, border: 0 }} />
+      </div>
+    )
+  }
   return (
     <div style={{ width: 1920, height: 1080, background: "#05060a", position: "relative", overflow: "hidden", color: "white" }}>
       <BroadcastStateLayer tournament={id} />
@@ -57,14 +67,9 @@ function Program() {
   )
 }
 
-function Tile({ track, style }: { track?: TrackReferenceOrPlaceholder; style: React.CSSProperties }) {
-  return (
-    <div style={{ position: "absolute", overflow: "hidden", borderRadius: 12, background: "#111", ...style }}>
-      {track && "publication" in track && track.publication ? (
-        <VideoTrack trackRef={track as never} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-      ) : null}
-    </div>
-  )
+function Fill({ track, fit }: { track?: TrackReferenceOrPlaceholder; fit: "contain" | "cover" }) {
+  if (!track || !("publication" in track) || !track.publication) return null
+  return <VideoTrack trackRef={track as never} style={{ width: "100%", height: "100%", objectFit: fit }} />
 }
 
 function ProgramStage({ seats }: { seats: (string | null)[] }) {
@@ -84,21 +89,21 @@ function ProgramStage({ seats }: { seats: (string | null)[] }) {
   }
   const s = bySeat(screens)
   const c = bySeat(cams)
-  if (!s[0] && !s[1]) {
-    // no game screens yet: the cameras fill the stage
-    return (
-      <>
-        <Tile track={c[0]} style={{ left: 40, top: 240, width: 900, height: 600 }} />
-        <Tile track={c[1]} style={{ left: 980, top: 240, width: 900, height: 600 }} />
-      </>
-    )
-  }
+  // two 16:9 panels under the scoreboard (940x529 each); a player's camera sits in the corner of their panel,
+  // or fills the panel when they aren't sharing a game screen
+  const panels = [{ left: 13, side: "right" as const }, { left: 967, side: "left" as const }]
   return (
     <>
-      <Tile track={s[0]} style={{ left: 20, top: 230, width: 930, height: 620 }} />
-      <Tile track={s[1]} style={{ left: 970, top: 230, width: 930, height: 620 }} />
-      <Tile track={c[0]} style={{ left: 20, top: 870, width: 320, height: 190 }} />
-      <Tile track={c[1]} style={{ left: 1580, top: 870, width: 320, height: 190 }} />
+      {panels.map((pnl, i) => (
+        <div key={i} style={{ position: "absolute", left: pnl.left, top: 330, width: 940, height: 529, borderRadius: 14, overflow: "hidden", background: "#0d0f16", boxShadow: "0 0 0 2px rgba(255,255,255,0.08)" }}>
+          {s[i] ? <Fill track={s[i]} fit="contain" /> : c[i] ? <Fill track={c[i]} fit="cover" /> : null}
+          {s[i] && c[i] && (
+            <div style={{ position: "absolute", bottom: 14, [pnl.side]: 14, width: 256, height: 144, borderRadius: 10, overflow: "hidden", boxShadow: "0 0 0 2px rgba(255,255,255,0.35)" }}>
+              <Fill track={c[i]} fit="cover" />
+            </div>
+          )}
+        </div>
+      ))}
     </>
   )
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { Film, Loader2, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,7 @@ import { createClient } from "@/lib/supabase/client"
 
 type Broadcast = {
   id: string; started_at: string; ended_at: string | null; outputs: number
-  recording_status: string; vod_playback_id: string | null; duration_seconds: number | null; note: string | null
+  recording_status: string; vod_playback_id: string | null; duration_seconds: number | null; note: string | null; media_id: string | null
 }
 
 const fmt = (s: number | null) => (s == null ? "" : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`)
@@ -26,7 +27,7 @@ export function PastBroadcasts({ tournamentId, staff = false }: { tournamentId: 
 
   const load = useCallback(async () => {
     const { data } = await createClient().from("tournament_broadcasts")
-      .select("id, started_at, ended_at, outputs, recording_status, vod_playback_id, duration_seconds, note")
+      .select("id, started_at, ended_at, outputs, recording_status, vod_playback_id, duration_seconds, note, media_id")
       .eq("tournament_id", tournamentId).order("started_at", { ascending: false })
     setRows((data as Broadcast[] | null) ?? [])
   }, [tournamentId])
@@ -45,7 +46,7 @@ export function PastBroadcasts({ tournamentId, staff = false }: { tournamentId: 
     const r = await fetch("/api/production/recording", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ broadcastId: id }) })
       .then((x) => x.json()).catch(() => ({ reason: "Network error" }))
     setBusy(null)
-    setMsg((m) => ({ ...m, [id]: r.status === "ready" ? "Replay ready." : r.reason ?? r.status }))
+    setMsg((m) => ({ ...m, [id]: r.status === "ready" ? "Replay ready and in the media library." : r.reason ?? r.status }))
     load()
   }
 
@@ -67,6 +68,14 @@ export function PastBroadcasts({ tournamentId, staff = false }: { tournamentId: 
             </span>
             <span className="flex items-center gap-2">
               {staff && <Badge variant={b.recording_status === "ready" ? "default" : b.recording_status === "failed" ? "destructive" : "secondary"}>{b.recording_status}</Badge>}
+              {b.media_id && (
+                <Button asChild size="sm" variant="ghost"><Link href={`/media/${b.media_id}`}>In media library</Link></Button>
+              )}
+              {staff && b.vod_playback_id && !b.media_id && (
+                <Button size="sm" variant="ghost" onClick={() => find(b.id)} disabled={busy === b.id}>
+                  {busy === b.id ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}Publish to media library
+                </Button>
+              )}
               {b.vod_playback_id ? (
                 <Button size="sm" variant="outline" onClick={() => setOpen(open === b.id ? null : b.id)}>{open === b.id ? "Close" : "Watch replay"}</Button>
               ) : staff && b.ended_at && b.recording_status !== "failed" ? (

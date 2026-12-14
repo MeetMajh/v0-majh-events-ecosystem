@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
+import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -22,7 +23,7 @@ interface Game {
 }
 
 const FORMATS = [
-  { value: "swiss", label: "Swiss", description: "Best for 8-64 players. All players compete in multiple rounds." },
+  { value: "swiss", label: "Swiss (with optional top cut)", description: "Everyone plays every round; the best records can go on to a top 4/8/16 bracket." },
   { value: "single_elimination", label: "Single Elimination", description: "Lose once and you're out. Fast and dramatic." },
   { value: "double_elimination", label: "Double Elimination", description: "Players must lose twice to be eliminated." },
   { value: "round_robin", label: "Round Robin", description: "Every player faces every other player once." },
@@ -46,7 +47,13 @@ export function CreateTournamentForm({ games, userId }: { games: Game[]; userId:
     check_in_required: true,
     decklist_required: false,
     rounds_count: "",
+    top_cut: "auto",
   })
+  const [cutRules, setCutRules] = useState<{ min_players: number; max_players: number | null; cut_size: number }[]>([])
+  useEffect(() => {
+    createClient().rpc("top_cut_rules_for", { p_game: formData.game_id || null })
+      .then(({ data }) => setCutRules((data as typeof cutRules | null) ?? []))
+  }, [formData.game_id])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -65,6 +72,12 @@ export function CreateTournamentForm({ games, userId }: { games: Game[]; userId:
       formDataObj.set("rules_text", formData.rules_text)
       formDataObj.set("prize_description", formData.prize_description)
       formDataObj.set("entry_fee", formData.entry_fee)
+      formDataObj.set("check_in_required", String(formData.check_in_required))
+      formDataObj.set("decklist_required", String(formData.decklist_required))
+      if (formData.format === "swiss") {
+        if (formData.rounds_count) formDataObj.set("rounds_count", formData.rounds_count)
+        formDataObj.set("top_cut", formData.top_cut)
+      }
 
       if (formData.max_participants) {
         formDataObj.set("max_participants", formData.max_participants)
@@ -174,6 +187,32 @@ export function CreateTournamentForm({ games, userId }: { games: Game[]; userId:
               />
               <p className="text-xs text-muted-foreground">
                 Leave blank to auto-calculate based on player count
+              </p>
+            </div>
+          )}
+
+          {formData.format === "swiss" && (
+            <div className="space-y-2">
+              <Label htmlFor="top_cut">Top cut after Swiss</Label>
+              <Select value={formData.top_cut} onValueChange={(v) => setFormData((prev) => ({ ...prev, top_cut: v }))}>
+                <SelectTrigger id="top_cut"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Automatic, by players in round 1 (recommended)</SelectItem>
+                  <SelectItem value="0">No top cut (Swiss standings are final)</SelectItem>
+                  <SelectItem value="4">Top 4</SelectItem>
+                  <SelectItem value="8">Top 8</SelectItem>
+                  <SelectItem value="16">Top 16</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {formData.top_cut === "auto"
+                  ? cutRules.length
+                    ? `Automatic: ${cutRules.map((r) => `${r.min_players}${r.max_players ? `-${r.max_players}` : "+"} players: top ${r.cut_size}`).join("; ")}. Fewer players: no cut.`
+                    : "Automatic, by the number of players in round 1."
+                  : formData.top_cut === "0"
+                    ? "The Swiss standings decide the final placings."
+                    : `The top ${formData.top_cut} after Swiss play a single-elimination bracket (1v${formData.top_cut}, 2v${Number(formData.top_cut) - 1}, ...).`}
+                {" "}You can change this in the tournament controller until the cut starts; if a qualifier drops before then, the next player moves up.
               </p>
             </div>
           )}

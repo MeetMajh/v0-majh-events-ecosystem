@@ -713,6 +713,9 @@ const handleAddPlayer = () => {
             <Button variant="outline" size="sm" asChild>
               <Link href={`/dashboard/tournaments/${tournament.id}/review`}>Review</Link>
             </Button>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/esports/tournaments/${tournament.slug}/overview`}>Share overview</Link>
+            </Button>
           </div>
           <div className="flex items-center gap-3">
             {tournament.games?.icon_url && (

@@ -90,6 +90,11 @@ export default async function TournamentDetailPage({ params }: { params: Promise
         </div>
 
         <div className="flex flex-shrink-0 items-center gap-3">
+          {tournament.status !== "registration" && tournament.status !== "draft" && (
+            <Button asChild variant="outline">
+              <Link href={`/esports/tournaments/${slug}/overview`}>Overview</Link>
+            </Button>
+          )}
           {tournament.status === "in_progress" && (
             <>
               <Button asChild variant="destructive" className="gap-2">

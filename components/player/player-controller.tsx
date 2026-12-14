@@ -135,8 +135,13 @@ export function PlayerController({
   })
   
   // Find player's current standing
-  const myStanding = standings.find(s => s.player_id === playerId)
+  // standings and matches hold user ids (tournament_player_stats.player_id = the player's user id)
+  const myStanding = standings.find(s => s.player_id === userId || (playerId && s.player_id === playerId))
   const myPoints = myStanding?.match_points ?? 0
+  const myProfile = myStanding?.player
+    ?? myMatches.map((m: any) => (m.player1_id === userId ? m.player1 : m.player2_id === userId ? m.player2 : null)).find(Boolean)
+  const myName = myProfile ? getPlayerDisplayName(myProfile) : "You"
+  const myRecord = myStanding ? `${myStanding.wins ?? 0}-${myStanding.losses ?? 0}${myStanding.draws ? `-${myStanding.draws}` : ""}` : null
 
   // Get organizer name
   const organizerName = tournament.organizer_id 
@@ -257,10 +262,12 @@ export function PlayerController({
                 <span className="text-muted-foreground">Format:</span>
                 <span className="capitalize">{tournament.format ?? "-"}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Match Type:</span>
-                <span>-</span>
-              </div>
+              {currentPhase?.best_of ? (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Match Type:</span>
+                  <span>Best of {currentPhase.best_of}</span>
+                </div>
+              ) : null}
               <div className="h-px bg-border my-2" />
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Current Round:</span>
@@ -281,7 +288,7 @@ export function PlayerController({
         {/* Player Status */}
         <Card>
           <CardContent className="p-4 space-y-3">
-            <h4 className="font-semibold">Your Name Here</h4>
+            <h4 className="font-semibold">{myName}</h4>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Player Status:</span>
@@ -289,9 +296,15 @@ export function PlayerController({
                   "font-medium",
                   hasDropped ? "text-red-500" : "text-green-500"
                 )}>
-                  {hasDropped ? "Dropped" : "Active"}
+                  {hasDropped ? "Dropped" : isCompleted ? "Finished" : "Active"}
                 </span>
               </div>
+              {myStanding?.rank != null && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{isCompleted ? "Final place:" : "Standing:"}</span>
+                  <span className="font-medium">#{myStanding.rank}{myRecord ? ` (${myRecord})` : ""}</span>
+                </div>
+              )}
             </div>
             {!hasDropped && !isReadOnly && (
               <Button
@@ -333,7 +346,23 @@ export function PlayerController({
           </CollapsiblePanel>
         )}
 
-        {/* Current Match */}
+        {/* Current Match, or the final result once the event is over */}
+        {isCompleted ? (
+          <Card>
+            <CardContent className="space-y-3 p-4">
+              <p className="flex items-center gap-2 font-semibold"><Trophy className="h-4 w-4 text-primary" /> Your result</p>
+              <div className="grid grid-cols-3 gap-3 text-center text-sm">
+                <div><p className="text-2xl font-bold">{myStanding?.rank != null ? `#${myStanding.rank}` : "-"}</p><p className="text-muted-foreground">Place</p></div>
+                <div><p className="text-2xl font-bold">{myRecord ?? "-"}</p><p className="text-muted-foreground">Record</p></div>
+                <div><p className="text-2xl font-bold">{myPoints}</p><p className="text-muted-foreground">Points</p></div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm"><Link href={`/esports/tournaments/${tournament.slug}/overview`}>Tournament overview</Link></Button>
+                <Button asChild size="sm" variant="outline"><Link href={`/esports/tournaments/${tournament.slug}/live`}>Replays and final standings</Link></Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
         <CollapsiblePanel
           title="Current Match"
           isOpen={expandedSections.currentMatch}
@@ -346,6 +375,7 @@ export function PlayerController({
             tournamentId={tournament.id}
           />
         </CollapsiblePanel>
+        )}
 
         {/* Help from the tournament staff (tickets, migration 146) */}
         <Card>

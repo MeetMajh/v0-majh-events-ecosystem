@@ -188,6 +188,15 @@ export async function createTournament(formData: FormData) {
     start_date: formData.get("start_date") as string || null,
     end_date: formData.get("end_date") as string || null,
     registration_deadline: formData.get("registration_deadline") as string || null,
+    check_in_required: formData.get("check_in_required") === "true",
+    decklist_required: formData.get("decklist_required") === "true",
+    // top cut after Swiss: null = automatic by players in round 1 (core.top_cut_rules), 0 = none, else the size
+    top_cut_size: (() => {
+      const v = formData.get("top_cut") as string | null
+      if (!v || v === "auto") return null
+      const n = parseInt(v, 10)
+      return Number.isFinite(n) ? n : null
+    })(),
     created_by: userId,
     status: "registration" as const,
   }
@@ -215,9 +224,12 @@ if (error) {
         phase_order: 1,
         is_current: true,
         is_complete: false,
+        rounds_count: parseInt(formData.get("rounds_count") as string, 10) || null,
       })
-    
+    if (phaseError) {
+      return { error: `Tournament created, but its rounds couldn't be set up: ${phaseError.message}. Open it in the controller to finish.`, id: insertedTournament.id }
     }
+  }
 
   revalidatePath("/esports")
   revalidatePath("/dashboard/admin/esports")

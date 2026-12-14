@@ -110,7 +110,10 @@ export async function findRecording(broadcastId: string): Promise<{ status: stri
   const admin = createAdminClient()
   const { data: b } = await admin.from("tournament_broadcasts").select("id, mux_live_stream_id, recording_status, vod_playback_id, ended_at").eq("id", broadcastId).maybeSingle()
   if (!b) return { status: "failed", reason: "Broadcast not found." }
-  if (b.recording_status === "ready") return { status: "ready", playbackId: b.vod_playback_id }
+  if (b.recording_status === "ready" && b.vod_playback_id) {
+    await publishBroadcastMedia(b.id)
+    return { status: "ready", playbackId: b.vod_playback_id }
+  }
   if (!b.ended_at) return { status: "recording", reason: "Still on air: the replay is made when it ends." }
   let assetId: string | undefined
   try {
@@ -140,7 +143,49 @@ export async function fileRecording(liveStreamId: string, assetId: string, playb
       duration_seconds: durationSeconds == null ? null : Math.round(durationSeconds), note: null })
     .eq("mux_live_stream_id", liveStreamId).select("id")
   if (!data?.length) return false
+  await publishBroadcastMedia(data[0].id).catch((e) => console.error("[production] publish media", e))
   // the one-off Mux live stream has done its job; the recording (asset) stays
   await deleteMuxLiveStream(liveStreamId).catch(() => {})
   return true
+}
+
+/*
+  A finished broadcast goes into the media library (migration 171): a public 'full_match' video tied to its
+  tournament and game, owned by whoever went live, so it has views, likes, comments, shares and moderation like any
+  video. Once per broadcast (tournament_broadcasts.media_id).
+*/
+export async function publishBroadcastMedia(broadcastId: string): Promise<string | null> {
+  const admin = createAdminClient()
+  const { data: b } = await admin.from("tournament_broadcasts")
+    .select("id, tournament_id, started_by, started_at, vod_playback_id, duration_seconds, media_id")
+    .eq("id", broadcastId).maybeSingle()
+  if (!b?.vod_playback_id) return null
+  if (b.media_id) return b.media_id
+  const { data: t } = await admin.from("tournaments").select("name, game_id, created_by").eq("id", b.tournament_id).maybeSingle()
+  const owner = b.started_by ?? t?.created_by
+  if (!t || !owner) return null
+  const day = new Date(b.started_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  const { data: m, error } = await admin.from("player_media").insert({
+    player_id: owner,
+    title: `${t.name}: tournament broadcast (${day})`,
+    description: `The full ${t.name} broadcast: feature matches, scoreboard and results, produced live on MAJH Events.`,
+    media_type: "full_match",
+    category: "tournament",
+    source_type: "mux",
+    url: `https://stream.mux.com/${b.vod_playback_id}.m3u8`,
+    video_url: `https://stream.mux.com/${b.vod_playback_id}.m3u8`,
+    embed_url: `https://player.mux.com/${b.vod_playback_id}`,
+    thumbnail_url: `https://image.mux.com/${b.vod_playback_id}/thumbnail.jpg?time=30`,
+    tournament_id: b.tournament_id,
+    game_id: t.game_id,
+    duration_seconds: b.duration_seconds,
+    aspect_ratio: "16:9",
+    visibility: "public",
+    moderation_status: "approved",
+    auto_generated: true,
+    published_at: new Date().toISOString(),
+  }).select("id").single()
+  if (error || !m) { console.error("[production] media insert", error); return null }
+  await admin.from("tournament_broadcasts").update({ media_id: m.id }).eq("id", b.id).is("media_id", null)
+  return m.id
 }
