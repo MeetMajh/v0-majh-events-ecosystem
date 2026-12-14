@@ -12,7 +12,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     tournament: { name: t.name, currentRound: swiss.at(-1)?.number ?? 0, totalPlayers: t.players },
     standings: standings.map((s) => ({
       rank: s.rank, player: s.player, points: s.points, matchWins: s.matchWins, matchLosses: s.matchLosses,
-      gameWins: s.gameWins, gameLosses: s.gameLosses, opponentWinPercentage: Math.round(s.omw * 1000) / 10,
+      gameWins: s.gameWins, gameLosses: s.gameLosses, opponentWinPercentage: Math.round(s.omw * 10) / 10,
     })),
     settings: { primaryColor: "#8b5cf6", accentColor: "#f5c542", backgroundOpacity: 0.85, showTop: 8 },
   }, { headers: { "Cache-Control": "no-store" } })

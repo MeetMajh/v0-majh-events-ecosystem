@@ -165,7 +165,7 @@ export default async function TournamentOverviewPage(props: { params: Promise<{ 
                     <td className="p-2">{p.player.name}{p.stat?.dropped && <span className="ml-2 text-xs text-muted-foreground">(dropped)</span>}</td>
                     <td className="p-2 text-right tabular-nums">{p.stat ? `${p.stat.matchWins}-${p.stat.matchLosses}${p.stat.matchDraws ? `-${p.stat.matchDraws}` : ""}` : "-"}</td>
                     <td className="p-2 text-right tabular-nums">{p.stat?.points ?? "-"}</td>
-                    <td className="p-2 text-right tabular-nums">{p.stat ? `${(p.stat.omw * 100).toFixed(1)}` : "-"}</td>
+                    <td className="p-2 text-right tabular-nums">{p.stat ? p.stat.omw.toFixed(1) : "-"}</td>
                   </tr>
                 ))}
               </tbody>
