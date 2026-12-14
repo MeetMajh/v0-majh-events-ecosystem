@@ -1,7 +1,7 @@
 import "server-only"
 import { EgressClient, EncodingOptionsPreset, StreamOutput, StreamProtocol } from "livekit-server-sdk"
 import { createAdminClient } from "@/lib/supabase/server"
-import { createMuxLiveStream } from "@/lib/mux"
+import { createMuxLiveStream, deleteMuxLiveStream, getMuxAsset, mux } from "@/lib/mux"
 import { featureRunning, notRunningMessage } from "@/lib/switches"
 
 /*
@@ -63,6 +63,10 @@ export async function startProduction(tournamentId: string, userId: string, orig
       new StreamOutput({ protocol: StreamProtocol.RTMP, urls }),
       { encodingOptions: EncodingOptionsPreset.H264_1080P_30, awaitStartSignal: false },
     )
+    await admin.from("tournament_broadcasts").insert({
+      tournament_id: tournamentId, mux_live_stream_id: mux.muxStreamId, live_playback_id: mux.playbackId ?? null,
+      started_by: userId, outputs: urls.length,
+    })
     await record(tournamentId, {
       status: "live", egress_id: egress.egressId, mux_live_stream_id: mux.muxStreamId, mux_playback_id: mux.playbackId ?? null,
       outputs: urls.length,
@@ -78,7 +82,12 @@ export async function startProduction(tournamentId: string, userId: string, orig
 
 export async function stopProduction(tournamentId: string): Promise<ProductionResult> {
   const admin = createAdminClient()
-  const { data: p } = await admin.from("tournament_productions").select("status, egress_id").eq("tournament_id", tournamentId).maybeSingle()
+  const { data: p } = await admin.from("tournament_productions").select("status, egress_id, mux_live_stream_id").eq("tournament_id", tournamentId).maybeSingle()
+  if (p?.mux_live_stream_id) {
+    // the recording is made by Mux once the stream goes idle; the webhook (or findRecording) files it
+    await admin.from("tournament_broadcasts").update({ ended_at: new Date().toISOString(), recording_status: "processing" })
+      .eq("mux_live_stream_id", p.mux_live_stream_id).is("ended_at", null)
+  }
   if (!p?.egress_id) {
     await record(tournamentId, { status: "idle", ended_at: new Date().toISOString() })
     return { ok: true }
@@ -91,4 +100,47 @@ export async function stopProduction(tournamentId: string): Promise<ProductionRe
   }
   await record(tournamentId, { status: "idle", egress_id: null, ended_at: new Date().toISOString() })
   return { ok: true }
+}
+
+/*
+  The replay of one broadcast. Normally the Mux webhook (video.asset.ready) files it; this asks Mux directly,
+  for a broadcast whose webhook was missed. Returns the broadcast's recording state.
+*/
+export async function findRecording(broadcastId: string): Promise<{ status: string; playbackId?: string | null; reason?: string }> {
+  const admin = createAdminClient()
+  const { data: b } = await admin.from("tournament_broadcasts").select("id, mux_live_stream_id, recording_status, vod_playback_id, ended_at").eq("id", broadcastId).maybeSingle()
+  if (!b) return { status: "failed", reason: "Broadcast not found." }
+  if (b.recording_status === "ready") return { status: "ready", playbackId: b.vod_playback_id }
+  if (!b.ended_at) return { status: "recording", reason: "Still on air: the replay is made when it ends." }
+  let assetId: string | undefined
+  try {
+    const stream = await mux.video.liveStreams.retrieve(b.mux_live_stream_id)
+    assetId = stream.recent_asset_ids?.[stream.recent_asset_ids.length - 1] ?? stream.active_asset_id ?? undefined
+  } catch {
+    return { status: b.recording_status, reason: "Mux doesn't know this stream any more." }
+  }
+  if (!assetId) return { status: "processing", reason: "Mux hasn't made the recording yet." }
+  const asset = await getMuxAsset(assetId)
+  if (!asset) return { status: "processing", reason: "Mux hasn't made the recording yet." }
+  if (asset.status === "errored") {
+    await admin.from("tournament_broadcasts").update({ recording_status: "failed", mux_asset_id: assetId, note: "Mux could not process the recording" }).eq("id", b.id)
+    return { status: "failed", reason: "Mux could not process the recording." }
+  }
+  const playbackId = asset.playback_ids?.find((x: { policy?: string }) => x.policy === "public")?.id ?? asset.playback_ids?.[0]?.id
+  if (asset.status !== "ready" || !playbackId) return { status: "processing", reason: "Mux is still processing the recording." }
+  await fileRecording(b.mux_live_stream_id, assetId, playbackId, asset.duration ?? null)
+  return { status: "ready", playbackId }
+}
+
+/* Called by the Mux webhook and findRecording: a recording is ready for a tournament broadcast. True if it was one. */
+export async function fileRecording(liveStreamId: string, assetId: string, playbackId: string, durationSeconds: number | null): Promise<boolean> {
+  const admin = createAdminClient()
+  const { data } = await admin.from("tournament_broadcasts")
+    .update({ recording_status: "ready", mux_asset_id: assetId, vod_playback_id: playbackId,
+      duration_seconds: durationSeconds == null ? null : Math.round(durationSeconds), note: null })
+    .eq("mux_live_stream_id", liveStreamId).select("id")
+  if (!data?.length) return false
+  // the one-off Mux live stream has done its job; the recording (asset) stays
+  await deleteMuxLiveStream(liveStreamId).catch(() => {})
+  return true
 }

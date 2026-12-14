@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { fileRecording } from "@/lib/streaming/production"
 import crypto from "crypto"
 import { deleteMuxLiveStream } from "@/lib/mux"
 import { createAdminClient } from "@/lib/supabase/server"
@@ -112,6 +113,8 @@ export async function POST(request: NextRequest) {
         const liveStreamId = event.data.live_stream_id
         const playbackId = event.data.playback_ids?.find((p) => p.policy === "public")?.id ?? event.data.playback_ids?.[0]?.id
         if (liveStreamId && playbackId) {
+          // A tournament production (migration 169)?
+          if (await fileRecording(liveStreamId, event.data.id, playbackId, (event.data as { duration?: number }).duration ?? null)) break
           // A browser-studio recording (LiveKit egress -> a one-off Mux stream, migration 136)?
           const { data: studio } = await admin
             .from("stream_sessions")
@@ -163,6 +166,10 @@ export async function POST(request: NextRequest) {
       case "video.asset.errored": {
         const liveStreamId = event.data.live_stream_id
         if (liveStreamId) {
+          await admin
+            .from("tournament_broadcasts")
+            .update({ recording_status: "failed", note: "Mux could not process the recording" })
+            .eq("mux_live_stream_id", liveStreamId)
           await admin
             .from("stream_sessions")
             .update({ recording_status: "failed", recording_note: "Mux could not process the recording", updated_at: now })

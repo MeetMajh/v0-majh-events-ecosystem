@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { Radio } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
+import { PastBroadcasts } from "@/components/tournaments/past-broadcasts"
 
 /* The tournament's own broadcast (migration 166): shown while the production desk is on air, hidden otherwise. */
 export function ProductionPlayer({ tournamentId }: { tournamentId: string }) {
@@ -18,7 +19,7 @@ export function ProductionPlayer({ tournamentId }: { tournamentId: string }) {
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [tournamentId])
-  if (!playback) return null
+  if (!playback) return <div className="mb-6"><PastBroadcasts tournamentId={tournamentId} /></div>
   return (
     <div className="mb-6">
       <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-red-500"><Radio className="h-4 w-4 animate-pulse" /> Live broadcast</p>

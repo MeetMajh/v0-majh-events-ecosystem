@@ -269,3 +269,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `/overlay/program/<t>?key=` pushed to Mux + every enabled destination. The program page follows the broadcast desk
   (feature/backup/slate) without restarting. Desk: `/dashboard/tournaments/<id>/production`; the public live page
   shows the Mux player while on air. Runs only while `tstream_feature_table` and `tstream_egress` run.
+- **Broadcast history (169):** each Go live leaves a `tournament_broadcasts` row (Mux live stream, outputs, start/end);
+  the Mux webhook (`video.asset.ready` -> `fileRecording`) files the replay and deletes the one-off live stream;
+  `POST /api/production/recording` (`findRecording`) asks Mux directly when the webhook was missed. Replays show on
+  the desk (all, with status) and the public live page (ready ones only). Writes are server-only.

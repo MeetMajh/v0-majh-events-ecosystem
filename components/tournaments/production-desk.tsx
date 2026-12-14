@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast"
 import { MatchVideo } from "@/components/play/match-video"
 import { RoomsBroadcastCard } from "@/components/tournaments/rooms-broadcast-card"
 import { useBroadcastState } from "@/components/overlay/broadcast-state-layer"
+import { PastBroadcasts } from "@/components/tournaments/past-broadcasts"
 
 /*
   The production desk (migrations 155, 158, 165-168). Pick the feature table and its backup, watch both
@@ -133,6 +134,12 @@ export function ProductionDesk({ tournamentId, tournamentSlug, roundId, matches 
               className="aspect-video w-full max-w-3xl rounded-lg border" allow="autoplay; fullscreen" />
           </CardContent>
         )}
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base">Past broadcasts</CardTitle>
+          <CardDescription>Every time you went live, with its replay (ready a few minutes after you end).</CardDescription></CardHeader>
+        <CardContent><PastBroadcasts tournamentId={tournamentId} staff /></CardContent>
       </Card>
 
       <RoomsBroadcastCard tournamentId={tournamentId} tournamentSlug={tournamentSlug} roundId={roundId} matches={matches} />
