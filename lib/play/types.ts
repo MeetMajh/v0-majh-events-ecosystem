@@ -48,10 +48,12 @@ export type RoomPlayer = {
 export type MatchRoom = {
   id: string
   status: "ready_check" | "playing" | "completed" | "disputed" | "ended" | "cancelled"
-  kind: "spar"
+  kind: "spar" | "tournament"
   format_key: string
   format_label: string | null
   ready_deadline: string | null
+  /** tournament rooms: when the no-show rule awards the match (D-038) */
+  no_show_at?: string | null
   started_at: string | null
   ended_at: string | null
   winner_id: string | null
@@ -61,6 +63,12 @@ export type MatchRoom = {
   rematch_room_id?: string | null
   h2h?: { played: number; wins: number; losses: number; draws: number } | null
   game: { slug: string; name: string; join_method: QueueGame["join_method"]; handle_label: string; handle_help: string | null }
+  /** tournament rooms (migration 158-159) */
+  tournament?: {
+    id: string; slug: string; name: string; match_id: string; round: number | null; table: number | null
+    match_status: string; player1_wins: number | null; player2_wins: number | null; draws: number | null
+    agreement: string | null; no_show_minutes: number
+  } | null
   me: string
   players: RoomPlayer[]
 }

@@ -114,6 +114,7 @@ import { getTournamentIssues, updateIssueStatus, createIssue } from "@/lib/tourn
 import { ISSUE_CATEGORIES } from "@/lib/tournament-issue-constants"
 import type { TournamentStatus } from "@/lib/tournament-controller-actions"
 import { useTournamentRealtime } from "@/hooks/use-tournament-realtime"
+import { RoomsBroadcastCard } from "@/components/tournaments/rooms-broadcast-card"
 import { RoundGateDialog } from "@/components/tournaments/round-gate-dialog"
 import type { RoundCheck } from "@/lib/tournament-controller-actions"
 
@@ -958,6 +959,12 @@ const handleAddPlayer = () => {
             </div>
           </div>
         </header>
+        <RoomsBroadcastCard
+          tournamentId={tournament.id}
+          tournamentSlug={tournament.slug}
+          roundId={currentRound?.id ?? null}
+          matches={(currentRound?.matches ?? []).map((m) => ({ id: m.id, table_number: m.table_number, is_bye: m.is_bye, player1: m.player1, player2: m.player2 }))}
+        />
 
         {/* Content Area */}
         <div className="p-6">

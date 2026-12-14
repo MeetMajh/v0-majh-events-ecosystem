@@ -228,3 +228,17 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   logged in `tournament_broadcast_log`.
 - Overlays mount `<BroadcastStateLayer>` and follow the state live. `/overlay/tournament/<slug>/match` always shows the
   current feature match.
+
+## Tournament match rooms and no-shows (migrations 156-159, D-038)
+
+- Joining is `join_tournament` only (as yourself; paid entries debit the wallet and record reserved funds). Nobody marks
+  themselves paid (`core.guard_participant_self_service`).
+- Every pairing of a started round gets a match room when rooms are on (`tournaments.match_rooms`: auto_paid default =
+  paid tournaments automatically; organizers switch it on the controller's "Match rooms and feature table" card).
+  `/play/room/<id>` shows `<TournamentRoomPanel>`: ready check on the no-show clock, "I need more time"
+  (extension_request ticket), score by seat through `tournament_report_result`. A confirmed result closes the room.
+- No-show (`core.tournament_noshow_sweep`, pg_cron every minute): one player ready at the deadline -> 2-0 to them,
+  `reported_agreement_status = 'no_show'`, plus a no_show ticket; an extension request holds it for staff; nobody ready ->
+  no result, high-severity ticket. Staff overrule with an organizer report.
+- Players see their open room on the player controller (`<MyTournamentRoomBanner>`, `my_tournament_rooms()`).
+- Feature match + backup + "Use backup" live on the same card (`broadcast_control`).

@@ -1,5 +1,6 @@
 "use client"
 
+import { MyTournamentRoomBanner } from "@/components/play/my-tournament-room-banner"
 import { PlayerHelp } from "@/components/tournaments/player-help"
 import { useState, useTransition, useEffect, useCallback } from "react"
 import Link from "next/link"
@@ -348,6 +349,7 @@ export function PlayerController({
         {/* Help from the tournament staff (tickets, migration 146) */}
         <Card>
           <CardContent className="p-4">
+            <MyTournamentRoomBanner />
             <PlayerHelp tournamentId={tournament.id} matchId={currentMatch?.id ?? null} />
           </CardContent>
         </Card>
