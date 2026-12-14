@@ -236,148 +236,24 @@ export async function updateTournamentStatus(tournamentId: string, status: strin
 // ── Registration ──
 
 export async function registerForTournament(tournamentId: string) {
+  // One path for joining (and paying): public.join_tournament (migrations 156-157). It debits the
+  // wallet, records the entry fee and reserved funds, and registers the player as themselves only.
+  // This used to write wallets from the browser (refused silently) and still mark the player "paid".
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { error: "You must be signed in" }
-
-  // 1. Fetch tournament details
-  const { data: tournament } = await supabase
-    .from("tournaments")
-    .select("id, name, max_participants, status, entry_fee_cents, slug")
-    .eq("id", tournamentId)
-    .single()
-
-  if (!tournament || tournament.status !== "registration") {
-    return { error: "Registration is closed" }
-  }
-
-  // 2. Check if already registered using tournament_participants
-  const { data: existingParticipant } = await supabase
-    .from("tournament_participants")
-    .select("id")
-    .eq("tournament_id", tournamentId)
-    .eq("user_id", user.id)
-    .single()
-
-  if (existingParticipant) {
-    return { error: "Already registered for this tournament" }
-  }
-
-  // 3. Count current participants
-  const { count } = await supabase
-    .from("tournament_participants")
-    .select("*", { count: "exact", head: true })
-    .eq("tournament_id", tournamentId)
-    .in("status", ["registered", "checked_in"])
-
-  if (tournament.max_participants && (count ?? 0) >= tournament.max_participants) {
-    return { error: "Tournament is full" }
-  }
-
-  // 4. If there's an entry fee, check wallet and deduct
-  if (tournament.entry_fee_cents > 0) {
-    // Get wallet
-    const { data: wallet } = await supabase
-      .from("wallets")
-      .select("user_id, balance_cents")
-      .eq("user_id", user.id)
-      .single()
-
-    if (!wallet) {
-      return { error: "No wallet found. Please add funds to your account first." }
+  if (!user) return { error: "You must be signed in to register" }
+  const { data, error } = await supabase.rpc("join_tournament", { p_user_id: user.id, p_tournament_id: tournamentId })
+  if (error) return { error: error.message }
+  const res = (data ?? {}) as { success?: boolean; error?: string; insufficientFunds?: boolean; requiredCents?: number; balanceCents?: number }
+  if (!res.success) {
+    return {
+      error: res.error || "Registration failed",
+      insufficientFunds: res.insufficientFunds,
+      required: res.requiredCents,
+      available: res.balanceCents,
     }
-
-    if (wallet.balance_cents < tournament.entry_fee_cents) {
-      return { 
-        error: `Insufficient funds. You need $${(tournament.entry_fee_cents / 100).toFixed(2)} but have $${(wallet.balance_cents / 100).toFixed(2)}.`,
-        insufficientFunds: true,
-        required: tournament.entry_fee_cents,
-        available: wallet.balance_cents
-      }
-    }
-
-    // Deduct from wallet
-    const { error: walletError } = await supabase
-      .from("wallets")
-      .update({
-        balance_cents: wallet.balance_cents - tournament.entry_fee_cents,
-        updated_at: new Date().toISOString()
-      })
-      .eq("user_id", user.id)
-
-    if (walletError) {
-      return { error: "Failed to process payment: " + walletError.message }
-    }
-
-    // Record transaction
-    const { error: txError } = await supabase
-      .from("financial_transactions")
-      .insert({
-        user_id: user.id,
-        type: "entry_fee",
-        amount_cents: -tournament.entry_fee_cents,
-        status: "completed",
-        description: `Entry fee for ${tournament.name}`,
-        reference_type: "tournament",
-        reference_id: tournament.id
-      })
-
-    if (txError) {
-      // Rollback wallet deduction
-      await supabase
-        .from("wallets")
-        .update({ balance_cents: wallet.balance_cents })
-        .eq("user_id", user.id)
-      return { error: "Failed to record transaction: " + txError.message }
-    }
-
-    // Insert participant with paid status
-    const { error: participantError } = await supabase
-      .from("tournament_participants")
-      .insert({
-        tenant_id: MAJH_EVENTS_TENANT_ID,
-        tournament_id: tournamentId,
-        user_id: user.id,
-        status: "registered",
-        payment_status: "paid",
-        registered_at: new Date().toISOString()
-      })
-
-    if (participantError) {
-      // Rollback: refund wallet and delete transaction
-      await supabase
-        .from("wallets")
-        .update({ balance_cents: wallet.balance_cents })
-        .eq("user_id", user.id)
-      
-      if (participantError.code === "23505") return { error: "Already registered" }
-      return { error: "Failed to register: " + participantError.message }
-    }
-
-    revalidatePath("/esports")
-    revalidatePath("/dashboard")
-    return { success: true, paid: true }
   }
-
-  // 5. Free tournament - register directly
-  const { error } = await supabase
-    .from("tournament_participants")
-    .insert({
-      tenant_id: MAJH_EVENTS_TENANT_ID,
-      tournament_id: tournamentId,
-      user_id: user.id,
-      status: "registered",
-      payment_status: "free",
-      registered_at: new Date().toISOString()
-    })
-
-  if (error) {
-    if (error.code === "23505") return { error: "Already registered" }
-    return { error: error.message }
-  }
-
-  revalidatePath("/esports")
-  revalidatePath("/dashboard")
+  revalidatePath(`/esports/tournaments`)
   return { success: true }
 }
 
