@@ -38,7 +38,7 @@ export function useBroadcastState(tournament: string | null | undefined) {
       })
     load()
     const ch = supabase
-      .channel(`broadcast-state-${tournament}`)
+      .channel(`broadcast-state-${tournament}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_broadcast_state" }, load)
       .subscribe()
     return () => { live = false; supabase.removeChannel(ch) }

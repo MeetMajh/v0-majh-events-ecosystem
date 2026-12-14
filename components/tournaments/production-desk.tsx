@@ -57,7 +57,7 @@ export function ProductionDesk({ tournamentId, tournamentSlug, roundId, matches 
 
   useEffect(() => {
     load()
-    const ch = supabase.channel(`production-${tournamentId}`)
+    const ch = supabase.channel(`production-${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_productions", filter: `tournament_id=eq.${tournamentId}` }, load)
       .subscribe()
     return () => { supabase.removeChannel(ch) }

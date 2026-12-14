@@ -13,7 +13,7 @@ export function ProductionPlayer({ tournamentId }: { tournamentId: string }) {
       supabase.from("tournament_productions").select("status, mux_playback_id").eq("tournament_id", tournamentId).maybeSingle()
         .then(({ data }) => setPlayback(data?.status === "live" ? data.mux_playback_id : null))
     load()
-    const ch = supabase.channel(`prod-watch-${tournamentId}`)
+    const ch = supabase.channel(`prod-watch-${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_productions", filter: `tournament_id=eq.${tournamentId}` }, load)
       .subscribe()
     return () => { supabase.removeChannel(ch) }
