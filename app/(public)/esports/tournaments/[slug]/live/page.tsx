@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ProductionPlayer } from "@/components/tournaments/production-player"
 import { 
   Maximize2, 
   Minimize2, 
@@ -319,6 +320,7 @@ export default function SpectatorViewPage() {
       </header>
 
       <main className="container py-6">
+        <ProductionPlayer tournamentId={tournament.id} />
         {/* Round indicator */}
         <div className="mb-6 flex items-center justify-center gap-4">
           <Badge variant="outline" className="text-lg px-4 py-1">

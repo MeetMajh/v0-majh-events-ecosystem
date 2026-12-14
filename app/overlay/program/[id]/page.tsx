@@ -1,0 +1,98 @@
+"use client"
+
+import { Suspense, useEffect, useState } from "react"
+import { useParams, useSearchParams } from "next/navigation"
+import { Track } from "livekit-client"
+import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useTracks, type TrackReferenceOrPlaceholder } from "@livekit/components-react"
+import { BroadcastStateLayer, useBroadcastState } from "@/components/overlay/broadcast-state-layer"
+
+/*
+  The broadcast program (migrations 166-168). LiveKit web egress opens this page and streams it to Mux and
+  every destination. It shows the feature table's match room: both players' game screens side by side, their
+  cameras in the corners, the live scoreboard (/overlay/match/<id>) on top, and the broadcast desk's slate.
+  When the desk switches the feature table (or uses the backup), this page joins the new room by itself.
+  It signs in with the production key in its address; the key only lets it watch.
+*/
+
+type Pass = { ok: boolean; room?: string | null; token?: string; url?: string; featureMatchId?: string | null; reason?: string }
+
+function Program() {
+  const { id } = useParams<{ id: string }>()
+  const key = useSearchParams().get("key") ?? ""
+  const state = useBroadcastState(id)
+  const [pass, setPass] = useState<Pass | null>(null)
+
+  useEffect(() => {
+    let live = true
+    fetch(`/api/production/program-token?t=${id}&key=${encodeURIComponent(key)}`, { cache: "no-store" })
+      .then((r) => r.json()).then((p: Pass) => { if (live) setPass(p) }).catch(() => {})
+    return () => { live = false }
+  }, [id, key, state?.feature_match_id])
+
+  return (
+    <div style={{ width: 1920, height: 1080, background: "#05060a", position: "relative", overflow: "hidden", color: "white" }}>
+      <BroadcastStateLayer tournament={id} />
+      {pass?.ok && pass.room && pass.token && pass.url ? (
+        <LiveKitRoom key={pass.room} token={pass.token} serverUrl={pass.url} connect audio={false} video={false} style={{ width: "100%", height: "100%" }}>
+          <ProgramStage />
+          <RoomAudioRenderer />
+        </LiveKitRoom>
+      ) : (
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" }}>
+          <p style={{ fontSize: 64, fontWeight: 900 }}>{state?.tournament_name ?? "MAJH Events"}</p>
+          <p style={{ fontSize: 32, opacity: 0.7, marginTop: 12 }}>
+            {pass && !pass.ok ? "Broadcast pass refused" : "The feature match starts soon"}
+          </p>
+        </div>
+      )}
+      {pass?.featureMatchId && (
+        <iframe
+          key={pass.featureMatchId}
+          src={`/overlay/match/${pass.featureMatchId}`}
+          title="Scoreboard"
+          style={{ position: "absolute", top: 0, left: 0, width: 1920, height: 220, border: 0, background: "transparent", pointerEvents: "none" }}
+        />
+      )}
+    </div>
+  )
+}
+
+function Tile({ track, style }: { track?: TrackReferenceOrPlaceholder; style: React.CSSProperties }) {
+  return (
+    <div style={{ position: "absolute", overflow: "hidden", borderRadius: 12, background: "#111", ...style }}>
+      {track && "publication" in track && track.publication ? (
+        <VideoTrack trackRef={track as never} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+      ) : null}
+    </div>
+  )
+}
+
+function ProgramStage() {
+  const screens = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: true })
+  const cams = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }], { onlySubscribed: true })
+  // seat order: keep each player on the same side (sorted by identity)
+  const byId = (a: TrackReferenceOrPlaceholder, b: TrackReferenceOrPlaceholder) => a.participant.identity.localeCompare(b.participant.identity)
+  const s = [...screens].sort(byId)
+  const c = [...cams].sort(byId)
+  if (s.length === 0) {
+    // no game screens yet: the cameras fill the stage
+    return (
+      <>
+        <Tile track={c[0]} style={{ left: 40, top: 240, width: 900, height: 600 }} />
+        <Tile track={c[1]} style={{ left: 980, top: 240, width: 900, height: 600 }} />
+      </>
+    )
+  }
+  return (
+    <>
+      <Tile track={s[0]} style={{ left: 20, top: 230, width: 930, height: 620 }} />
+      <Tile track={s[1]} style={{ left: 970, top: 230, width: 930, height: 620 }} />
+      <Tile track={c[0]} style={{ left: 20, top: 870, width: 320, height: 190 }} />
+      <Tile track={c[1]} style={{ left: 1580, top: 870, width: 320, height: 190 }} />
+    </>
+  )
+}
+
+export default function ProgramPage() {
+  return <Suspense fallback={null}><Program /></Suspense>
+}

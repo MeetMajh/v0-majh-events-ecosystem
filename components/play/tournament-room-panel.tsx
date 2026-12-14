@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { createClient } from "@/lib/supabase/client"
 import type { MatchRoom } from "@/lib/play/types"
+import { MatchVideo } from "@/components/play/match-video"
 
 /*
   The tournament half of a match room (migrations 158-159). Ready check with the no-show clock (D-038),
@@ -91,6 +92,8 @@ export function TournamentRoomPanel({ room, roomId, onChange }: { room: MatchRoo
           </div>
         </div>
       )}
+
+      {(room.status === "ready_check" || room.status === "playing") && <MatchVideo roomId={roomId} />}
 
       {room.status === "playing" && (
         <div className="space-y-3 rounded-lg border p-5">

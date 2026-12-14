@@ -254,3 +254,18 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   eliminated; `tournament_top_cut_replace` brings in the next player before the first cut round starts; elimination
   rounds advance on close; `tournament_finalize_results` places by bracket. Money on the controller is
   `tournament_payment_summary` (what was really collected; flags "paid" entries with no payment).
+
+## Cash entries, video rooms, in-house production (migrations 164-168)
+
+- **Offline payments (164):** an entry paid in cash/card terminal/bank transfer is recorded by the organizer with
+  `tournament_record_offline_payment` (void with `tournament_void_offline_payment`); `tournament_payment_summary`
+  reports `unbackedPaid` (paid entries with neither a wallet nor an offline payment).
+- **LiveKit grants (165):** `/api/livekit/token` mints only what `public.livekit_grant(room)` allows: `match-<room>`
+  players publish (camera, mic, game screen), tournament staff watch hidden; `majh-*` studio rooms as before.
+  `components/play/match-video.tsx` is the in-room video (player controller and room page).
+- **Production (166-168):** `tournament_productions` (state, Realtime), `tournament_stream_destinations` (keys captured
+  to `core.stream_credentials`; list with `tournament_destinations`). Go live = `POST /api/production`
+  (`lib/streaming/production.ts`): new production key, Mux live stream, LiveKit web egress of
+  `/overlay/program/<t>?key=` pushed to Mux + every enabled destination. The program page follows the broadcast desk
+  (feature/backup/slate) without restarting. Desk: `/dashboard/tournaments/<id>/production`; the public live page
+  shows the Mux player while on air. Runs only while `tstream_feature_table` and `tstream_egress` run.

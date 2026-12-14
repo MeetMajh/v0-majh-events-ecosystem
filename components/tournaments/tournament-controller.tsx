@@ -964,6 +964,10 @@ const handleAddPlayer = () => {
         </header>
         <TournamentLiveRefresh tournamentId={tournament.id} />
         <TopCutCard tournamentId={tournament.id} />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
+          <span>Run the stream from here: watch the feature and backup rooms, add YouTube/Twitch/Kick destinations, go live.</span>
+          <Button asChild size="sm" variant="outline"><Link href={`/dashboard/tournaments/${tournament.id}/production`}>Production desk</Link></Button>
+        </div>
         <RoomsBroadcastCard
           tournamentId={tournament.id}
           tournamentSlug={tournament.slug}
