@@ -348,7 +348,7 @@ export function BracketView({
   useEffect(() => {
     const supabase = createClient()
     const channel = supabase
-      .channel(`bracket-${tournamentId}`)
+      .channel(`bracket-${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "matches", filter: `tournament_id=eq.${tournamentId}` },

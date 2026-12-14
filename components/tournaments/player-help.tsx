@@ -53,7 +53,7 @@ export function PlayerHelp({ tournamentId, matchId }: { tournamentId: string; ma
   useEffect(() => {
     void load()
     const ch = supabase
-      .channel(`my-tickets:${tournamentId}`)
+      .channel(`my-tickets:${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_issues", filter: `tournament_id=eq.${tournamentId}` }, () => void load())
       .subscribe()
     return () => void supabase.removeChannel(ch)
@@ -63,7 +63,7 @@ export function PlayerHelp({ tournamentId, matchId }: { tournamentId: string; ma
     if (!openId) return
     void getIssueThread(openId).then(setThread)
     const ch = supabase
-      .channel(`my-ticket:${openId}`)
+      .channel(`my-ticket:${openId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "tournament_issue_messages", filter: `issue_id=eq.${openId}` }, () =>
         void getIssueThread(openId).then(setThread),
       )

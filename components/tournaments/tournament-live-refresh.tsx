@@ -23,7 +23,7 @@ export function TournamentLiveRefresh({ tournamentId }: { tournamentId: string }
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => router.refresh(), 400)
     }
-    let ch = supabase.channel(`tournament-live-${tournamentId}`)
+    let ch = supabase.channel(`tournament-live-${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
     for (const table of TABLES) {
       ch = ch.on("postgres_changes", { event: "*", schema: "public", table, filter: `tournament_id=eq.${tournamentId}` }, bump)
     }

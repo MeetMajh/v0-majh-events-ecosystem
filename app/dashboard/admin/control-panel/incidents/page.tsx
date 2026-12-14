@@ -85,7 +85,7 @@ export default function IncidentsPage() {
 
     // Real-time subscription
     const channel = supabase
-      .channel("incidents-realtime")
+      .channel(`incidents-realtime-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "system_alerts" }, fetchAlerts)
       .subscribe()
 

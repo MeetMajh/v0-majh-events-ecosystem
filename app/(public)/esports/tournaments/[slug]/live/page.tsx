@@ -191,7 +191,7 @@ export default function SpectatorViewPage() {
     
     const supabase = createClient()
     const channel = supabase
-      .channel(`spectator-${tournament.id}`)
+      .channel(`spectator-${tournament.id}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { 

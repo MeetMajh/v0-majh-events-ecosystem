@@ -149,7 +149,7 @@ export default function BroadcastControlPage() {
     loadState()
     if (!selectedTournament) return
     const ch = supabase
-      .channel(`broadcast-desk-${selectedTournament}`)
+      .channel(`broadcast-desk-${selectedTournament}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_broadcast_state", filter: `tournament_id=eq.${selectedTournament}` }, () => loadState())
       .subscribe()
     return () => { supabase.removeChannel(ch) }

@@ -49,7 +49,7 @@ export function MatchChat({ matchId, currentUserId, className }: MatchChatProps)
     const supabase = createClient()
     
     const channel = supabase
-      .channel(`chat-${matchId}`)
+      .channel(`chat-${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {

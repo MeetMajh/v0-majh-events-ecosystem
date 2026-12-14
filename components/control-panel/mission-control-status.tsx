@@ -120,7 +120,7 @@ export function MissionControlStatus() {
 
     // Subscribe to real-time changes
     const channel = supabase
-      .channel("mission-control")
+      .channel(`mission-control-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "system_controls" }, fetchSystemState)
       .on("postgres_changes", { event: "*", schema: "public", table: "system_alerts" }, fetchSystemState)
       .on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, fetchSystemState)

@@ -61,7 +61,7 @@ export function useStreamEngagement(kind: StreamKind, id: string, { track }: { t
 
     const supabase = createClient()
     const channel = supabase
-      .channel(`stream-stats:${kind}:${id}`)
+      .channel(`stream-stats:${kind}:${id}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "stream_stats", filter: `stream_id=eq.${id}` },

@@ -36,7 +36,7 @@ export function useTournamentRealtime({
     
     // Create channel for this tournament
     const channel = supabase
-      .channel(`tournament-live-${tournamentId}`)
+      .channel(`tournament-live-${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       // Listen for match updates
       .on(
         "postgres_changes",
@@ -114,7 +114,7 @@ export function usePlayerMatchRealtime({
     const supabase = createClient()
     
     const channel = supabase
-      .channel(`match-live-${matchId}`)
+      .channel(`match-live-${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { 

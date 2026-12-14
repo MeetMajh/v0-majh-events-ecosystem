@@ -70,7 +70,7 @@ export default function ObsLivePage() {
     })()
 
     const channel = supabase
-      .channel(`obs-stream:${id}`)
+      .channel(`obs-stream:${id}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_streams", filter: `id=eq.${id}` }, (payload) => {
         const row = payload.new as Partial<ObsStream>
         setStream((s) => (s ? { ...s, ...row } : s))

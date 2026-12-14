@@ -46,7 +46,7 @@ export function useFinancialRealtime() {
 
   useEffect(() => {
     const channel = supabase
-      .channel("financial-updates")
+      .channel(`financial-updates-${Math.random().toString(36).slice(2, 10)}`)
       // Financial transactions - track all changes for accurate ledger
       .on(
         "postgres_changes",
@@ -151,7 +151,7 @@ export function useWalletRealtime(userId: string | undefined) {
     if (!userId) return
 
     const channel = supabase
-      .channel(`wallet-${userId}`)
+      .channel(`wallet-${userId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { 
@@ -191,7 +191,7 @@ export function useEscrowRealtime(tournamentId: string | undefined) {
     if (!tournamentId) return
 
     const channel = supabase
-      .channel(`escrow-${tournamentId}`)
+      .channel(`escrow-${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { 

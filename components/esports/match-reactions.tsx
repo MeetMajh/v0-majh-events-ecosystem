@@ -44,7 +44,7 @@ export function MatchReactions({ matchId, sessionId, variant = "bar", className 
     const supabase = createClient()
     
     const channel = supabase
-      .channel(`reactions-${matchId}`)
+      .channel(`reactions-${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {

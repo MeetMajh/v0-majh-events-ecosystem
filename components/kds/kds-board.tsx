@@ -31,7 +31,7 @@ export function KdsBoard({ tenantId, businessName, station, initial }: { tenantI
   useEffect(() => {
     const supabase = createClient()
     const channel = supabase
-      .channel(`kds-${tenantId}`)
+      .channel(`kds-${tenantId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `tenant_id=eq.${tenantId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `tenant_id=eq.${tenantId}` }, refresh)
       .subscribe()

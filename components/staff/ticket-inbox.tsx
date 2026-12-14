@@ -67,7 +67,7 @@ export function TicketInbox({ tournamentId }: { tournamentId: string }) {
     setOpenId(null)
     void load()
     const ch = supabase
-      .channel(`tickets:${tournamentId}`)
+      .channel(`tickets:${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_issues", filter: `tournament_id=eq.${tournamentId}` }, () => void load())
       .subscribe()
     return () => void supabase.removeChannel(ch)
@@ -77,7 +77,7 @@ export function TicketInbox({ tournamentId }: { tournamentId: string }) {
     if (!openId) return
     void loadThread(openId)
     const ch = supabase
-      .channel(`ticket:${openId}`)
+      .channel(`ticket:${openId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "tournament_issue_messages", filter: `issue_id=eq.${openId}` }, () => void loadThread(openId))
       .subscribe()
     return () => void supabase.removeChannel(ch)

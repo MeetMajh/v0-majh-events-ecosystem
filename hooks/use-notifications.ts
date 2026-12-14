@@ -34,7 +34,7 @@ export function useNotificationCount() {
     const supabase = createClient()
     
     const channel = supabase
-      .channel("notification-count-hook")
+      .channel(`notification-count-hook-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications" },

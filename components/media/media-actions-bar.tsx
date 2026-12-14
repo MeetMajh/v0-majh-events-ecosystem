@@ -52,7 +52,7 @@ export function MediaActionsBar({ mediaId, title, layout = "row", commentsHref, 
     mediaState(mediaId).then((s) => { if (live) apply(s) })
     const supabase = createClient()
     const channel = supabase
-      .channel(`media-${mediaId}`)
+      .channel(`media-${mediaId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "player_media", filter: `id=eq.${mediaId}` },
         () => { mediaState(mediaId).then((s) => { if (live) apply(s) }) })
       .subscribe()

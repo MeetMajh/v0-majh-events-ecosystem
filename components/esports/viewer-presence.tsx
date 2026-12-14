@@ -55,7 +55,7 @@ export function ViewerCount({
     const supabase = createClient()
 
     const channel = supabase
-      .channel(`viewers:${matchId}`)
+      .channel(`viewers:${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {

@@ -68,7 +68,7 @@ export function MatchPredictions({
 
     // Subscribe to new predictions
     const channel = supabase
-      .channel(`predictions:${matchId}`)
+      .channel(`predictions:${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {

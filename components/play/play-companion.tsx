@@ -98,7 +98,7 @@ export function PlayCompanion() {
     if (!userId) return
     void refresh()
     const ch = supabase
-      .channel(`companion:queue:${userId}`)
+      .channel(`companion:queue:${userId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "queue_entries", filter: `user_id=eq.${userId}` }, () => void refresh())
       .subscribe()
     const poll = setInterval(() => void refresh(), 10000)
@@ -112,7 +112,7 @@ export function PlayCompanion() {
     if (!roomId) return
     void loadRoom(roomId)
     const ch = supabase
-      .channel(`companion:room:${roomId}`)
+      .channel(`companion:room:${roomId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "match_rooms", filter: `id=eq.${roomId}` }, () => void loadRoom(roomId))
       .on("postgres_changes", { event: "*", schema: "public", table: "match_room_players", filter: `room_id=eq.${roomId}` }, () => void loadRoom(roomId))
       .subscribe()

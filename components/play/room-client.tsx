@@ -61,7 +61,7 @@ export function RoomClient({ roomId }: { roomId: string }) {
     void loadRoom()
     void loadMessages()
     const channel = supabase
-      .channel(`room:${roomId}`)
+      .channel(`room:${roomId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "match_rooms", filter: `id=eq.${roomId}` }, () => void loadRoom())
       .on("postgres_changes", { event: "*", schema: "public", table: "match_room_players", filter: `room_id=eq.${roomId}` }, () => void loadRoom())
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "match_room_messages", filter: `room_id=eq.${roomId}` }, () => void loadMessages())

@@ -383,7 +383,7 @@ export default function MajhLivePage() {
 
     // Realtime subscriptions
     const matchChannel = supabase
-      .channel("live-matches")
+      .channel(`live-matches-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournament_matches" },
@@ -394,7 +394,7 @@ export default function MajhLivePage() {
       })
 
     const tournamentChannel = supabase
-      .channel("live-tournaments")
+      .channel(`live-tournaments-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournaments" },
@@ -410,7 +410,7 @@ export default function MajhLivePage() {
       streamTimer = setTimeout(() => void fetchStreams(), 800)
     }
     const streamChannel = supabase
-      .channel("live-streams")
+      .channel(`live-streams-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "stream_sessions" }, refreshStreams)
       .on("postgres_changes", { event: "*", schema: "public", table: "user_streams" }, refreshStreams)
       .on("postgres_changes", { event: "*", schema: "public", table: "stream_sources" }, refreshStreams)

@@ -130,7 +130,7 @@ export function RealtimeAlertsPanel({ tenantId }: RealtimeAlertsPanelProps) {
 
     // Set up real-time subscription
     const channel = supabase
-      .channel("alert_history_changes")
+      .channel(`alert_history_changes-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {

@@ -53,7 +53,7 @@ export function initializeRealtimeConnection() {
   // as a whole, so the live count never heard "stream ended".
   const listen = (name: string, table: string, handler: (payload: any) => void, event: "*" | "INSERT" = "*", filter?: string) =>
     supabase
-      .channel(`unified:${name}`)
+      .channel(`unified:${name}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event, schema: "public", table, ...(filter ? { filter } : {}) }, handler)
       .subscribe((status) => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {

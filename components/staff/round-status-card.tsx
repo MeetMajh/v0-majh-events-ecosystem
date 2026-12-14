@@ -27,7 +27,7 @@ export function RoundStatusCard({ tournamentId, canClose }: { tournamentId: stri
   useEffect(() => {
     void load()
     const ch = supabase
-      .channel(`round-check:${tournamentId}`)
+      .channel(`round-check:${tournamentId}-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_matches", filter: `tournament_id=eq.${tournamentId}` }, () => void load())
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_issues", filter: `tournament_id=eq.${tournamentId}` }, () => void load())
       .subscribe()

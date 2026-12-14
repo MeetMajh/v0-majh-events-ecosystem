@@ -251,7 +251,7 @@ export default function MatchWatchPage({ params }: { params: Promise<{ id: strin
 
     // Realtime subscription
     const channel = supabase
-      .channel(`match-${matchId}`)
+      .channel(`match-${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournament_matches", filter: `id=eq.${matchId}` },

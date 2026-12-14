@@ -66,7 +66,7 @@ export function ReactionsBar({
     const supabase = createClient()
 
     const channel = supabase
-      .channel(`reactions:${matchId}`)
+      .channel(`reactions:${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {
@@ -223,7 +223,7 @@ export function ReactionFeed({
     const supabase = createClient()
 
     const channel = supabase
-      .channel(`reaction-feed:${matchId}`)
+      .channel(`reaction-feed:${matchId}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {

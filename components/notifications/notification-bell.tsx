@@ -205,7 +205,7 @@ export function NotificationBell() {
     const supabase = createClient()
 
     const channel = supabase
-      .channel("notifications")
+      .channel(`notifications-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         {
@@ -430,7 +430,7 @@ export function NotificationPanel({
     const supabase = createClient()
     
     const channel = supabase
-      .channel("notifications-panel")
+      .channel(`notifications-panel-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications" },
@@ -629,7 +629,7 @@ export function NotificationBellWithPanel() {
     const supabase = createClient()
     
     const channel = supabase
-      .channel("notification-count-panel")
+      .channel(`notification-count-panel-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications" },

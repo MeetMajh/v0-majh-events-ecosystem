@@ -19,7 +19,7 @@ export function MyTournamentRoomBanner() {
     const supabase = createClient()
     const load = () => supabase.rpc("my_tournament_rooms").then(({ data }) => setRooms((data as MyRoom[] | null) ?? []))
     load()
-    const ch = supabase.channel("my-tournament-rooms")
+    const ch = supabase.channel(`my-tournament-rooms-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "match_rooms" }, load)
       .subscribe()
     const t = setInterval(load, 30000)

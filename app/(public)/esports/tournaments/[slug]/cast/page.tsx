@@ -183,7 +183,7 @@ export default function CasterDashboardPage() {
 
     // Set up realtime subscription
     const channel = supabase
-      .channel(`caster-${slug}`)
+      .channel(`caster-${slug}-${Math.random().toString(36).slice(2, 10)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournament_matches" },

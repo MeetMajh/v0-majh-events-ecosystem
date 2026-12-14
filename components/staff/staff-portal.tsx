@@ -46,7 +46,7 @@ export function StaffPortal() {
     void load()
     // Any ticket change refreshes the counts (Realtime shows only tickets you're allowed to see).
     const ch = supabase
-      .channel("staff-desk")
+      .channel(`staff-desk-${Math.random().toString(36).slice(2, 10)}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "tournament_issues" }, () => void load())
       .subscribe()
     const t = setInterval(() => void load(), 30000)
