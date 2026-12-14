@@ -40,6 +40,7 @@ export type RoomPlayer = {
   reported: boolean
   report: "win" | "loss" | "draw" | null
   left: boolean
+  rematch?: boolean
   display_name: string
   avatar_url: string | null
 }
@@ -56,6 +57,9 @@ export type MatchRoom = {
   winner_id: string | null
   is_draw: boolean
   end_reason: string | null
+  rematch_of?: string | null
+  rematch_room_id?: string | null
+  h2h?: { played: number; wins: number; losses: number; draws: number } | null
   game: { slug: string; name: string; join_method: QueueGame["join_method"]; handle_label: string; handle_help: string | null }
   me: string
   players: RoomPlayer[]
@@ -87,6 +91,12 @@ export function reasonText(reason?: string | null, extra?: { handle_label?: stri
       return "That date isn't valid."
     case "slow_down":
       return "Slow down a little."
+    case "not_finished":
+      return "A rematch can be offered once this match is over."
+    case "busy":
+      return "One of you is already in another match."
+    case "blocked":
+      return "A rematch isn't possible with this player."
     case "sign_in":
       return "Sign in to join."
     default:
@@ -109,4 +119,38 @@ export function sourceFromUrl(params: URLSearchParams, referrer?: string): Recor
     }
   }
   return out
+}
+
+export type SparHistory = {
+  signed_in: boolean
+  totals?: { played: number; wins: number; losses: number; draws: number; disputed: number }
+  by_game?: { slug: string; name: string; played: number; wins: number; losses: number; draws: number }[]
+  head_to_head?: {
+    opponent_id: string
+    name: string
+    handle: string | null
+    played: number
+    wins: number
+    losses: number
+    draws: number
+    last_played: string
+    blocked: boolean
+  }[]
+  recent?: {
+    room_id: string
+    game_slug: string
+    game_name: string
+    format_label: string | null
+    opponent_id: string
+    opponent_name: string
+    opponent_handle: string | null
+    result: "win" | "loss" | "draw" | null
+    status: string
+    at: string
+  }[]
+}
+
+/** "2-1" or "2-1-1" (wins-losses[-draws]). */
+export function recordText(r: { wins: number; losses: number; draws: number }) {
+  return `${r.wins}-${r.losses}${r.draws ? `-${r.draws}` : ""}`
 }

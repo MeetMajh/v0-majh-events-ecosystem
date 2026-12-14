@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { reasonText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
+import { reasonText, recordText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
 
 /*
   /play/room/<id>: the match room (migration 138). Ready check -> both IDs shown -> play in the game ->
@@ -36,7 +36,6 @@ export function RoomClient({ roomId }: { roomId: string }) {
   const [confirmBlock, setConfirmBlock] = useState(false)
   const [, tick] = useState(0)
   const chatEnd = useRef<HTMLDivElement>(null)
-  const lastStatus = useRef<string | null>(null)
 
   const loadRoom = useCallback(async () => {
     const { data, error } = await supabase.rpc("match_room", { p_room: roomId })
@@ -81,29 +80,6 @@ export function RoomClient({ roomId }: { roomId: string }) {
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
   }, [messages.length])
-
-  // A short sound + notification when the ready check opens or the match starts.
-  useEffect(() => {
-    if (!room || room.status === lastStatus.current) return
-    const first = lastStatus.current === null
-    lastStatus.current = room.status
-    if (first && room.status !== "ready_check") return
-    if (room.status === "ready_check" || room.status === "playing") {
-      try {
-        const ctx = new AudioContext()
-        const osc = ctx.createOscillator()
-        osc.frequency.value = room.status === "ready_check" ? 880 : 660
-        osc.connect(ctx.destination)
-        osc.start()
-        osc.stop(ctx.currentTime + 0.15)
-      } catch {
-        /* no audio */
-      }
-      if (document.hidden && typeof Notification !== "undefined" && Notification.permission === "granted") {
-        new Notification(room.status === "ready_check" ? "Match found: ready up!" : "Both ready: go play!", { body: room.game.name })
-      }
-    }
-  }, [room])
 
   async function act(fn: string, args: Record<string, unknown>) {
     setBusy(true)
@@ -157,7 +133,13 @@ export function RoomClient({ roomId }: { roomId: string }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge>{room.game.name}</Badge>
           {room.format_label && <Badge variant="secondary">{room.format_label}</Badge>}
+          {room.rematch_of && <Badge variant="secondary">Rematch</Badge>}
           <Badge variant="outline">Casual · unranked · no prizes</Badge>
+          {opp && room.h2h && room.h2h.played > 0 && (
+            <span className="text-sm text-muted-foreground">
+              You&apos;re {recordText(room.h2h)} vs {opp.display_name}
+            </span>
+          )}
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -241,9 +223,26 @@ export function RoomClient({ roomId }: { roomId: string }) {
                     ? "The ready check was missed."
                     : "This match ended without a result."}
             </p>
-            <Button asChild>
-              <Link href={`/play/${room.game.slug}`}>Queue again</Link>
-            </Button>
+            {opp?.rematch && !me?.rematch && room.started_at && (
+              <p className="text-sm">{opp.display_name} wants a rematch.</p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {room.started_at && !room.rematch_room_id && (
+                <Button
+                  variant={opp?.rematch ? "default" : "outline"}
+                  onClick={() => act("room_rematch", { p_room: roomId })}
+                  disabled={busy || me?.rematch}
+                >
+                  {me?.rematch ? "Rematch offered: waiting…" : opp?.rematch ? "Accept rematch" : "Rematch"}
+                </Button>
+              )}
+              <Button asChild variant={opp?.rematch ? "outline" : "default"}>
+                <Link href={`/play/${room.game.slug}`}>Queue again</Link>
+              </Button>
+              <Button asChild variant="ghost">
+                <Link href="/play/history">My record</Link>
+              </Button>
+            </div>
           </div>
         )}
 

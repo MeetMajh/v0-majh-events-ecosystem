@@ -16,7 +16,10 @@ export default async function PlayPage() {
       <div className="space-y-2">
         <h1 className="text-3xl font-bold">Find a match</h1>
         <p className="text-muted-foreground">
-          Casual 1v1 sparring: pick your game, get paired, swap IDs, play. Unranked, no prizes. 13+.
+          Casual 1v1 sparring: pick your game, get paired, swap IDs, play. Unranked, no prizes. 13+.{" "}
+          <Link href="/play/history" className="underline">
+            My record
+          </Link>
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

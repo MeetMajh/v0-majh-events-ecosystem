@@ -173,3 +173,8 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `/queue` at `/api/discord/interactions` (Ed25519-verified, `DISCORD_PUBLIC_KEY`); register from the
   switchboard (`DISCORD_APPLICATION_ID`, `DISCORD_BOT_TOKEN`). "Continue with Discord" shows only when Supabase
   has the provider on (`lib/auth/providers.ts`). OAuth and e-mail links land on `/auth/callback`.
+- **Records, rematch, companion (migration 141):** `/play/history` (`my_spar_history()`: totals, per game,
+  head-to-head, recent; private). Rooms show head-to-head and a Rematch button (`room_rematch`; both accept, a
+  new room opens playing; both pages follow `rematch_room_id`). `components/play/play-companion.tsx` runs in the
+  `/play` layout: title flash + beep + notification for the ready check, "How did it go?" when the player returns
+  mid-match, timed result reminders, and a pop-out mini window (Document Picture-in-Picture) over the game.
