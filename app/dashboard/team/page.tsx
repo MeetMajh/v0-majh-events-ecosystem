@@ -15,7 +15,7 @@ export default async function TeamPage() {
   const { data: { user } } = await supabase.auth.getUser()
   
   if (!user) {
-    redirect("/login")
+    redirect("/auth/login?next=%2Fdashboard%2Fteam")
   }
   
   // Which business and role: core.memberships via my_businesses() (lib/business.ts).

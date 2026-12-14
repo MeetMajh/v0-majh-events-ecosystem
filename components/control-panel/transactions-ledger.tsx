@@ -1,5 +1,6 @@
 "use client"
 
+import { downloadCsv } from "@/lib/download-csv"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -229,9 +230,14 @@ export function TransactionsLedger({ transactions }: { transactions: Transaction
               </SelectContent>
             </Select>
 
-            <Button variant="outline" className="border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700">
+            <Button
+              variant="outline"
+              className="border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+              onClick={() => downloadCsv(`transactions-${new Date().toISOString().slice(0, 10)}`, filteredTransactions as unknown as Record<string, unknown>[])}
+              disabled={filteredTransactions.length === 0}
+            >
               <Download className="h-4 w-4 mr-2" />
-              Export
+              Export ({filteredTransactions.length})
             </Button>
           </div>
         </CardContent>
@@ -359,9 +365,9 @@ export function TransactionsLedger({ transactions }: { transactions: Transaction
               <Button variant="outline" size="sm" disabled className="border-zinc-700 bg-zinc-800 text-zinc-400">
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <Button variant="outline" size="sm" className="border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700">
+              <span className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-sm text-zinc-200" aria-current="page">
                 1
-              </Button>
+              </span>
               <Button variant="outline" size="sm" disabled className="border-zinc-700 bg-zinc-800 text-zinc-400">
                 <ChevronRight className="h-4 w-4" />
               </Button>

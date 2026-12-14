@@ -132,7 +132,7 @@ export function ChatSidebar({
       {!isAuthenticated && (
         <div className="border-t border-border p-4">
           <p className="text-xs text-muted-foreground">
-            <Link href="/auth/sign-in" className="text-primary hover:underline">
+            <Link href="/auth/login?next=%2Fcommunity" className="text-primary hover:underline">
               Sign in
             </Link>{" "}
             to join the conversation

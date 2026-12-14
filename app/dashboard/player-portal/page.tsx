@@ -35,7 +35,7 @@ export default async function PlayerPortalPage() {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect("/login")
+    redirect("/auth/login?next=%2Fdashboard%2Fplayer-portal")
   }
 
   // Get all matches for this user using adminClient to bypass RLS

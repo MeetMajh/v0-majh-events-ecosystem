@@ -101,7 +101,7 @@ function getActionsForContext(context: WhatsNextContext): WhatsNextAction[] {
           label: "Discover more players",
           description: "Find new favorites",
           icon: <Users className="h-5 w-5" />,
-          href: "/esports/leaderboard",
+          href: "/esports/leaderboards",
           priority: 3,
         },
       ]
@@ -113,7 +113,7 @@ function getActionsForContext(context: WhatsNextContext): WhatsNextAction[] {
           label: "Register Now",
           description: "Secure your spot",
           icon: <Trophy className="h-5 w-5" />,
-          href: `/esports/tournaments/${context.tournamentId}/register`,
+          href: `/esports/tournaments/${context.tournamentId}`,
           priority: 1,
           variant: "primary",
         },
@@ -122,7 +122,7 @@ function getActionsForContext(context: WhatsNextContext): WhatsNextAction[] {
           label: "View Brackets",
           description: "See the matchups",
           icon: <Gamepad2 className="h-5 w-5" />,
-          href: `/esports/tournaments/${context.tournamentId}/brackets`,
+          href: `/esports/tournaments/${context.tournamentId}`,
           priority: 2,
         },
         {

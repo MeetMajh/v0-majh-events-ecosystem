@@ -1,5 +1,6 @@
 "use client"
 
+import { downloadCsv } from "@/lib/download-csv"
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -352,7 +353,10 @@ export function InvestorReports({ tenantId }: InvestorReportsProps) {
                           <p className="font-medium">{formatPercent(report.take_rate)}</p>
                         </div>
                         <div>
-                          <Button variant="ghost" size="sm">
+                          <Button
+                            variant="ghost" size="sm" title="Download this report (CSV)"
+                            onClick={() => downloadCsv(`investor-report-${report.period_start}-${report.period_end}`, [report])}
+                          >
                             <Download className="h-4 w-4" />
                           </Button>
                         </div>

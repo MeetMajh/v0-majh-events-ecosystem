@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { createClient } from "@/lib/supabase/server"
 import { redirect, notFound } from "next/navigation"
 import { TournamentController } from "@/components/tournaments/tournament-controller"
@@ -28,7 +29,9 @@ export default async function TournamentControllerPage({
     .eq("id", id)
     .single()
 
-  if (!tournament) notFound()
+  if (!tournament) {
+    return <AccessNotice title="You can't run this tournament" reason="It doesn't exist, or you're not its organizer, a TO, or a platform admin. Ask the organizer to add you as staff from their staff portal." backHref="/dashboard/tournaments" backLabel="Back to tournaments" action={{ href: "/dashboard/staff", label: "Open staff portal" }} />
+  }
 
   // Authorization check
   const { data: staffRole } = await supabase

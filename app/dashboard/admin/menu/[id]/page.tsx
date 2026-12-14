@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
 import { updateMenuItem } from "@/lib/admin-actions"
@@ -25,7 +26,7 @@ export default async function EditMenuItemPage({
     .single()
 
   if (!item) {
-    notFound()
+    return <AccessNotice title="Menu item not found" reason="This menu item was deleted, or the link is wrong." backHref="/dashboard/admin/menu" backLabel="Back to the menu" />
   }
 
   const defaultValues = {

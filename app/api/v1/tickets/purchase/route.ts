@@ -157,8 +157,8 @@ export async function POST(req: NextRequest) {
         order_id: orderResult.order_id,
         event_id: event_id,
       },
-      success_url: `${baseUrl}/tickets/confirmation?order_id=${orderResult.order_id}&session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/events/${event_id}?cancelled=true`,
+      success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${baseUrl}/checkout/cancel`,
       expires_at: Math.floor(Date.now() / 1000) + 1800, // 30 minutes
     })
 

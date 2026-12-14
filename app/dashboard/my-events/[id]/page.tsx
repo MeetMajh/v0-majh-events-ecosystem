@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { redirect, notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { getPlayerTournamentData, getPlayerTournamentRounds } from "@/lib/player-actions"
@@ -39,7 +40,7 @@ export default async function PlayerControllerPage({
     if (tournamentData.error === "Not registered for this tournament") {
       redirect("/dashboard/my-events")
     }
-    notFound()
+    return <AccessNotice title="Tournament not available" reason={`We couldn't open this tournament for you: ${tournamentData.error}.`} backHref="/dashboard/my-events" backLabel="Back to my events" />
   }
 
   return (

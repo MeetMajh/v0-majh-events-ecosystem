@@ -389,7 +389,7 @@ export function ChatRoom({
           </form>
         ) : (
           <p className="text-center text-sm text-muted-foreground">
-            <a href="/auth/sign-in" className="text-primary hover:underline">
+            <a href="/auth/login?next=%2Fcommunity" className="text-primary hover:underline">
               Sign in
             </a>{" "}
             to send messages

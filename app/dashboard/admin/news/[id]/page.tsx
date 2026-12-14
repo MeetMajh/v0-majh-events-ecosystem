@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
@@ -28,7 +29,7 @@ export default async function EditArticlePage({
     getNewsCategories(),
   ])
   
-  if (!article) notFound()
+  if (!article) return <AccessNotice title="Article not found" reason="This article was deleted, or the link is wrong." backHref="/dashboard/admin/news" backLabel="Back to news" />
   
   return (
     <div className="mx-auto max-w-4xl space-y-6">

@@ -90,7 +90,7 @@ async function handlePlayerFollowed(supabase: any, context: TriggerContext) {
     type: "system" as NotificationType,
     title: "New Follower!",
     body: `${followerName} started following you`,
-    link: `/esports/players/${context.playerId}/followers`,
+    link: `/esports/players/${context.playerId}`,
     priority: "normal",
   })
 }
@@ -216,7 +216,7 @@ async function handleMatchStarted(supabase: any, context: TriggerContext) {
       type: "match_ready",
       title: "Your match is ready!",
       body: `Round ${match.round} vs ${match.player2?.first_name || "opponent"} - Table ${match.table_number}`,
-      link: `/esports/tournaments/${match.tournament_id}/matches/${match.id}`,
+      link: "/dashboard/player-controller",
       match_id: context.matchId,
       tournament_id: match.tournament_id,
       priority: "urgent",
@@ -232,7 +232,7 @@ async function handleMatchStarted(supabase: any, context: TriggerContext) {
       type: "match_ready",
       title: "Your match is ready!",
       body: `Round ${match.round} vs ${match.player1?.first_name || "opponent"} - Table ${match.table_number}`,
-      link: `/esports/tournaments/${match.tournament_id}/matches/${match.id}`,
+      link: "/dashboard/player-controller",
       match_id: context.matchId,
       tournament_id: match.tournament_id,
       priority: "urgent",

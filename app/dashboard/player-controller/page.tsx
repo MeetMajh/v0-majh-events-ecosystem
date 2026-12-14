@@ -44,7 +44,7 @@ export default async function PlayerControllerPage() {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect("/login")
+    redirect("/auth/login?next=%2Fdashboard%2Fplayer-controller")
   }
 
   // Get user's profile

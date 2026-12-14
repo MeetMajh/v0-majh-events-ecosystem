@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { createClient } from "@/lib/supabase/server"
 import { redirect, notFound } from "next/navigation"
 import { PlayerController } from "@/components/player/player-controller"
@@ -25,7 +26,7 @@ export default async function PlayerControllerPage({ params }: { params: Promise
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect("/login")
+    redirect(`/auth/login?next=${encodeURIComponent(`/dashboard/player-portal/${tournamentId}`)}`)
   }
 
   // Get tournament details
@@ -39,7 +40,7 @@ export default async function PlayerControllerPage({ params }: { params: Promise
     .single()
 
   if (!tournament) {
-    notFound()
+    return <AccessNotice title="Tournament not found" reason="This tournament was removed, or the link is wrong." backHref="/dashboard/player-portal" backLabel="Back to my tournaments" />
   }
 
   // Check if user has matches in this tournament (using auth user.id directly)

@@ -50,17 +50,14 @@ import {
 } from "lucide-react"
 import {
   getMediaById,
-  getMediaReactions,
   getMediaComments,
-  addMediaReaction,
-  removeMediaReaction,
-  addMediaComment,
-  trackMediaView,
   reportMedia,
   getPlayerMedia,
   type PlayerMedia,
-  type ReactionType,
 } from "@/lib/media-actions"
+import { engageMedia, mediaReason, mediaState } from "@/lib/media-engage"
+import { MediaActionsBar } from "@/components/media/media-actions-bar"
+import { MediaPlayer } from "@/components/media/media-player"
 import { followPlayer, unfollowPlayer, isFollowingPlayer } from "@/lib/tournament-controller-actions"
 import { MediaCard } from "@/components/media/media-card"
 import { createClient } from "@/lib/supabase/client"
@@ -76,9 +73,7 @@ export default function MediaWatchPage() {
   
   const { toast } = useToast()
   
-  // Engagement state
-  const [userReaction, setUserReaction] = useState<ReactionType | null>(null)
-  const [reactionCounts, setReactionCounts] = useState<Record<string, number>>({})
+  const [missingReason, setMissingReason] = useState<string | null>(null)
   const [comments, setComments] = useState<any[]>([])
   const [newComment, setNewComment] = useState("")
   const [submittingComment, setSubmittingComment] = useState(false)
@@ -110,14 +105,13 @@ export default function MediaWatchPage() {
       const mediaData = await getMediaById(mediaId)
       setMedia(mediaData)
       
-      if (mediaData) {
-        // Track view
-        trackMediaView(mediaId)
-        
-        // Get reactions
-        const { counts, userReaction: ur } = await getMediaReactions(mediaId)
-        setReactionCounts(counts)
-        setUserReaction(ur)
+      if (!mediaData) {
+        // Say why, instead of a bare "not found"
+        const st = await mediaState(mediaId)
+        setMissingReason(st.ok ? "This item couldn't be loaded. Refresh to try again." : mediaReason(st.reason))
+      } else {
+        // One counted view per account (or per device for guests)
+        engageMedia(mediaId, "view")
         
         // Get comments
         getContentTags("player_media", mediaId).then(setTags).catch(() => setTags([]))
@@ -140,55 +134,16 @@ export default function MediaWatchPage() {
     load()
   }, [mediaId])
   
-  const handleReaction = async (type: ReactionType) => {
-    if (!currentUserId) return
-    
-    if (userReaction === type) {
-      await removeMediaReaction(mediaId, type)
-      setUserReaction(null)
-      setReactionCounts(prev => ({ ...prev, [type]: Math.max(0, (prev[type] || 0) - 1) }))
-    } else {
-      if (userReaction) {
-        await removeMediaReaction(mediaId, userReaction)
-        setReactionCounts(prev => ({ ...prev, [userReaction!]: Math.max(0, (prev[userReaction!] || 0) - 1) }))
-      }
-      await addMediaReaction(mediaId, type)
-      setUserReaction(type)
-      setReactionCounts(prev => ({ ...prev, [type]: (prev[type] || 0) + 1 }))
-    }
-  }
-  
-  const handleShare = async () => {
-    const url = `${window.location.origin}/media/${mediaId}`
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: media?.title || "Check out this clip", url })
-      } else {
-        await navigator.clipboard.writeText(url)
-        toast({
-          title: "Link copied!",
-          description: "Share this clip with your friends",
-        })
-      }
-    } catch (err) {
-      // User cancelled share or error
-      if ((err as Error).name !== "AbortError") {
-        await navigator.clipboard.writeText(url)
-        toast({
-          title: "Link copied!",
-          description: "Share this clip with your friends",
-        })
-      }
-    }
-  }
-  
   const handleComment = async () => {
     if (!currentUserId || !newComment.trim()) {
       return
     }
     
     setSubmittingComment(true)
-    const result = await addMediaComment(mediaId, newComment)
+    const st = await engageMedia(mediaId, "comment", { body: newComment })
+    const result: { commentId?: string; error?: string } = st.ok
+      ? { commentId: st.comment_id ?? undefined }
+      : { error: mediaReason(st.reason) }
     if (result.commentId) {
       const commentsData = await getMediaComments(mediaId)
       setComments(commentsData)
@@ -225,8 +180,13 @@ export default function MediaWatchPage() {
     if (!reportReason) return
     
     setReportLoading(true)
-    await reportMedia(mediaId, reportReason, reportDetails)
+    const res = await reportMedia(mediaId, reportReason, reportDetails)
     setReportLoading(false)
+    if (res.error) {
+      toast({ title: "Report not sent", description: res.error, variant: "destructive" })
+      return
+    }
+    toast({ title: "Report sent", description: "A moderator will review it. Thank you." })
     setReportOpen(false)
     setReportReason("")
     setReportDetails("")
@@ -244,8 +204,8 @@ export default function MediaWatchPage() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center">
         <Play className="mb-4 h-12 w-12 text-muted-foreground" />
-        <h1 className="text-2xl font-bold">Media Not Found</h1>
-        <p className="text-muted-foreground">This content may have been removed or made private</p>
+        <h1 className="text-2xl font-bold">This video isn't available</h1>
+        <p className="max-w-md text-center text-muted-foreground">{missingReason ?? "Checking…"}</p>
         <Button asChild className="mt-4">
           <Link href="/media">Browse Media</Link>
         </Button>
@@ -253,8 +213,6 @@ export default function MediaWatchPage() {
     )
   }
   
-  const likeCount = reactionCounts["like"] || 0
-  const dislikeCount = reactionCounts["dislike"] || 0
 
   return (
     <div className="min-h-screen bg-background">
@@ -264,25 +222,7 @@ export default function MediaWatchPage() {
           <div className="lg:col-span-2 space-y-4">
             {/* Video Player */}
             <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
-              {media.embed_url ? (
-                <iframe
-                  src={media.embed_url}
-                  className="h-full w-full"
-                  allowFullScreen
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                />
-              ) : media.video_url ? (
-                <video
-                  src={media.video_url}
-                  controls
-                  className="h-full w-full"
-                  poster={media.thumbnail_url || undefined}
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center">
-                  <Play className="h-16 w-16 text-white/50" />
-                </div>
-              )}
+              <MediaPlayer media={media} controls className="h-full w-full" />
             </div>
             
             {/* Title & Actions */}
@@ -290,57 +230,22 @@ export default function MediaWatchPage() {
               <h1 className="esports-heading text-2xl">{media.title}</h1>
               
               <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Eye className="h-4 w-4" />
-                    {media.view_count} views
-                  </span>
+                <div className="flex items-center gap-3 text-sm text-muted-foreground">
                   <span>
                     {new Date(media.created_at).toLocaleDateString()}
                   </span>
                   {media.game && (
-                    <Badge variant="secondary" className="gap-1">
-                      <Gamepad2 className="h-3 w-3" />
-                      {media.game.name}
-                    </Badge>
+                    <Link href={`/media?game=${media.game.id}`}>
+                      <Badge variant="secondary" className="gap-1 hover:bg-accent">
+                        <Gamepad2 className="h-3 w-3" />
+                        {media.game.name}
+                      </Badge>
+                    </Link>
                   )}
                 </div>
                 
-                {/* Reaction buttons */}
                 <div className="flex items-center gap-2">
-                  <div className="flex rounded-full border">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={cn(
-                        "gap-1.5 rounded-l-full rounded-r-none border-r",
-                        userReaction === "like" && "bg-primary/10 text-primary"
-                      )}
-                      onClick={() => handleReaction("like")}
-                      disabled={!currentUserId}
-                    >
-                      <ThumbsUp className={cn("h-4 w-4", userReaction === "like" && "fill-current")} />
-                      {likeCount}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={cn(
-                        "gap-1.5 rounded-l-none rounded-r-full",
-                        userReaction === "dislike" && "bg-primary/10 text-primary"
-                      )}
-                      onClick={() => handleReaction("dislike")}
-                      disabled={!currentUserId}
-                    >
-                      <ThumbsDown className={cn("h-4 w-4", userReaction === "dislike" && "fill-current")} />
-                      {dislikeCount > 0 && dislikeCount}
-                    </Button>
-                  </div>
-                  
-<Button variant="outline" size="sm" className="gap-1.5" onClick={handleShare}>
-                <Share2 className="h-4 w-4" />
-                Share
-              </Button>
+                  <MediaActionsBar mediaId={media.id} title={media.title} commentsHref="#comments" />
                   
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -349,7 +254,10 @@ export default function MediaWatchPage() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => setReportOpen(true)}>
+                      <DropdownMenuItem onClick={() => {
+                        if (!currentUserId) { window.location.href = `/auth/login?next=${encodeURIComponent(`/media/${mediaId}`)}`; return }
+                        setReportOpen(true)
+                      }}>
                         <Flag className="mr-2 h-4 w-4" />
                         Report
                       </DropdownMenuItem>
@@ -435,7 +343,7 @@ export default function MediaWatchPage() {
             </Card>
             
             {/* Comments */}
-            <Card className="glass-panel border-0">
+            <Card id="comments" className="glass-panel border-0 scroll-mt-20">
               <CardHeader>
                 <CardTitle className="esports-subheading text-muted-foreground flex items-center gap-2">
                   <MessageSquare className="h-4 w-4" />
@@ -475,7 +383,7 @@ export default function MediaWatchPage() {
                 ) : (
                   <div className="rounded-lg border border-dashed p-4 text-center">
                     <p className="text-sm text-muted-foreground">
-                      <Link href="/login" className="text-primary hover:underline">Sign in</Link> to leave a comment
+                      <Link href={`/auth/login?next=${encodeURIComponent(`/media/${mediaId}#comments`)}`} className="text-primary hover:underline">Sign in</Link> to leave a comment
                     </p>
                   </div>
                 )}
@@ -518,40 +426,6 @@ export default function MediaWatchPage() {
           
           {/* Sidebar */}
           <div className="space-y-4">
-            {/* Quick reactions */}
-            <Card className="glass-panel border-0">
-              <CardHeader className="pb-2">
-                <CardTitle className="esports-subheading text-muted-foreground">Quick Reactions</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-wrap gap-2">
-                  {(["fire", "clap", "shocked", "laugh", "pog", "gg"] as ReactionType[]).map((type) => {
-                    const icons: Record<string, string> = {
-                      fire: "🔥",
-                      clap: "👏",
-                      shocked: "😱",
-                      laugh: "😂",
-                      pog: "🎮",
-                      gg: "🏆",
-                    }
-                    return (
-                      <Button
-                        key={type}
-                        variant={userReaction === type ? "default" : "outline"}
-                        size="sm"
-                        className="gap-1"
-                        onClick={() => handleReaction(type)}
-                        disabled={!currentUserId}
-                      >
-                        {icons[type]}
-                        {(reactionCounts[type] || 0) > 0 && reactionCounts[type]}
-                      </Button>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-            
             {/* More from player */}
             {relatedMedia.length > 0 && (
               <Card className="glass-panel border-0">

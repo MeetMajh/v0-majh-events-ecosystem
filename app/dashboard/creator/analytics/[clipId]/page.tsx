@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { createClient } from "@/lib/supabase/server"
 import { redirect, notFound } from "next/navigation"
 import { getClipAnalytics } from "@/lib/clip-analytics-actions"
@@ -19,7 +20,7 @@ export default async function ClipAnalyticsPage({
   const analytics = await getClipAnalytics(clipId)
 
   if (!analytics) {
-    notFound()
+    return <AccessNotice title="No analytics for this clip" reason="Analytics are only shown to the clip's owner, and only for clips that still exist." backHref="/dashboard/creator/clips" backLabel="Back to my clips" />
   }
 
   return <ClipAnalyticsDetail analytics={analytics} />

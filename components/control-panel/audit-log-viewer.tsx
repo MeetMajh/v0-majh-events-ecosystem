@@ -1,5 +1,6 @@
 "use client"
 
+import { downloadCsv } from "@/lib/download-csv"
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -175,9 +176,14 @@ export function AuditLogViewer({ logs }: { logs: AuditLog[] }) {
               </SelectContent>
             </Select>
 
-            <Button variant="outline" className="border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700">
+            <Button
+              variant="outline"
+              className="border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+              onClick={() => downloadCsv(`audit-log-${new Date().toISOString().slice(0, 10)}`, filteredLogs as unknown as Record<string, unknown>[])}
+              disabled={filteredLogs.length === 0}
+            >
               <Download className="h-4 w-4 mr-2" />
-              Export
+              Export ({filteredLogs.length})
             </Button>
           </div>
         </CardContent>

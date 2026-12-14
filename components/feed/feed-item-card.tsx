@@ -22,6 +22,9 @@ import {
   ExternalLink,
 } from "lucide-react"
 import type { UnifiedFeedItem } from "@/lib/unified-feed-service"
+import { MediaPlayer, mediaEmbed as mediaEmbedFor } from "@/components/media/media-player"
+import { MediaActionsBar } from "@/components/media/media-actions-bar"
+import { engageMedia } from "@/lib/media-engage"
 
 interface FeedItemCardProps {
   item: UnifiedFeedItem
@@ -101,92 +104,53 @@ function ClipRenderer({
   isActive,
   isMuted,
   onToggleMute,
-  onLike,
-  onShare,
 }: {
   item: UnifiedFeedItem
   isActive: boolean
   isMuted: boolean
   onToggleMute: () => void
-  onLike: () => void
-  onShare: () => void
+  onLike?: () => void
+  onShare?: () => void
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const [isLiked, setIsLiked] = useState(false)
-  const [showHeart, setShowHeart] = useState(false)
-  const lastTapRef = useRef(0)
+  const isEmbed = !!mediaEmbedFor(item)
 
+  // Stored files: play the active card, pause the rest.
   useEffect(() => {
-    if (isActive && videoRef.current) {
-      videoRef.current.currentTime = 0
-      videoRef.current.play().catch(() => {})
-      setIsPlaying(true)
-    } else if (videoRef.current) {
-      videoRef.current.pause()
-      setIsPlaying(false)
-    }
+    const v = videoRef.current
+    if (!v) return
+    if (isActive) { v.currentTime = 0; v.play().catch(() => {}) } else v.pause()
   }, [isActive])
+  useEffect(() => { if (videoRef.current) videoRef.current.muted = isMuted }, [isMuted])
 
+  // A real, counted view after three seconds on screen (once per account or device).
   useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = isMuted
-    }
-  }, [isMuted])
-
-  const handleDoubleTap = () => {
-    const now = Date.now()
-    if (now - lastTapRef.current < 300) {
-      setIsLiked(true)
-      setShowHeart(true)
-      onLike()
-      setTimeout(() => setShowHeart(false), 1000)
-      if (navigator.vibrate) navigator.vibrate(50)
-    }
-    lastTapRef.current = now
-  }
-
-  const handleTogglePlay = () => {
-    if (videoRef.current) {
-      if (isPlaying) {
-        videoRef.current.pause()
-      } else {
-        videoRef.current.play()
-      }
-      setIsPlaying(!isPlaying)
-    }
-  }
+    if (!isActive) return
+    const t = setTimeout(() => { engageMedia(item.id, "view") }, 3000)
+    return () => clearTimeout(t)
+  }, [isActive, item.id])
 
   return (
-    <div className="relative h-full w-full bg-black" onClick={handleDoubleTap}>
-      {/* Video */}
-      <video
-        ref={videoRef}
-        src={item.media_url}
-        poster={item.thumbnail_url}
-        loop
-        playsInline
-        muted={isMuted}
-        className="h-full w-full object-cover"
-      />
-
-      {/* Play/Pause overlay */}
-      {!isPlaying && (
-        <div 
-          className="absolute inset-0 flex items-center justify-center bg-black/20"
-          onClick={handleTogglePlay}
-        >
-          <Play className="h-16 w-16 text-white/80" />
-        </div>
+    <div className="relative h-full w-full bg-black">
+      {/* Only the active card mounts an embed, so off-screen videos never play */}
+      {isActive || !isEmbed ? (
+        <MediaPlayer
+          ref={videoRef}
+          media={item}
+          autoPlay={isActive}
+          muted={isMuted}
+          loop
+          controls={isEmbed}
+          fit="cover"
+          className={cn("h-full w-full", isEmbed && "pt-20 pb-40")}
+        />
+      ) : (
+        item.thumbnail_url && <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover" />
       )}
 
-      {/* Double tap heart animation */}
-      <AnimatedHeart show={showHeart} />
-
       {/* Content info */}
-      <div className="absolute bottom-0 left-0 right-16 p-4 pb-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent">
-        {/* Creator info */}
-        <Link href={`/players/${item.creator_id}`} className="flex items-center gap-3 mb-3">
+      <div className="pointer-events-none absolute bottom-0 left-0 right-16 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-4 pb-20">
+        <Link href={`/esports/players/${item.creator_id}`} className="pointer-events-auto mb-3 flex w-fit items-center gap-3">
           <Avatar className="h-10 w-10 border-2 border-white/20">
             <AvatarImage src={item.creator_avatar} />
             <AvatarFallback>{item.creator_name?.[0]}</AvatarFallback>
@@ -194,59 +158,35 @@ function ClipRenderer({
           <div>
             <p className="font-semibold text-white">{item.creator_name}</p>
             {item.game_name && (
-              <Badge variant="secondary" className="mt-1 bg-white/10 text-white/80 text-xs">
+              <Badge variant="secondary" className="mt-1 bg-white/10 text-xs text-white/80">
                 {item.game_name}
               </Badge>
             )}
           </div>
         </Link>
-
-        {/* Title & description */}
-        <h3 className="text-white font-medium line-clamp-2">{item.title}</h3>
-        {item.description && (
-          <p className="text-white/70 text-sm mt-1 line-clamp-2">{item.description}</p>
-        )}
-        
-        {/* Engagement & View Count */}
-        <div className="flex items-center gap-3 mt-2 text-xs text-white/70">
-          <span className="flex items-center gap-1">
-            <Eye className="h-3 w-3" />
-            {item.view_count || 0} views
-          </span>
-        </div>
-      </div>
-
-      {/* Action buttons (right side) */}
-      <div className="absolute right-3 bottom-24 flex flex-col items-center gap-5">
-        <ActionButton
-          icon={<Heart className={cn("h-7 w-7", isLiked && "fill-red-500 text-red-500")} />}
-          count={item.like_count}
-          onClick={() => {
-            setIsLiked(!isLiked)
-            onLike()
-          }}
-        />
-        <ActionButton
-          icon={<MessageCircle className="h-7 w-7" />}
-          count={item.comment_count}
-          onClick={() => {}}
-        />
-        <Link href={`/watch/clip/${item.id}`}>
-          <ActionButton
-            icon={<Share2 className="h-7 w-7" />}
-            onClick={onShare}
-          />
+        <Link href={`/media/${item.id}`} className="pointer-events-auto block">
+          <h3 className="line-clamp-2 font-medium text-white hover:underline">{item.title}</h3>
         </Link>
-        <button onClick={onToggleMute} className="text-white">
-          {isMuted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}
-        </button>
+        {item.description && <p className="mt-1 line-clamp-2 text-sm text-white/70">{item.description}</p>}
+        <Link href={`/media/${item.id}`} className="pointer-events-auto mt-2 inline-flex items-center gap-1 text-xs text-white/80 hover:text-white">
+          <ExternalLink className="h-3 w-3" /> Open full page
+        </Link>
       </div>
 
-      {/* Content type badge */}
-      <div className="absolute top-4 left-4">
+      {/* Real likes, comments, saves and shares (public.media_engage) */}
+      <div className="absolute bottom-24 right-3">
+        <MediaActionsBar mediaId={item.id} title={item.title} layout="column" />
+        {!isEmbed && (
+          <button onClick={onToggleMute} className="mt-5 block text-white" aria-label={isMuted ? "Unmute" : "Mute"}>
+            {isMuted ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}
+          </button>
+        )}
+      </div>
+
+      <div className="absolute left-4 top-20">
         <Badge className="bg-primary/90 text-primary-foreground">
-          <Film className="h-3 w-3 mr-1" />
-          Clip
+          <Film className="mr-1 h-3 w-3" />
+          {item.media_type_label || "Clip"}
         </Badge>
       </div>
     </div>
@@ -351,11 +291,11 @@ function LiveMatchRenderer({
         </div>
 
         {/* Watch button */}
-        <Link href={`/live/${item.id}`}>
-          <Button className="mt-4 w-full bg-red-600 hover:bg-red-700">
+        <Button asChild className="mt-4 w-full bg-red-600 hover:bg-red-700">
+          <Link href={item.tournament_id ? `/esports/tournaments/${item.tournament_id}/live` : "/live"}>
             Watch Live
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       {/* Mute toggle */}

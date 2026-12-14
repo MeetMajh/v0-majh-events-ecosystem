@@ -24,9 +24,9 @@ const NAV_ITEMS = [
   { label: "Profile", href: "/dashboard/profile", icon: User },
   { label: "Points & Rewards", href: "/dashboard/rewards", icon: Gift },
   { label: "My Orders", href: "/dashboard/orders", icon: UtensilsCrossed },
-  { label: "Esports", href: "/dashboard/esports", icon: Gamepad2, disabled: true },
-  { label: "My Events", href: "/dashboard/events", icon: CalendarCheck, disabled: true },
-  { label: "My Rentals", href: "/dashboard/rentals", icon: Monitor, disabled: true },
+  { label: "My Tournaments", href: "/dashboard/player-portal", icon: Gamepad2, disabled: false },
+  { label: "My Events", href: "/dashboard/my-events", icon: CalendarCheck, disabled: false },
+  { label: "My Rentals", href: "/dashboard/rentals", icon: Monitor, disabled: false },
 ]
 
 export function DashboardHeader({ displayName }: { displayName: string }) {
@@ -62,7 +62,7 @@ export function DashboardHeader({ displayName }: { displayName: string }) {
               return (
                 <Link
                   key={item.href}
-                  href={item.disabled ? "#" : item.href}
+                  href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={cn(
                     "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",

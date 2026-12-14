@@ -9,7 +9,8 @@ export const metadata = {
   description: "View your plan usage and billing information",
 }
 
-export default async function UsagePage() {
+export default async function UsagePage({ searchParams }: { searchParams: Promise<{ billing?: string }> }) {
+  const { billing } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
@@ -41,7 +42,7 @@ export default async function UsagePage() {
     .select("*")
     .eq("tenant_id", membership.tenant_id)
     .eq("status", "active")
-    .single()
+    .maybeSingle()
 
   // Get pricing plan details
   const { data: plan } = await supabase
@@ -49,6 +50,20 @@ export default async function UsagePage() {
     .select("*")
     .eq("slug", tenant?.subscription_tier || "free")
     .single()
+
+  // Every public plan (D-024 tiers) and this business's latest plan request (migration 152)
+  const { data: plans } = await supabase
+    .from("pricing_plans")
+    .select("*")
+    .eq("is_public", true)
+    .order("display_order")
+  const { data: lastRequest } = await supabase
+    .from("plan_change_requests")
+    .select("id, plan_slug, status, created_at, decision_note")
+    .eq("tenant_id", membership.tenant_id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   // Get current month usage
   const now = new Date()
@@ -91,8 +106,19 @@ export default async function UsagePage() {
     max_users: tenant.max_users,
   } : null
 
+  const BILLING_NOTE: Record<string, string> = {
+    owner_or_admin_only: "Only an owner or admin of this business can manage its payment details.",
+    no_card_on_file: "This business has no card on file yet. Payment is set up when a paid plan starts.",
+  }
   return (
+    <>
+    {billing && BILLING_NOTE[billing] && (
+      <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{BILLING_NOTE[billing]}</div>
+    )}
     <UsageBillingDashboard
+      plans={plans || []}
+      lastRequest={lastRequest}
+      canRequest={["owner", "admin"].includes(String(business.role))}
       tenant={tenantForProps}
       subscription={subscription}
       plan={plan}
@@ -104,5 +130,6 @@ export default async function UsagePage() {
       }}
       invoices={invoices || []}
     />
+    </>
   )
 }

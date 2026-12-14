@@ -631,38 +631,6 @@ export default function StreamerToolsPage() {
             </CardContent>
           </Card>
 
-          {/* Preset Assets */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Preset Assets</CardTitle>
-              <CardDescription>
-                Ready-to-use graphics provided by MAJH
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {STREAM_ASSETS.filter(a => a.type === "image").map((asset) => (
-                  <div key={asset.id} className="p-4 border rounded-lg space-y-3">
-                    <div className="aspect-video bg-muted rounded flex items-center justify-center">
-                      <ImageIcon className="h-8 w-8 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <h3 className="font-medium">{asset.name}</h3>
-                      <p className="text-sm text-muted-foreground">{asset.description}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {asset.variants.map((variant) => (
-                        <Button key={variant} size="sm" variant="outline" className="gap-1">
-                          <Download className="h-3 w-3" />
-                          {variant}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
         </TabsContent>
 
         {/* Alerts Tab */}

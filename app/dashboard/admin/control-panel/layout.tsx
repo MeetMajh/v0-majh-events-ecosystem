@@ -228,9 +228,10 @@ export default function ControlPanelLayout({
             </DropdownMenu>
 
             {/* Notifications */}
-            <Button variant="ghost" size="icon" className="relative text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
-              <Bell className="h-5 w-5" />
-              <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-red-500" />
+            <Button asChild variant="ghost" size="icon" className="relative text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800">
+              <Link href="/notifications" aria-label="Notifications">
+                <Bell className="h-5 w-5" />
+              </Link>
             </Button>
 
             {/* User Menu */}

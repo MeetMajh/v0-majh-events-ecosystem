@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { createClient } from "@/lib/supabase/server"
 import { redirect, notFound } from "next/navigation"
 import { CheckInScanner } from "@/components/ticketing/check-in-scanner"
@@ -32,7 +33,7 @@ export default async function CheckInPage({ params }: { params: Promise<{ eventI
     .single()
 
   if (!membership) {
-    return notFound()
+    return <AccessNotice title="Ticketing needs a business" reason="Ticketed events belong to a business, and your account isn't a member of one. Ask a business owner to invite you." backHref="/dashboard" />
   }
 
   // Get event
@@ -44,7 +45,7 @@ export default async function CheckInPage({ params }: { params: Promise<{ eventI
     .single()
 
   if (error || !event) {
-    return notFound()
+    return <AccessNotice title="Event not found" reason="This event was deleted, or it belongs to a business you're not a member of." backHref="/dashboard/ticketing" backLabel="Back to ticketing" />
   }
 
   // Get event stats

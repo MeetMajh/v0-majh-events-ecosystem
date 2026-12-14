@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { createClient } from "@/lib/supabase/server"
 import { requireStaff } from "@/lib/auth/require-staff"
 import { notFound } from "next/navigation"
@@ -47,7 +48,7 @@ export default async function ClientDetailPage({
     .eq("id", id)
     .single()
 
-  if (error || !client) notFound()
+  if (error || !client) return <AccessNotice title="Client not found" reason="This client was removed, or your account can't see CarBar's client list." backHref="/dashboard/carbardmv" backLabel="Back to CarBar" />
 
   // Fetch interactions
   const { data: interactions } = await supabase

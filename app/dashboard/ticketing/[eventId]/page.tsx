@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import { one } from "@/lib/supabase/one"
 import { createClient } from "@/lib/supabase/server"
 import { activeBusiness } from "@/lib/business"
@@ -32,7 +33,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
   const membership = _business?.platformTenantId ? { tenant_id: _business.platformTenantId, role: _business.role } : null
 
   if (!membership) {
-    return notFound()
+    return <AccessNotice title="Ticketing needs a business" reason="Ticketed events belong to a business, and your account isn't a member of one. Ask a business owner to invite you." backHref="/dashboard" />
   }
 
   // Get event with details
@@ -63,7 +64,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
     .single()
 
   if (error || !event) {
-    return notFound()
+    return <AccessNotice title="Event not found" reason="This event was deleted, or it belongs to a business you're not a member of." backHref="/dashboard/ticketing" backLabel="Back to ticketing" />
   }
 
   // Get event stats

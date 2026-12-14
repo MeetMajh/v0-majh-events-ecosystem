@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { AlertCircle, CheckCircle, XCircle, Clock, UserCheck, Users } from "lucide-react"
 import { format } from "date-fns"
+import { PlanRequestsPanel } from "@/components/admin/plan-requests-panel"
 
 export const metadata = {
   title: "TO Requests | Admin",
@@ -42,6 +43,8 @@ export default async function OrganizersPage({
           Review and manage tournament organizer applications
         </p>
       </div>
+
+      <PlanRequestsPanel />
 
       {params.error && (
         <div className="flex items-center gap-2 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">

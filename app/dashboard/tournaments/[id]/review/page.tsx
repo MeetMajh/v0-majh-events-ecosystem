@@ -1,3 +1,4 @@
+import { AccessNotice } from "@/components/access-notice"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
@@ -19,7 +20,7 @@ export default async function TournamentReviewPage(props: {
   const { view } = await props.searchParams
   const supabase = await createClient()
   const { data: tournament } = await supabase.from("tournaments").select("id, name, slug, status").eq("id", id).maybeSingle()
-  if (!tournament) notFound()
+  if (!tournament) return <AccessNotice title="Review not available" reason="This tournament doesn't exist, or its review isn't shared with your account." backHref="/dashboard/staff" backLabel="Back to staff portal" />
 
   const audience = view === "public" ? "public" : "internal"
   const { data, error } = await supabase.rpc("tournament_review", { p_tournament: id, p_audience: audience })

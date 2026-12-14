@@ -339,10 +339,10 @@ export function TaxFormCard({ taxForm, profile, yearlyEarnings, prizeCents = 0, 
           )}
 
           {taxForm?.status === "verified" && (
-            <Button variant="outline" className="flex-1">
-              <Download className="mr-2 h-4 w-4" />
-              Download 1099
-            </Button>
+            <p className="flex-1 rounded-md border border-dashed p-2 text-xs text-muted-foreground">
+              Your W-9 is verified. Form 1099 can't be downloaded here yet: if your prizes reach the IRS reporting
+              threshold in a year, MAJH Events finance sends your 1099 to you directly.
+            </p>
           )}
         </div>
 

@@ -1,5 +1,10 @@
 "use client"
 
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
+import { useToast } from "@/hooks/use-toast"
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -34,6 +39,7 @@ interface Subscription {
   current_period_start: string
   current_period_end: string
   stripe_subscription_id: string | null
+  stripe_customer_id?: string | null
 }
 
 interface Plan {
@@ -64,7 +70,15 @@ interface Invoice {
   paid_at: string | null
 }
 
+export type PlanRequest = { id: string; plan_slug: string; status: string; created_at: string; decision_note: string | null }
+
 interface UsageBillingDashboardProps {
+  /** every public plan, from public.pricing_plans (D-024 tiers, migration 152) */
+  plans: Plan[]
+  /** this business's most recent plan-change request */
+  lastRequest: PlanRequest | null
+  /** owners/admins of the business may ask for a plan change */
+  canRequest: boolean
   tenant: Tenant | null
   subscription: Subscription | null
   plan: Plan | null
@@ -84,35 +98,10 @@ type DisplayPlan = {
   max_users?: number
 }
 
-const PLANS: DisplayPlan[] = [
-  {
-    name: "Free",
-    slug: "free",
-    price: 0,
-    features: ["1,000 API calls/month", "5 events", "2 team members", "Community support"],
-  },
-  {
-    name: "Starter",
-    slug: "starter",
-    price: 29,
-    features: ["10,000 API calls/month", "50 events", "5 team members", "Email support", "API access"],
-  },
-  {
-    name: "Pro",
-    slug: "pro",
-    price: 99,
-    popular: true,
-    features: ["100,000 API calls/month", "Unlimited events", "20 team members", "Priority support", "Advanced analytics", "Custom webhooks"],
-  },
-  {
-    name: "Enterprise",
-    slug: "enterprise",
-    price: null,
-    features: ["Unlimited API calls", "Unlimited events", "Unlimited team members", "24/7 support", "SLA guarantee", "Custom integrations", "Dedicated account manager"],
-  },
-]
-
 export function UsageBillingDashboard({
+  plans,
+  lastRequest,
+  canRequest,
   tenant,
   subscription,
   plan,
@@ -132,7 +121,43 @@ export function UsageBillingDashboard({
         max_events: plan.max_events,
         max_users: plan.max_users,
       }
-    : PLANS.find((p) => p.slug === currentTier) || PLANS[0]
+    : { name: "Community", slug: "free", price: 0, features: [] }
+  const PLANS: DisplayPlan[] = plans.map((p) => ({
+    name: p.name,
+    slug: p.slug,
+    price: p.price_monthly_cents / 100,
+    features: Array.isArray(p.features) ? p.features : [],
+    popular: (p as Plan & { is_popular?: boolean }).is_popular ?? false,
+  }))
+  const router = useRouter()
+  const { toast } = useToast()
+  const [busy, setBusy] = useState<string | null>(null)
+  const openRequest = lastRequest?.status === "pending" ? lastRequest : null
+  const REQUEST_REASONS: Record<string, string> = {
+    owner_or_admin_only: "Only an owner or admin of this business can change its plan.",
+    already_on_plan: "You're already on that plan.",
+    request_already_open: "There's already a plan request waiting. Withdraw it first to ask for a different plan.",
+    unknown_plan: "That plan isn't offered.",
+  }
+  async function requestPlan(slug: string) {
+    setBusy(slug)
+    const { data, error } = await createClient().rpc("request_plan_change", { p_tenant: tenant?.id, p_plan: slug, p_note: null })
+    setBusy(null)
+    const res = data as { ok: boolean; reason?: string } | null
+    if (error || !res?.ok) {
+      toast({ title: "Request not sent", description: REQUEST_REASONS[res?.reason ?? ""] || error?.message || res?.reason, variant: "destructive" })
+      return
+    }
+    toast({ title: "Request sent", description: "MAJH Events reviews plan changes and you'll get a notification with the decision." })
+    router.refresh()
+  }
+  async function withdraw() {
+    if (!openRequest) return
+    setBusy("withdraw")
+    const { data } = await createClient().rpc("withdraw_plan_change", { p_request: openRequest.id })
+    setBusy(null)
+    if ((data as { ok?: boolean } | null)?.ok) { toast({ title: "Request withdrawn" }); router.refresh() }
+  }
 
   const maxApiCalls = tenant?.max_api_calls || currentPlan.max_api_calls || 1000
   const maxEvents = tenant?.max_events || currentPlan.max_events || 5
@@ -184,9 +209,11 @@ export function UsageBillingDashboard({
                 )}
               </CardTitle>
             </div>
-            <Button variant="outline">
-              <ArrowUpRight className="mr-2 h-4 w-4" />
-              Upgrade Plan
+            <Button variant="outline" asChild>
+              <a href="#plans">
+                <ArrowUpRight className="mr-2 h-4 w-4" />
+                Change plan
+              </a>
             </Button>
           </div>
         </CardHeader>
@@ -307,12 +334,32 @@ export function UsageBillingDashboard({
       </div>
 
       {/* Plans Comparison */}
-      <Card>
+      <Card id="plans" className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="text-lg">Available Plans</CardTitle>
-          <CardDescription>Compare plans and upgrade when ready</CardDescription>
+          <CardDescription>
+            Plans come from D-024. Ask for a change here; MAJH Events approves it and you're notified.
+            {!canRequest && " Only an owner or admin of this business can ask."}
+          </CardDescription>
         </CardHeader>
         <CardContent>
+          {openRequest && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+              <span>
+                You asked for <strong>{PLANS.find((p) => p.slug === openRequest.plan_slug)?.name ?? openRequest.plan_slug}</strong> on{" "}
+                {format(new Date(openRequest.created_at), "MMM d")}. Waiting for MAJH Events to decide.
+              </span>
+              {canRequest && (
+                <Button size="sm" variant="outline" onClick={withdraw} disabled={busy === "withdraw"}>Withdraw request</Button>
+              )}
+            </div>
+          )}
+          {lastRequest && lastRequest.status === "declined" && (
+            <div className="mb-4 rounded-lg border p-3 text-sm text-muted-foreground">
+              Your last request ({PLANS.find((p) => p.slug === lastRequest.plan_slug)?.name ?? lastRequest.plan_slug}) was declined
+              {lastRequest.decision_note ? `: ${lastRequest.decision_note}` : "."}
+            </div>
+          )}
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {PLANS.map((p) => (
               <div
@@ -344,9 +391,11 @@ export function UsageBillingDashboard({
                 <Button
                   variant={p.slug === currentTier ? "outline" : "default"}
                   className="w-full mt-4"
-                  disabled={p.slug === currentTier}
+                  disabled={p.slug === currentTier || !canRequest || !!openRequest || busy === p.slug}
+                  onClick={() => requestPlan(p.slug)}
+                  title={!canRequest ? "Only an owner or admin of this business can change its plan" : openRequest ? "A plan request is already waiting" : undefined}
                 >
-                  {p.slug === currentTier ? "Current Plan" : p.price === null ? "Contact Sales" : "Upgrade"}
+                  {p.slug === currentTier ? "Current plan" : openRequest?.plan_slug === p.slug ? "Requested" : "Ask for this plan"}
                 </Button>
               </div>
             ))}
@@ -362,10 +411,16 @@ export function UsageBillingDashboard({
               <CardTitle className="text-lg">Invoices</CardTitle>
               <CardDescription>Your billing history</CardDescription>
             </div>
-            <Button variant="outline" size="sm">
-              <CreditCard className="mr-2 h-4 w-4" />
-              Manage Payment
-            </Button>
+            {subscription?.stripe_customer_id ? (
+              <Button variant="outline" size="sm" asChild>
+                <a href="/api/billing/portal">
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  Manage payment
+                </a>
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">No card on file: payment is set up when a paid plan starts.</span>
+            )}
           </div>
         </CardHeader>
         <CardContent>
@@ -389,9 +444,15 @@ export function UsageBillingDashboard({
                   </div>
                   <div className="flex items-center gap-3">
                     {getStatusBadge(invoice.status)}
-                    <Button variant="ghost" size="icon">
-                      <Download className="h-4 w-4" />
-                    </Button>
+                    {invoice.stripe_invoice_id ? (
+                      <Button variant="ghost" size="icon" asChild title="Download invoice (PDF)">
+                        <a href={`/api/billing/invoice/${invoice.id}`} target="_blank" rel="noreferrer">
+                          <Download className="h-4 w-4" />
+                        </a>
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted-foreground" title="This invoice wasn't issued through Stripe, so there's no PDF to download">No PDF</span>
+                    )}
                   </div>
                 </div>
               ))}

@@ -176,8 +176,10 @@ export default function FinancialDashboardLayout({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button variant="ghost" size="icon" className="relative">
-              <Bell className="h-5 w-5" />
+            <Button asChild variant="ghost" size="icon" className="relative">
+              <Link href="/notifications" aria-label="Notifications">
+                <Bell className="h-5 w-5" />
+              </Link>
             </Button>
 
             <DropdownMenu>

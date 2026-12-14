@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
+import { useSearchParams } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -22,6 +23,7 @@ import {
   Loader2,
   Upload,
   Smartphone,
+  Bookmark,
 } from "lucide-react"
 import Link from "next/link"
 import { MediaCard, MediaGrid } from "@/components/media/media-card"
@@ -30,12 +32,15 @@ import {
   getTrendingMedia,
   getRecentMedia,
   getFeaturedMedia,
+  getSavedMedia,
   type PlayerMedia,
 } from "@/lib/media-actions"
 import { createClient } from "@/lib/supabase/client"
 
-export default function MediaBrowsePage() {
-  const [activeTab, setActiveTab] = useState("trending")
+function MediaBrowse() {
+  const params = useSearchParams()
+  const [activeTab, setActiveTab] = useState(params.get("tab") === "saved" ? "saved" : params.get("tab") === "recent" ? "recent" : "trending")
+  const [savedMedia, setSavedMedia] = useState<PlayerMedia[]>([])
   const [trendingMedia, setTrendingMedia] = useState<PlayerMedia[]>([])
   const [recentMedia, setRecentMedia] = useState<PlayerMedia[]>([])
   const [featuredMedia, setFeaturedMedia] = useState<PlayerMedia[]>([])
@@ -45,7 +50,7 @@ export default function MediaBrowsePage() {
   
   // Games for filtering
   const [games, setGames] = useState<{ id: string; name: string }[]>([])
-  const [selectedGame, setSelectedGame] = useState<string>("all")
+  const [selectedGame, setSelectedGame] = useState<string>(params.get("game") || "all")
   
   useEffect(() => {
     async function load() {
@@ -69,9 +74,10 @@ export default function MediaBrowsePage() {
           limit: 20,
           gameId: selectedGame !== "all" ? selectedGame : undefined 
         }),
-        getRecentMedia(20),
+        getRecentMedia(20, selectedGame !== "all" ? selectedGame : undefined),
         getFeaturedMedia(5),
       ])
+      setSavedMedia(user ? await getSavedMedia() : [])
       
       setTrendingMedia(trending)
       setRecentMedia(recent)
@@ -106,7 +112,7 @@ export default function MediaBrowsePage() {
                   <span className="sm:hidden">Feed</span>
                 </Link>
               </Button>
-              {isLoggedIn && (
+              {isLoggedIn ? (
                 <MediaUploadForm
                   trigger={
                     <Button size="lg">
@@ -115,6 +121,13 @@ export default function MediaBrowsePage() {
                     </Button>
                   }
                 />
+              ) : (
+                <Button asChild size="lg">
+                  <Link href="/auth/login?next=%2Fmedia">
+                    <Upload className="mr-2 h-5 w-5" />
+                    Sign in to upload
+                  </Link>
+                </Button>
               )}
             </div>
           </div>
@@ -148,6 +161,10 @@ export default function MediaBrowsePage() {
               <TabsTrigger value="recent" className="gap-1.5">
                 <Clock className="h-4 w-4" />
                 Recent
+              </TabsTrigger>
+              <TabsTrigger value="saved" className="gap-1.5">
+                <Bookmark className="h-4 w-4" />
+                Saved
               </TabsTrigger>
             </TabsList>
             
@@ -232,6 +249,28 @@ export default function MediaBrowsePage() {
                   <MediaGrid media={recentMedia} columns={4} />
                 )}
               </TabsContent>
+
+              <TabsContent value="saved" className="mt-0">
+                {!isLoggedIn ? (
+                  <Card className="glass-panel border-0 border-dashed">
+                    <CardContent className="flex flex-col items-center justify-center py-12">
+                      <Bookmark className="mb-4 h-12 w-12 text-muted-foreground/30" />
+                      <p className="text-lg font-medium">Your saved videos live on your account</p>
+                      <Button asChild className="mt-4"><Link href="/auth/login?next=%2Fmedia%3Ftab%3Dsaved">Sign in</Link></Button>
+                    </CardContent>
+                  </Card>
+                ) : savedMedia.length === 0 ? (
+                  <Card className="glass-panel border-0 border-dashed">
+                    <CardContent className="flex flex-col items-center justify-center py-12">
+                      <Bookmark className="mb-4 h-12 w-12 text-muted-foreground/30" />
+                      <p className="text-lg font-medium">Nothing saved yet</p>
+                      <p className="text-sm text-muted-foreground">Tap Save on any video and it shows up here.</p>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <MediaGrid media={savedMedia} columns={4} />
+                )}
+              </TabsContent>
             </>
           )}
         </Tabs>
@@ -259,5 +298,13 @@ export default function MediaBrowsePage() {
         </Card>
       </div>
     </div>
+  )
+}
+
+export default function MediaBrowsePage() {
+  return (
+    <Suspense fallback={<div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+      <MediaBrowse />
+    </Suspense>
   )
 }

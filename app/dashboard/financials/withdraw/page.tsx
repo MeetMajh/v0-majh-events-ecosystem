@@ -4,7 +4,8 @@ import { WithdrawForm } from "@/components/financials/withdraw-form"
 
 export const metadata = { title: "Withdraw Funds | Dashboard" }
 
-export default async function WithdrawPage() {
+export default async function WithdrawPage({ searchParams }: { searchParams: Promise<{ payout_setup?: string }> }) {
+  const { payout_setup } = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   
@@ -50,7 +51,15 @@ export default async function WithdrawPage() {
   const hasStripeConnect = profile?.stripe_connect_payouts_enabled ?? false
   const kycVerified = profile?.kyc_verified ?? false
 
+  const SETUP_NOTE: Record<string, string> = {
+    done: "Your payout details are set up. You can withdraw now.",
+    error: "Stripe couldn't open your payout setup just now. Try again in a minute; nothing was charged.",
+  }
   return (
+    <>
+      {payout_setup && SETUP_NOTE[payout_setup] && (
+        <div className="mb-4 rounded-lg border p-3 text-sm">{SETUP_NOTE[payout_setup]}</div>
+      )}
     <WithdrawForm 
       availableBalance={availableBalance}
       payoutMethods={payoutMethods ?? []}
@@ -58,5 +67,6 @@ export default async function WithdrawPage() {
       kycVerified={kycVerified}
       recentWithdrawals={recentWithdrawals ?? []}
     />
+    </>
   )
 }

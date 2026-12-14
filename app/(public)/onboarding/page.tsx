@@ -74,7 +74,7 @@ export default function OnboardingPage() {
         setUserId(user.id)
       } else {
         // Allow anonymous onboarding for demo, or redirect to login
-        // router.push("/login")
+        // router.push("/auth/login?next=%2Fonboarding")
       }
     }
     getUser()

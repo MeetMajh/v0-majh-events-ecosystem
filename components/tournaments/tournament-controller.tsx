@@ -2414,9 +2414,11 @@ const handleAddPlayer = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-semibold">Tournament Staff</h2>
-                <Button>
-                  <UserPlus className="mr-2 h-4 w-4" />
-                  Add Staff
+                <Button asChild>
+                  <Link href={`/dashboard/staff?tournament=${tournament.id}&tab=staff`}>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    Add Staff
+                  </Link>
                 </Button>
               </div>
               <Card>

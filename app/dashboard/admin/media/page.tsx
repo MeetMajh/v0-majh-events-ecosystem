@@ -22,6 +22,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import Image from "next/image"
+import { ReportedMediaQueue } from "@/components/admin/reported-media-queue"
 
 interface MediaItem {
   id: string
@@ -206,6 +207,8 @@ export default function MediaModerationPage() {
           </CardContent>
         </Card>
       </div>
+
+      <ReportedMediaQueue />
 
       {/* Tabs */}
       <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>

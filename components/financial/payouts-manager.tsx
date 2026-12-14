@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -202,9 +203,11 @@ export function PayoutsManager({
             <CardTitle className="text-lg">{payoutMethods.length} Connected</CardTitle>
           </CardHeader>
           <CardContent>
-            <Button variant="outline" size="sm" className="gap-2">
-              <Plus className="h-4 w-4" />
-              Add Method
+            <Button variant="outline" size="sm" className="gap-2" asChild>
+              <Link href="/dashboard/financials/payout-methods">
+                <Plus className="h-4 w-4" />
+                Add Method
+              </Link>
             </Button>
           </CardContent>
         </Card>
@@ -263,9 +266,11 @@ export function PayoutsManager({
               <p className="text-sm text-muted-foreground mb-4">
                 Add a bank account or card to receive payouts
               </p>
-              <Button variant="outline">
-                <Plus className="mr-2 h-4 w-4" />
-                Add Payout Method
+              <Button variant="outline" asChild>
+                <Link href="/dashboard/financials/payout-methods">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Payout Method
+                </Link>
               </Button>
             </div>
           )}

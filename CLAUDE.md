@@ -191,3 +191,40 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (organizer, TOs, moderators: live ticket inbox, internal notes, round check, staff designation).
 - **Reviews (D-040):** `/dashboard/tournaments/<id>/review` (public + SENSITIVE internal, print/PDF) and
   `/esports/tournaments/<slug>/review` (public only). A public output never carries names, ids, e-mails or money.
+
+## No dead links, no clicks to nowhere, no bare 404s (founder rule, 2026-12-14)
+
+- **CI `dead-links`** (`scripts/check-dead-links.py`) fails on any internal link to a route that doesn't exist and on
+  `href="#"` / `onClick={() => {}}`. Run it before pushing. A link it can't see through gets `dead-link-ok` + a reason.
+- A button either does something real (writes through a function, opens a page, downloads data) or is not there.
+  Never a control that only changes the page's own memory while looking like it saved something.
+- **Restricted or missing records** render `<AccessNotice title reason backHref action>` (`components/access-notice.tsx`)
+  saying why (not yours, not a member, removed, waiting for review). `app/not-found.tsx` explains the usual causes.
+- Sign-in links are `/auth/login?next=<where the person was>`; there is no `/login` or `/sign-in`.
+
+## Media engagement (migrations 149-151, 154)
+
+- Views, likes, dislikes, saves, shares and comments on `player_media` go through `public.media_engage` only
+  (`lib/media-engage.ts`); counts are rebuilt from the rows (`core.media_stats_refresh`) and owners can't edit them.
+  Show them with `<MediaActionsBar>`; play any upload with `<MediaPlayer>` (YouTube/Twitch/Mux embeds or a stored file).
+- Guests count once per device (`deviceKey()`); everything else needs sign-in. `media_state()` gives the reason an
+  item can't be shown (not_found / removed / awaiting_review / private).
+- Reports (`media_reports`) reach moderators on `/dashboard/admin/media` ("Reported by the community");
+  `review_media_report` keeps or removes the video. Who moderates is the `moderate_media` capability
+  (`core.can_moderate_media()`), never a profile-role name.
+- The clips feed (`/clips`) includes every playable type (clip, highlight, full_match, vod, tutorial, video); games come
+  from the `games` table. Saved items: Media Hub "Saved" tab (`my_saved_media()`).
+
+## Plans and plan requests (migrations 152-154, D-024)
+
+- Plans are rows in `public.pricing_plans` (Community / Club / Pro League / Enterprise); never a list in code.
+- A business owner/admin asks with `request_plan_change`; a platform admin decides on `/dashboard/admin/organizers`
+  (`review_plan_change`, not their own request). No Stripe prices exist for the paid tiers yet, so nothing is charged.
+
+## Broadcast desk and overlays (migration 155)
+
+- `/dashboard/admin/broadcast` writes `public.tournament_broadcast_state` through `broadcast_control` (on/off air, scene,
+  theme, refresh overlays, technical-difficulties slate, feature match, backup feature, promote backup). Every action is
+  logged in `tournament_broadcast_log`.
+- Overlays mount `<BroadcastStateLayer>` and follow the state live. `/overlay/tournament/<slug>/match` always shows the
+  current feature match.

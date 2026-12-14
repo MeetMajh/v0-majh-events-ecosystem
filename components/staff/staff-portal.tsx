@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { AlertTriangle, Loader2, Ticket, Users, FileText, Gamepad2 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Badge } from "@/components/ui/badge"
@@ -28,8 +29,11 @@ const ROLE_LABEL = { organizer: "Organizer", to: "TO", moderator: "Moderator" } 
 export function StaffPortal() {
   const supabase = useMemo(() => createClient(), [])
   const [desk, setDesk] = useState<DeskTournament[] | null>(null)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [tab, setTab] = useState<"tickets" | "round" | "staff">("tickets")
+  // ?tournament=<id>&tab=staff opens a tournament directly (e.g. "Add Staff" in the tournament controller)
+  const params = useSearchParams()
+  const [selected, setSelected] = useState<string | null>(params.get("tournament"))
+  const wantTab = params.get("tab")
+  const [tab, setTab] = useState<"tickets" | "round" | "staff">(wantTab === "staff" || wantTab === "round" ? wantTab : "tickets")
 
   const load = useCallback(async () => {
     const { data } = await supabase.rpc("my_staff_desk")
@@ -62,8 +66,16 @@ export function StaffPortal() {
     )
   }
   const current = desk.find((t) => t.id === selected) ?? desk[0]
+  const askedButNotStaff = !!selected && !desk.some((t) => t.id === selected)
 
   return (
+    <div className="space-y-4">
+    {askedButNotStaff && (
+      <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+        You're not on the staff of the tournament that link pointed to, so it isn't listed. Its organizer can add you
+        as a TO or moderator.
+      </div>
+    )}
     <div className="grid gap-6 lg:grid-cols-[300px,1fr]">
       <div className="space-y-2">
         {desk.map((t) => (
@@ -138,7 +150,11 @@ export function StaffPortal() {
         {tab === "tickets" && <TicketInbox tournamentId={current.id} />}
         {tab === "round" && <RoundStatusCard tournamentId={current.id} canClose={current.my_role !== "moderator"} />}
         {tab === "staff" && current.my_role === "organizer" && <StaffManager tournamentId={current.id} />}
+        {tab === "staff" && current.my_role !== "organizer" && (
+          <p className="text-sm text-muted-foreground">Only the organizer side can add or remove staff for this tournament.</p>
+        )}
       </div>
+    </div>
     </div>
   )
 }

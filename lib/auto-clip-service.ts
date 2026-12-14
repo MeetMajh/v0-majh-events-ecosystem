@@ -402,7 +402,7 @@ async function notifyFollowersOfHighlight(
     type: "new_highlight",
     title: "New highlight dropped",
     message: title,
-    link: `/clips/${clipId}`,
+    link: `/media/${clipId}`,
     data: { clipId, playerId }
   }))
   

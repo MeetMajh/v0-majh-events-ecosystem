@@ -1,5 +1,7 @@
 "use client"
 
+import { BroadcastStateLayer } from "@/components/overlay/broadcast-state-layer"
+
 import { useEffect, useState, useCallback } from "react"
 import { useParams } from "next/navigation"
 import Image from "next/image"
@@ -93,6 +95,7 @@ export default function MatchOverlayPage() {
   if (error) {
     return (
       <div className="flex h-screen items-center justify-center bg-transparent">
+      <BroadcastStateLayer tournament={data?.tournament?.id} />
         <p className="text-white/50">{error}</p>
       </div>
     )
@@ -118,6 +121,7 @@ export default function MatchOverlayPage() {
   if (overlay.layout === "standard" || overlay.layout === "compact") {
     return (
       <div className="min-h-screen bg-transparent p-4 font-sans">
+      <BroadcastStateLayer tournament={data?.tournament?.id} />
         <div
           className="mx-auto max-w-4xl overflow-hidden rounded-2xl shadow-2xl"
           style={{
@@ -265,6 +269,7 @@ export default function MatchOverlayPage() {
   if (overlay.layout === "vertical") {
     return (
       <div className="min-h-screen bg-transparent p-4 font-sans">
+      <BroadcastStateLayer tournament={data?.tournament?.id} />
         <div
           className="mx-auto w-80 overflow-hidden rounded-2xl shadow-2xl"
           style={{
@@ -378,6 +383,7 @@ export default function MatchOverlayPage() {
   // Minimal layout (just score)
   return (
     <div className="min-h-screen bg-transparent p-4 font-sans">
+      <BroadcastStateLayer tournament={data?.tournament?.id} />
       <div
         className="inline-flex items-center gap-4 rounded-full px-6 py-3 shadow-xl"
         style={{

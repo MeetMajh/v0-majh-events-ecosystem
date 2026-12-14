@@ -12,7 +12,7 @@ export default async function ReconciliationPage() {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect("/login")
+    redirect("/auth/login?next=%2Fdashboard%2Fadmin%2Freconciliation")
   }
 
   // Check admin access

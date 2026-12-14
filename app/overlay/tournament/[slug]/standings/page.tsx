@@ -1,5 +1,7 @@
 "use client"
 
+import { BroadcastStateLayer } from "@/components/overlay/broadcast-state-layer"
+
 import { useEffect, useState, useCallback } from "react"
 import { useParams } from "next/navigation"
 import Image from "next/image"
@@ -77,6 +79,7 @@ export default function StandingsOverlayPage() {
 
   return (
     <div className="min-h-screen bg-transparent p-4 font-sans">
+      <BroadcastStateLayer tournament={slug} />
       <div
         className="mx-auto w-96 overflow-hidden rounded-2xl shadow-2xl"
         style={{

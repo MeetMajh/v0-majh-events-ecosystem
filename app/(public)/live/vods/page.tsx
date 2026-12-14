@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
-import { VODLibrary } from '@/components/streaming/vod-library'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
@@ -53,7 +52,7 @@ export default function VODsPage() {
         .order('ended_at', { ascending: false })
 
       if (error) throw error
-      setVods(data || [])
+      setVods((data || []) as unknown as VOD[])
     } catch (error) {
       console.error('[v0] Error fetching VODs:', error)
     } finally {

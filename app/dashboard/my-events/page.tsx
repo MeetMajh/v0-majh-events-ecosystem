@@ -179,7 +179,7 @@ export default async function MyEventsPage() {
   const { data: { user } } = await supabase.auth.getUser()
 
   if (!user) {
-    redirect("/login?redirect=/dashboard/my-events")
+    redirect("/auth/login?next=%2Fdashboard%2Fmy-events")
   }
 
   const { registrations, matches, leaderboardEntries, results } = await getMyEvents(user.id)

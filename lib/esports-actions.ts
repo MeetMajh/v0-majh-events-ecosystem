@@ -96,8 +96,9 @@ export async function getTournamentBySlug(slug: string) {
   const { data: tournament } = await supabase
     .from("tournaments")
     .select("*, games(name, slug, category)")
-    .eq("slug", slug)
-    .single()
+    // Links carry either the slug or the id (notifications, engagement prompts); both resolve.
+    .or(/^[0-9a-f-]{36}$/i.test(slug) ? `slug.eq.${slug},id.eq.${slug}` : `slug.eq.${slug}`)
+    .maybeSingle()
 
   if (!tournament) return null
 

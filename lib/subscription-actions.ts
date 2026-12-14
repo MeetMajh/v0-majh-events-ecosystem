@@ -159,8 +159,8 @@ export async function createSubscriptionCheckout(planId: string) {
       plan_id: planId,
       user_id: user.id,
     },
-    success_url: `${baseUrl}/dashboard/settings?subscription=success`,
-    cancel_url: `${baseUrl}/pricing?subscription=cancelled`,
+    success_url: `${baseUrl}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${baseUrl}/checkout/cancel`,
     subscription_data: {
       metadata: {
         plan_id: planId,
@@ -195,7 +195,7 @@ export async function createCustomerPortalSession() {
 
   const session = await stripe.billingPortal.sessions.create({
     customer: profile.stripe_customer_id,
-    return_url: `${baseUrl}/dashboard/settings`,
+    return_url: `${baseUrl}/dashboard/profile`,
   })
 
   return { success: true, portalUrl: session.url }
@@ -478,8 +478,8 @@ export async function createConnectOnboardingLink() {
 
   const accountLink = await stripe.accountLinks.create({
     account: accountId,
-    refresh_url: `${baseUrl}/dashboard/settings?connect=refresh`,
-    return_url: `${baseUrl}/dashboard/settings?connect=success`,
+    refresh_url: `${baseUrl}/dashboard/financials/payout-methods?connect=refresh`,
+    return_url: `${baseUrl}/dashboard/financials/payout-methods?connect=success`,
     type: "account_onboarding",
   })
 

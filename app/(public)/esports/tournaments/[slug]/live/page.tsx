@@ -85,8 +85,8 @@ export default function SpectatorViewPage() {
     const { data: t } = await supabase
       .from("tournaments")
       .select("*, games(name, slug)")
-      .eq("slug", slug)
-      .single()
+      .or(/^[0-9a-f-]{36}$/i.test(slug) ? `slug.eq.${slug},id.eq.${slug}` : `slug.eq.${slug}`)
+      .maybeSingle()
     
     if (!t) {
       router.push("/esports")

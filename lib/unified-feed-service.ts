@@ -39,6 +39,12 @@ export interface UnifiedFeedItem {
   tournament_id?: string
   tournament_name?: string
   
+  // Playback (clips): an allow-listed embed (YouTube/Twitch/Mux) or a stored file
+  embed_url?: string
+  video_url?: string
+  source_type?: string
+  media_type_label?: string
+
   // Engagement metrics
   view_count: number
   like_count: number
@@ -216,11 +222,12 @@ async function fetchClips(
   supabase: any, 
   options: { gameFilter?: string; limit: number; avoidGames: string[] }
 ) {
-  // Simple query without joins to ensure it works
+  // Every playable upload: clips, highlights, full matches, VODs, tutorials, videos.
+  // (Full matches used to be left out, so a public upload vanished from the feed.)
   let query = supabase
     .from("player_media")
-    .select("*")
-    .in("media_type", ["highlight", "clip", "video", "image"])
+    .select("*, player:profiles!player_media_player_id_fkey(id, first_name, last_name, display_name, username, avatar_url), game:games(id, name, slug)")
+    .in("media_type", ["highlight", "clip", "video", "full_match", "vod", "tutorial"])
     .eq("moderation_status", "approved")
     .eq("visibility", "public")
     .order("created_at", { ascending: false })
@@ -342,13 +349,21 @@ function transformClip(clip: any): UnifiedFeedItem {
     title: clip.title || "Untitled Clip",
     description: clip.description,
     media_url: clip.video_url || clip.url,
+    embed_url: clip.embed_url || undefined,
+    video_url: clip.video_url || clip.url || undefined,
+    source_type: clip.source_type || undefined,
+    media_type_label: ({ clip: "Clip", highlight: "Highlight", full_match: "Full Match", vod: "VOD", tutorial: "Tutorial", video: "Video" } as Record<string, string>)[clip.media_type] || "Clip",
     thumbnail_url: clip.thumbnail_url,
     duration_seconds: clip.duration_seconds,
     creator_id: clip.player_id,
-    creator_name: "MAJH Creator",
-    creator_avatar: undefined,
+    creator_name: (() => {
+      const p = Array.isArray(clip.player) ? clip.player[0] : clip.player
+      const full = [p?.first_name, p?.last_name].filter(Boolean).join(" ")
+      return p?.display_name || full || p?.username || "Player"
+    })(),
+    creator_avatar: (Array.isArray(clip.player) ? clip.player[0] : clip.player)?.avatar_url || undefined,
     game_id: clip.game_id,
-    game_name: undefined,
+    game_name: (Array.isArray(clip.game) ? clip.game[0] : clip.game)?.name || undefined,
     game_logo: undefined,
     tournament_id: clip.tournament_id,
     view_count: clip.view_count || 0,

@@ -726,12 +726,6 @@ function MajhStudioContent() {
                       </Button>
                     )}
                     
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href="/dashboard/studio/pro">
-                        <Layers className="h-4 w-4 mr-2" />
-                        Pro Mode
-                      </Link>
-                    </Button>
                     
                     {!isLive ? (
                       <Button
@@ -958,9 +952,11 @@ function MajhStudioContent() {
                       OBS Overlays
                     </Link>
                   </Button>
-                  <Button variant="outline" className="w-full justify-start">
-                    <Scissors className="h-4 w-4 mr-2" />
-                    Create Clip
+                  <Button variant="outline" className="w-full justify-start" asChild>
+                    <Link href="/dashboard/creator/clips">
+                      <Scissors className="h-4 w-4 mr-2" />
+                      Create Clip
+                    </Link>
                   </Button>
                 </CardContent>
               </Card>

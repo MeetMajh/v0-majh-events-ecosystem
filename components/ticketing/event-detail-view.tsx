@@ -142,6 +142,7 @@ export function EventDetailView({
   tenantId,
   userRole,
 }: EventDetailViewProps) {
+  const [tab, setTab] = useState("tickets")
   const router = useRouter()
   const [publishing, setPublishing] = useState(false)
   const statusConfig = STATUS_CONFIG[event.status] || STATUS_CONFIG.draft
@@ -324,7 +325,7 @@ export function EventDetailView({
       </div>
 
       {/* Main Content Tabs */}
-      <Tabs defaultValue="tickets" className="space-y-4">
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="tickets">
             <Ticket className="mr-2 h-4 w-4" />
@@ -390,10 +391,8 @@ export function EventDetailView({
                 </div>
               )}
               {recentOrders.length > 0 && (
-                <Button variant="outline" className="w-full mt-4" asChild>
-                  <Link href={`/dashboard/ticketing/${event.id}/orders`}>
-                    View All Orders
-                  </Link>
+                <Button variant="outline" className="w-full mt-4" onClick={() => setTab("orders")}>
+                  View All Orders
                 </Button>
               )}
             </CardContent>

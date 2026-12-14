@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 import { motion, AnimatePresence } from "framer-motion"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -33,23 +35,31 @@ const FEED_TABS: { type: FeedType; label: string; icon: React.ReactNode }[] = [
   { type: "trending", label: "Trending", icon: <Flame className="h-4 w-4" /> },
 ]
 
-const GAMES = [
-  { id: "all", name: "All Games" },
-  { id: "mtg", name: "Magic: The Gathering" },
-  { id: "pokemon", name: "Pokemon TCG" },
-  { id: "yugioh", name: "Yu-Gi-Oh!" },
-  { id: "lorcana", name: "Lorcana" },
-  { id: "flesh-and-blood", name: "Flesh and Blood" },
-  { id: "one-piece", name: "One Piece TCG" },
-]
-
 export default function ClipsFeedPage() {
   const [feedType, setFeedType] = useState<FeedType>("foryou")
   const [gameFilter, setGameFilter] = useState<string | undefined>(undefined)
   const [isMuted, setIsMuted] = useState(true)
+  const router = useRouter()
+  // Games come from the games table (the filter used to be a hardcoded list of slugs that matched nothing)
+  const [games, setGames] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    createClient().from("games").select("id, name").order("name").then(({ data }) => setGames(data || []))
+  }, [])
+  const GAMES = [{ id: "all", name: "All Games" }, ...games]
+
+  // Leave the feed: back to wherever the player came from, else the Media Hub
+  const close = () => {
+    if (typeof window !== "undefined" && window.history.length > 1 && document.referrer.startsWith(window.location.origin)) router.back()
+    else router.push("/media")
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close() }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
 
   return (
-    <div className="fixed inset-0 bg-black overflow-hidden">
+    <div className="fixed inset-0 z-[60] bg-black overflow-hidden">
       {/* Top bar */}
       <div className="absolute inset-x-0 top-0 z-30 safe-area-inset-top">
         {/* Gradient overlay for better visibility */}
@@ -57,9 +67,10 @@ export default function ClipsFeedPage() {
         
         <div className="relative flex items-center justify-between p-4">
           {/* Left: Close */}
-          <Link href="/" className="text-white/80 hover:text-white transition-colors">
-            <X className="h-6 w-6" />
-          </Link>
+          <button onClick={close} aria-label="Close feed" className="flex items-center gap-1 rounded-full bg-black/40 px-3 py-1.5 text-sm text-white/90 backdrop-blur-sm transition-colors hover:text-white">
+            <X className="h-5 w-5" />
+            <span className="hidden sm:inline">Close</span>
+          </button>
 
           {/* Center: Feed type tabs */}
           <div className="flex items-center gap-1 bg-white/10 rounded-full p-1 backdrop-blur-sm">

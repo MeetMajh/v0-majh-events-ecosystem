@@ -19,7 +19,7 @@ export default async function MyRentalsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (!user) redirect("/sign-in")
+  if (!user) redirect("/auth/login?next=%2Fdashboard%2Frentals")
 
   // Get user's rental bookings with items
   const { data: rentals } = await supabase

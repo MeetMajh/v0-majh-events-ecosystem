@@ -90,7 +90,7 @@ export function UpgradePrompt({ featureKey, featureName }: UpgradePromptProps) {
       </CardHeader>
       <CardContent className="text-center">
         <Button asChild>
-          <Link href="/dashboard/billing">
+          <Link href="/dashboard/financial/usage">
             View Plans
             <ArrowRight className="ml-2 h-4 w-4" />
           </Link>

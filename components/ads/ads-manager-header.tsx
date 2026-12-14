@@ -8,7 +8,10 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import { format, subDays } from "date-fns"
-import { CalendarIcon, Plus, Settings, Download } from "lucide-react"
+import { CalendarIcon, Plus, Download } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import { downloadCsv } from "@/lib/download-csv"
+import { useToast } from "@/hooks/use-toast"
 import type { DateRange } from "react-day-picker"
 
 interface AdsManagerHeaderProps {
@@ -40,6 +43,40 @@ export function AdsManagerHeader({ overview }: AdsManagerHeaderProps) {
     from: subDays(new Date(), 7),
     to: new Date(),
   })
+  const [exporting, setExporting] = useState(false)
+  const { toast } = useToast()
+
+  // Export: per-campaign delivery for the dates picked (from ad_impressions, the delivery log)
+  async function exportRange() {
+    if (!overview) return
+    setExporting(true)
+    const from = dateRange?.from ?? subDays(new Date(), 7)
+    const to = dateRange?.to ?? dateRange?.from ?? new Date()
+    const end = new Date(to); end.setHours(23, 59, 59, 999)
+    const supabase = createClient()
+    const [{ data: campaigns }, { data: imps, error }] = await Promise.all([
+      supabase.from("ad_campaigns").select("id, name, status").eq("advertiser_id", overview.account.id),
+      supabase.from("ad_impressions")
+        .select("campaign_id, clicked, converted, won_price_cents")
+        .eq("advertiser_id", overview.account.id)
+        .gte("created_at", from.toISOString())
+        .lte("created_at", end.toISOString())
+        .limit(100000),
+    ])
+    setExporting(false)
+    if (error) { toast({ title: "Export failed", description: error.message, variant: "destructive" }); return }
+    const rows = (campaigns || []).map((c) => {
+      const mine = (imps || []).filter((i) => i.campaign_id === c.id)
+      return {
+        campaign: c.name, status: c.status,
+        impressions: mine.length,
+        clicks: mine.filter((i) => i.clicked).length,
+        conversions: mine.filter((i) => i.converted).length,
+        spend_usd: (mine.reduce((t, i) => t + (i.won_price_cents || 0), 0) / 100).toFixed(2),
+      }
+    })
+    downloadCsv(`ads-${format(from, "yyyy-MM-dd")}-to-${format(to, "yyyy-MM-dd")}`, rows)
+  }
 
   const formatCurrency = (cents: number) => {
     return new Intl.NumberFormat("en-US", {
@@ -100,16 +137,10 @@ export function AdsManagerHeader({ overview }: AdsManagerHeaderProps) {
             </PopoverContent>
           </Popover>
 
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={exportRange} disabled={exporting || !overview}>
             <Download className="h-4 w-4 mr-2" />
-            Export
+            {exporting ? "Exporting…" : "Export"}
           </Button>
-
-          <Link href="/dashboard/ads/settings">
-            <Button variant="outline" size="sm">
-              <Settings className="h-4 w-4" />
-            </Button>
-          </Link>
 
           <Link href="/dashboard/ads/create">
             <Button size="sm" className="bg-primary hover:bg-primary/90">

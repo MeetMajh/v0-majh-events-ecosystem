@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const origin = new URL(request.url).origin
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return NextResponse.redirect(`${origin}/auth/login?next=/dashboard/financial/withdraw`)
+  if (!user) return NextResponse.redirect(`${origin}/auth/login?next=/dashboard/financials/withdraw`)
 
   const admin = createAdminClient()
   const { data: p } = await admin
@@ -18,16 +18,16 @@ export async function GET(request: Request) {
     .select("stripe_recipient_account_id")
     .eq("id", user.id)
     .single()
-  if (!p?.stripe_recipient_account_id) return NextResponse.redirect(`${origin}/dashboard/financial/withdraw`)
+  if (!p?.stripe_recipient_account_id) return NextResponse.redirect(`${origin}/dashboard/financials/withdraw`)
 
   try {
     const status = await recipientStatus(p.stripe_recipient_account_id)
     await admin.from("profiles").update({ stripe_recipient_status: status }).eq("id", user.id)
-    if (status === "ready") return NextResponse.redirect(`${origin}/dashboard/financial/withdraw?payout_setup=done`)
+    if (status === "ready") return NextResponse.redirect(`${origin}/dashboard/financials/withdraw?payout_setup=done`)
     const url = await recipientFormUrl(p.stripe_recipient_account_id, origin, status === "restricted")
     return NextResponse.redirect(url)
   } catch (e) {
     console.error("[Global Payouts] refresh link failed:", e)
-    return NextResponse.redirect(`${origin}/dashboard/financial/withdraw?payout_setup=error`)
+    return NextResponse.redirect(`${origin}/dashboard/financials/withdraw?payout_setup=error`)
   }
 }

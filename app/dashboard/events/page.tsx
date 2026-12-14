@@ -20,7 +20,7 @@ export default async function MyEventsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (!user) redirect("/sign-in")
+  if (!user) redirect("/auth/login?next=%2Fdashboard%2Fevents")
 
   // Get user's profile ID
   const { data: profile } = await supabase

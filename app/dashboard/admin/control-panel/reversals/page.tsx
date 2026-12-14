@@ -7,7 +7,7 @@ export default async function ReversalsPage() {
   const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/login")
+  if (!user) redirect("/auth/login?next=%2Fdashboard%2Fadmin%2Fcontrol-panel%2Freversals")
 
   // Tier: "manager". Read surface; financial reads, not writes.
   await requireStaff("manager")

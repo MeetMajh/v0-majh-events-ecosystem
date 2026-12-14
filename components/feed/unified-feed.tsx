@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { FeedItemCard } from "./feed-item-card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { Loader2, Video, Upload, Trophy, Play } from "lucide-react"
+import { Loader2, Video, Upload, Trophy, Play, ChevronUp, ChevronDown } from "lucide-react"
 import type { UnifiedFeedItem } from "@/lib/unified-feed-service"
 
 // Swipe physics constants
@@ -257,6 +257,26 @@ export function UnifiedFeed({
             />
           )
         })}
+      </div>
+
+      {/* Up / down: swipes over a YouTube player go to YouTube, so the feed needs its own buttons */}
+      <div className="absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2">
+        <button
+          onClick={goToPrev}
+          disabled={currentIndex === 0}
+          aria-label="Previous video"
+          className="rounded-full bg-black/50 p-2 text-white backdrop-blur-sm transition hover:bg-black/70 disabled:opacity-30"
+        >
+          <ChevronUp className="h-5 w-5" />
+        </button>
+        <button
+          onClick={goToNext}
+          disabled={currentIndex >= feed.length - 1 && !hasMore}
+          aria-label="Next video"
+          className="rounded-full bg-black/50 p-2 text-white backdrop-blur-sm transition hover:bg-black/70 disabled:opacity-30"
+        >
+          <ChevronDown className="h-5 w-5" />
+        </button>
       </div>
 
       {/* Loading indicator */}

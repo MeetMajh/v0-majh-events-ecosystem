@@ -386,7 +386,7 @@ export function OrganizerFinancialDashboard({
                         <TableCell>
                           {payout.tournaments ? (
                             <Link
-                              href={`/tournaments/${payout.tournaments.slug}`}
+                              href={`/esports/tournaments/${payout.tournaments.slug}`}
                               className="flex items-center hover:underline"
                             >
                               {payout.tournaments.name}

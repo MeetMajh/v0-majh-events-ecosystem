@@ -132,6 +132,42 @@ export default function BroadcastControlPage() {
     fetchTournaments()
   }, [supabase, selectedTournament])
 
+  // The broadcast state lives in the database (public.tournament_broadcast_state, migration 155):
+  // overlays follow it live, so every control here writes through broadcast_control().
+  const [techDifficulties, setTechDifficulties] = useState(false)
+  const loadState = useCallback(async () => {
+    if (!selectedTournament) return
+    const { data } = await supabase.rpc("broadcast_state", { p_tournament: selectedTournament })
+    const st = data as { overlay?: Partial<OverlaySettings>; on_air?: boolean; technical_difficulties?: boolean; scene?: string | null } | null
+    if (!st) return
+    setIsLive(!!st.on_air)
+    setTechDifficulties(!!st.technical_difficulties)
+    if (st.scene) setActiveScene(st.scene)
+    setOverlaySettings({ ...DEFAULT_OVERLAY, ...(st.overlay || {}) })
+  }, [supabase, selectedTournament])
+  useEffect(() => {
+    loadState()
+    if (!selectedTournament) return
+    const ch = supabase
+      .channel(`broadcast-desk-${selectedTournament}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tournament_broadcast_state", filter: `tournament_id=eq.${selectedTournament}` }, () => loadState())
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [supabase, selectedTournament, loadState])
+
+  const control = async (action: string, payload: Record<string, unknown> = {}, done?: string) => {
+    if (!selectedTournament) { toast.error("Pick a tournament first"); return false }
+    const { data, error } = await supabase.rpc("broadcast_control", { p_tournament: selectedTournament, p_action: action, p_payload: payload })
+    const res = data as { ok: boolean; reason?: string } | null
+    if (error || !res?.ok) {
+      toast.error(res?.reason === "organizer_or_to_only" ? "Only this tournament's organizer or TOs can control its broadcast." : error?.message || res?.reason || "Not saved")
+      return false
+    }
+    if (done) toast.success(done)
+    loadState()
+    return true
+  }
+
   // Timer countdown
   useEffect(() => {
     if (!timerRunning) return
@@ -161,9 +197,6 @@ export default function BroadcastControlPage() {
       case "standings":
         url = `${window.location.origin}/overlay/tournament/${tournament.slug}/standings`
         break
-      case "bracket":
-        url = `${window.location.origin}/overlay/tournament/${tournament.slug}/bracket`
-        break
     }
 
     navigator.clipboard.writeText(url)
@@ -187,8 +220,7 @@ export default function BroadcastControlPage() {
   }
 
   const saveOverlaySettings = async () => {
-    // In a real app, this would save to the database
-    toast.success("Overlay settings saved")
+    await control("save_overlay", overlaySettings as unknown as Record<string, unknown>, "Overlay settings saved: open overlays update now")
   }
 
   if (loading) {
@@ -227,7 +259,7 @@ export default function BroadcastControlPage() {
             <Button
               variant={isLive ? "destructive" : "default"}
               className="gap-2"
-              onClick={() => setIsLive(!isLive)}
+              onClick={() => control(isLive ? "off_air" : "on_air", {}, isLive ? "Broadcast marked off air" : "Broadcast marked on air")}
             >
               <Radio className={cn("h-4 w-4", isLive && "animate-pulse")} />
               {isLive ? "END BROADCAST" : "GO LIVE"}
@@ -281,7 +313,7 @@ export default function BroadcastControlPage() {
                         ? "border-primary bg-primary/10"
                         : "hover:bg-muted/50"
                     )}
-                    onClick={() => setActiveScene(scene.id)}
+                    onClick={() => { setActiveScene(scene.id); control("set_scene", { scene: scene.id }) }}
                   >
                     <div className="flex items-center gap-3">
                       <div
@@ -305,8 +337,12 @@ export default function BroadcastControlPage() {
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Timer className="h-4 w-4" />
-                  Round Timer
+                  Desk Timer
                 </CardTitle>
+                <CardDescription>
+                  A countdown for this screen only. The round clock players and overlays see is set when you start a
+                  round in the tournament controller.
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="text-center">
@@ -437,7 +473,6 @@ export default function BroadcastControlPage() {
                 {[
                   { label: "Match Overlay", type: "match", recommended: "1920x200" },
                   { label: "Standings", type: "standings", recommended: "400x800" },
-                  { label: "Bracket", type: "bracket", recommended: "1920x1080" },
                 ].map((item) => (
                   <div
                     key={item.type}
@@ -666,13 +701,17 @@ export default function BroadcastControlPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start gap-2">
+                <Button variant="outline" className="w-full justify-start gap-2" onClick={() => control("refresh_overlays", {}, "Every open overlay is reloading")}>
                   <RefreshCw className="h-4 w-4" />
                   Refresh All Overlays
                 </Button>
-                <Button variant="outline" className="w-full justify-start gap-2">
+                <Button
+                  variant={techDifficulties ? "destructive" : "outline"}
+                  className="w-full justify-start gap-2"
+                  onClick={() => control(techDifficulties ? "tech_difficulties_off" : "tech_difficulties_on", {}, techDifficulties ? "Standby slate removed" : "Standby slate is on every overlay")}
+                >
                   <AlertCircle className="h-4 w-4" />
-                  Show Technical Difficulties
+                  {techDifficulties ? "Hide Technical Difficulties" : "Show Technical Difficulties"}
                 </Button>
                 <Button variant="outline" className="w-full justify-start gap-2" asChild>
                   <Link href={`/esports/tournaments/${tournaments.find(t => t.id === selectedTournament)?.slug}/cast`}>

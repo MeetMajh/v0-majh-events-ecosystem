@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { StaffPortal } from "@/components/staff/staff-portal"
 
 export const dynamic = "force-dynamic"
@@ -11,7 +12,9 @@ export default function StaffPage() {
         <h1 className="text-3xl font-bold">Staff portal</h1>
         <p className="text-muted-foreground">Tickets, rounds and reviews for the tournaments you organize or staff.</p>
       </div>
-      <StaffPortal />
+      <Suspense>
+        <StaffPortal />
+      </Suspense>
     </div>
   )
 }

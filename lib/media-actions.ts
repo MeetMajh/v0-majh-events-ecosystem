@@ -221,34 +221,7 @@ export async function createMedia(data: {
 
   if (error) return { error: error.message }
 
-  const { error: uploadCountError } = await supabase.rpc("increment_upload_count", {
-    user_id: user.id,
-  })
-  if (uploadCountError) {
-    /*
-      FIXED 2026-11-19. This fallback used to SET total_uploads to 1, which
-      reset the counter to one for anybody who had uploaded before — so the
-      number was only ever correct for a user's first upload, and silently
-      wrong for everyone else. It now reads and increments, mirroring the
-      increment_points fallback in lib/admin-actions.ts.
-
-      This read-then-write is not atomic, so two concurrent uploads by the
-      same user can lose a count. That is inherent to a fallback that exists
-      precisely because the increment_upload_count RPC is absent, and it is
-      strictly better than the previous behaviour. The RPC is the correct
-      path; this runs only when it is missing.
-    */
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("total_uploads")
-      .eq("id", user.id)
-      .single()
-
-    await createAdminClient()
-      .from("profiles")
-      .update({ total_uploads: (profile?.total_uploads ?? 0) + 1 })
-      .eq("id", user.id)
-  }
+  // total_uploads / approved_uploads follow the rows (trigger, migration 149).
 
   if (!autoApprove) {
     runAIModeration(media.id).catch((err) => {
@@ -370,39 +343,6 @@ export async function getMediaById(mediaId: string): Promise<PlayerMedia | null>
 // VIEW TRACKING
 // ==========================================
 
-export async function trackClipView(clipId: string): Promise<{ success: boolean; views?: number; error?: string }> {
-  const supabase = await createClient()
-
-  try {
-    const { data: clip, error: fetchError } = await supabase
-      .from("player_media")
-      .select("view_count")
-      .eq("id", clipId)
-      .single()
-
-    if (fetchError || !clip) {
-      return { success: false, error: "Clip not found" }
-    }
-
-    const newViews = (clip.view_count || 0) + 1
-    const { data: updated, error: updateError } = await supabase
-      .from("player_media")
-      .update({ view_count: newViews })
-      .eq("id", clipId)
-      .select("view_count")
-      .single()
-
-    if (updateError) {
-      return { success: false, error: updateError.message }
-    }
-
-    return { success: true, views: updated?.view_count || newViews }
-  } catch (error) {
-    console.error("[v0] Error tracking clip view:", error)
-    return { success: false, error: "Failed to track view" }
-  }
-}
-
 export async function getPlayerMedia(
   playerId: string,
   options?: {
@@ -491,10 +431,10 @@ export async function getTrendingMedia(
   return (data || []) as PlayerMedia[]
 }
 
-export async function getRecentMedia(limit: number = 20): Promise<PlayerMedia[]> {
+export async function getRecentMedia(limit: number = 20, gameId?: string): Promise<PlayerMedia[]> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("player_media")
     .select(`
       *,
@@ -505,6 +445,8 @@ export async function getRecentMedia(limit: number = 20): Promise<PlayerMedia[]>
     .eq("moderation_status", "approved")
     .order("created_at", { ascending: false })
     .limit(limit)
+  if (gameId) query = query.eq("game_id", gameId)
+  const { data, error } = await query
 
   if (error) {
     console.error("[v0] getRecentMedia error:", error)
@@ -604,126 +546,13 @@ export async function getMediaFeed(
 }
 
 // ==========================================
-// ENGAGEMENT
+// ENGAGEMENT: likes, saves, shares, views and comments go through
+// public.media_engage (lib/media-engage.ts, migration 149). Reads stay here.
 // ==========================================
-
-export async function addMediaReaction(
-  mediaId: string,
-  reactionType: ReactionType
-): Promise<{ success?: boolean; error?: string }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: "Must be logged in to react" }
-  }
-
-  await supabase
-    .from("media_reactions")
-    .delete()
-    .eq("media_id", mediaId)
-    .eq("user_id", user.id)
-    .eq("reaction_type", reactionType)
-
-  const { error } = await supabase
-    .from("media_reactions")
-    .insert({
-      media_id: mediaId,
-      user_id: user.id,
-      reaction_type: reactionType,
-    })
-
-  if (error) return { error: error.message }
-
-  await supabase.rpc("update_media_stats", { p_media_id: mediaId })
-
-  return { success: true }
-}
-
-export async function removeMediaReaction(
-  mediaId: string,
-  reactionType: ReactionType
-): Promise<{ success?: boolean; error?: string }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return { error: "Must be logged in" }
-
-  const { error } = await supabase
-    .from("media_reactions")
-    .delete()
-    .eq("media_id", mediaId)
-    .eq("user_id", user.id)
-    .eq("reaction_type", reactionType)
-
-  if (error) return { error: error.message }
-  return { success: true }
-}
-
-export async function getMediaReactions(mediaId: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  const { data: reactions } = await supabase
-    .from("media_reactions")
-    .select("reaction_type")
-    .eq("media_id", mediaId)
-
-  const counts: Record<string, number> = {}
-  reactions?.forEach(r => {
-    counts[r.reaction_type] = (counts[r.reaction_type] || 0) + 1
-  })
-
-  let userReaction: ReactionType | null = null
-  if (user) {
-    const { data: userReactionData } = await supabase
-      .from("media_reactions")
-      .select("reaction_type")
-      .eq("media_id", mediaId)
-      .eq("user_id", user.id)
-      .limit(1)
-      .single()
-
-    userReaction = userReactionData?.reaction_type as ReactionType | null
-  }
-
-  return { counts, userReaction }
-}
 
 // ==========================================
 // COMMENTS
 // ==========================================
-
-export async function addMediaComment(
-  mediaId: string,
-  content: string,
-  parentId?: string
-): Promise<{ commentId?: string; error?: string }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) {
-    return { error: "Must be logged in to comment" }
-  }
-
-  if (content.length < 1 || content.length > 1000) {
-    return { error: "Comment must be between 1 and 1000 characters" }
-  }
-
-  const { data, error } = await supabase
-    .from("media_comments")
-    .insert({
-      media_id: mediaId,
-      user_id: user.id,
-      parent_id: parentId || null,
-      content: content.trim(),
-    })
-    .select("id")
-    .single()
-
-  if (error) return { error: error.message }
-  return { commentId: data.id }
-}
 
 export async function getMediaComments(mediaId: string, limit: number = 50) {
   const supabase = await createClient()
@@ -743,48 +572,9 @@ export async function getMediaComments(mediaId: string, limit: number = 50) {
   return data || []
 }
 
-export async function deleteMediaComment(commentId: string): Promise<{ success?: boolean; error?: string }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (!user) return { error: "Must be logged in" }
-
-  const { error } = await supabase
-    .from("media_comments")
-    .update({ is_deleted: true })
-    .eq("id", commentId)
-    .eq("user_id", user.id)
-
-  if (error) return { error: error.message }
-  return { success: true }
-}
-
 // ==========================================
 // VIEWS
 // ==========================================
-
-export async function trackMediaView(mediaId: string): Promise<void> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-
-  if (user) {
-    await supabase
-      .from("media_views")
-      .upsert({
-        media_id: mediaId,
-        user_id: user.id,
-      }, { onConflict: "media_id,user_id" })
-  } else {
-    await supabase
-      .from("media_views")
-      .insert({
-        media_id: mediaId,
-        user_id: null,
-      })
-  }
-
-  await supabase.rpc("update_media_stats", { p_media_id: mediaId })
-}
 
 // ==========================================
 // REPORTING
@@ -971,4 +761,12 @@ export async function checkIfFollowing(playerId: string): Promise<boolean> {
     .single()
 
   return !!data
+}
+
+/** The signed-in player's saved items (public.my_saved_media, migration 149). */
+export async function getSavedMedia(): Promise<PlayerMedia[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("my_saved_media")
+  if (error || !data) return []
+  return data as unknown as PlayerMedia[]
 }

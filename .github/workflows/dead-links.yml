@@ -1,0 +1,27 @@
+# Founder rule (2026-12-14): no dead links, no clicks that go nowhere.
+# scripts/check-dead-links.py checks every internal link target in app/, components/, lib/ and hooks/
+# (href, Link, router.push/replace, redirect, window.location, `${origin}/...` URLs and link fields
+# in objects) against the routes that exist under app/, and fails on href="#" or onClick={() => {}}.
+# A link the checker can't see through can be marked `dead-link-ok` on its line, with a reason.
+name: dead-links
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: dead-links-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Every link goes to a page that exists; every click does something
+        run: python3 scripts/check-dead-links.py

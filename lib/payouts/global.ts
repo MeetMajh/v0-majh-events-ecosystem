@@ -117,7 +117,7 @@ export async function recipientFormUrl(accountId: string, origin: string, update
       use_case: {
         type,
         [type]: {
-          return_url: `${origin}/dashboard/financial/withdraw?payout_setup=done`,
+          return_url: `${origin}/dashboard/financials/withdraw?payout_setup=done`,
           refresh_url: `${origin}/api/wallet/global-payouts/onboard`,
         },
       },

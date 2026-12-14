@@ -26,7 +26,7 @@ export default async function ReportsPage() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  if (!user) redirect("/sign-in")
+  if (!user) redirect("/auth/login?next=%2Fdashboard%2Fcarbardmv%2Freports")
 
   // Same gate as the other Car Bar pages. getUserRole() takes no argument and only
   // ever returns owner/manager/staff, so the old "admin" branch could never match.
