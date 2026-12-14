@@ -142,7 +142,7 @@ export function ProductionDesk({ tournamentId, tournamentSlug, roundId, matches 
           <Card key={title}>
             <CardHeader className="pb-2"><CardTitle className="text-base">{title}</CardTitle><CardDescription>{label(mid)}</CardDescription></CardHeader>
             <CardContent>
-              {mid && rooms[mid] ? <MatchVideo roomId={rooms[mid]} /> : (
+              {mid && rooms[mid] ? <MatchVideo roomId={rooms[mid]} watchOnly /> : (
                 <p className="text-sm text-muted-foreground">
                   {mid ? "This match has no room yet: turn match rooms on and start the round (or open rooms now)." : "Pick a match above."}
                 </p>

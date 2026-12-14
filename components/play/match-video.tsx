@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button"
 
 type Grant = { token: string; url: string; kind: string }
 
-export function MatchVideo({ roomId }: { roomId: string }) {
+export function MatchVideo({ roomId, watchOnly = false }: { roomId: string; watchOnly?: boolean }) {
   const [grant, setGrant] = useState<Grant | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [joined, setJoined] = useState(false)
@@ -40,9 +40,13 @@ export function MatchVideo({ roomId }: { roomId: string }) {
         <Video className="h-5 w-5 text-primary" />
         <div className="flex-1 text-sm">
           <p className="font-medium">Match video</p>
-          <p className="text-muted-foreground">See your opponent and share your game screen. Your camera stays off until you turn it on.</p>
+          <p className="text-muted-foreground">
+            {watchOnly
+              ? "Watch this table live. You join hidden: the players don't see you and nothing of yours is sent."
+              : "See your opponent and share your game screen. Your camera stays off until you turn it on."}
+          </p>
         </div>
-        <Button onClick={join}>Join video</Button>
+        <Button onClick={join}>{watchOnly ? "Watch" : "Join video"}</Button>
         {error && <p className="w-full text-sm text-destructive">{error}</p>}
       </div>
     )
@@ -60,7 +64,7 @@ export function MatchVideo({ roomId }: { roomId: string }) {
         onError={(e) => setError(e.message)}
         style={{ height: "auto" }}
       >
-        <MatchStage canPublish={grant.kind === "player"} />
+        <MatchStage canPublish={!watchOnly && grant.kind === "player"} />
         <RoomAudioRenderer />
       </LiveKitRoom>
       {error && <p className="p-2 text-sm text-destructive">{error}</p>}
