@@ -22,7 +22,7 @@ type Link = {
   tickets_channel_id: string | null; has_webhook: boolean; mirror_announcements: boolean; mirror_rounds: boolean
   mirror_results: boolean; ticket_threads: boolean
 }
-type Info = { ready: boolean; link: Link | null; channels: { id: string; name: string }[]; error: string | null }
+type Info = { ready: boolean; missing?: string[]; link: Link | null; channels: { id: string; name: string }[]; error: string | null }
 
 const NONE = "__none"
 
@@ -98,8 +98,9 @@ export function DiscordCard({ tournamentId }: { tournamentId: string }) {
         {info.error && <p className="text-sm text-destructive">{info.error}</p>}
         {!info.ready ? (
           <p className="rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
-            The MAJH Discord app isn't switched on yet, so servers can't be connected. A platform admin adds its keys in Vercel
-            (DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY, DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET). Until then you can paste a channel webhook below to mirror announcements, rounds and results.
+            The MAJH Discord app isn't switched on yet, so servers can't be connected. Missing in this deployment's Vercel settings:{" "}
+            <strong>{(info.missing ?? []).join(", ") || "none"}</strong>. Keys added in Vercel take effect after the next deployment.
+            Until then you can paste a channel webhook below to mirror announcements, rounds and results.
           </p>
         ) : (
           <Button asChild variant={l?.guild_id ? "outline" : "default"}>

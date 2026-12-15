@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient()
   const { data: can } = await supabase.rpc("can_manage_tournament", { p_tournament: t })
   if (can !== true) return NextResponse.json({ error: "Only this tournament's organizer or TOs can change its Discord." }, { status: 403 })
-  const { ready } = discordConfig()
+  const { ready, missing } = discordConfig()
   const { data: link } = await createAdminClient().from("discord_tournament_links").select("*").eq("tournament_id", t).maybeSingle()
   let channels: { id: string; name: string; type: number }[] = []
   let error: string | null = null
@@ -21,5 +21,5 @@ export async function GET(request: NextRequest) {
       error = /Missing Access|50001|404/.test(String(e)) ? "The MAJH bot is no longer in that server. Add it again." : "Couldn't read the server's channels."
     }
   }
-  return NextResponse.json({ ready, link: link ?? null, channels, error })
+  return NextResponse.json({ ready, missing, link: link ?? null, channels, error })
 }

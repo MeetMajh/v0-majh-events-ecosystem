@@ -14,7 +14,10 @@ export function discordConfig() {
   const publicKey = process.env.DISCORD_PUBLIC_KEY?.trim()
   const botToken = process.env.DISCORD_BOT_TOKEN?.trim()
   const clientSecret = process.env.DISCORD_CLIENT_SECRET?.trim()
-  return { appId, publicKey, botToken, clientSecret, ready: !!(appId && publicKey && botToken && clientSecret) }
+  // names only (never values), so an organizer can see which key is missing
+  const missing = Object.entries({ DISCORD_APPLICATION_ID: appId, DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: botToken, DISCORD_CLIENT_SECRET: clientSecret })
+    .filter(([, v]) => !v).map(([k]) => k)
+  return { appId, publicKey, botToken, clientSecret, missing, ready: missing.length === 0 }
 }
 
 export function siteOrigin(fallback?: string) {
