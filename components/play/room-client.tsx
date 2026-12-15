@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 import { TournamentRoomPanel } from "@/components/play/tournament-room-panel"
+import { MatchVideo } from "@/components/play/match-video"
+import { FriendInvite } from "@/components/play/friend-invite"
 import { reasonText, recordText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
 
 /*
@@ -137,7 +139,9 @@ export function RoomClient({ roomId }: { roomId: string }) {
           {room.rematch_of && <Badge variant="secondary">Rematch</Badge>}
           {room.kind === "tournament"
             ? <Badge variant="outline">Tournament match</Badge>
-            : <Badge variant="outline">Casual · unranked · no prizes</Badge>}
+            : room.kind === "friend"
+              ? <Badge variant="outline">Friends room · on camera · unranked</Badge>
+              : <Badge variant="outline">Casual · unranked · no prizes</Badge>}
           {opp && room.h2h && room.h2h.played > 0 && (
             <span className="text-sm text-muted-foreground">
               You&apos;re {recordText(room.h2h)} vs {opp.display_name}
@@ -159,20 +163,30 @@ export function RoomClient({ roomId }: { roomId: string }) {
                 {room.status === "playing" && p.reported && <Badge variant="secondary">Reported</Badge>}
                 {p.left && <Badge variant="outline">Left</Badge>}
               </div>
-              <div className="mt-2 text-sm text-muted-foreground">
+              {room.kind === "friend" ? (
+                <div className="mt-2 text-sm text-muted-foreground">Plays on camera</div>
+              ) : <div className="mt-2 text-sm text-muted-foreground">
                 {room.game.handle_label ?? "Game ID"}:{" "}
                 <span className="font-mono text-foreground">{p.handle ?? "shown when both are ready"}</span>
                 {p.platform && <> · {p.platform}</>}
-              </div>
+              </div>}
             </div>
           ))}
         </div>
+
+        {room.kind === "friend" && room.status === "ready_check" && room.players.length < 2 && room.invite_code && (
+          <FriendInvite code={room.invite_code} gameName={room.game.name} />
+        )}
+
+        {room.kind === "friend" && (room.status === "ready_check" || room.status === "playing") && (
+          <MatchVideo roomId={roomId} />
+        )}
 
         {room.kind === "tournament" && room.tournament && (
           <TournamentRoomPanel room={room} roomId={roomId} onChange={() => void loadRoom()} />
         )}
 
-        {room.kind !== "tournament" && room.status === "ready_check" && (
+        {room.kind === "spar" && room.status === "ready_check" && (
           <div className="space-y-3 rounded-lg border border-primary/50 p-5">
             <p className="text-lg font-semibold">Match found! Ready up: {secondsLeft}s</p>
             <div className="flex gap-2">
@@ -186,9 +200,35 @@ export function RoomClient({ roomId }: { roomId: string }) {
           </div>
         )}
 
+        {room.kind === "friend" && room.status === "ready_check" && (
+          <div className="space-y-3 rounded-lg border border-primary/50 p-5">
+            <p className="text-lg font-semibold">
+              {room.players.length < 2
+                ? "Waiting for your friend to open the link…"
+                : me?.ready
+                  ? `Waiting for ${opp?.display_name ?? "your friend"} to press Ready…`
+                  : "Turn your camera on, point it at your play area, then press Ready."}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="lg" onClick={() => act("room_ready", { p_room: roomId })} disabled={busy || me?.ready}>
+                {me?.ready ? "You're ready" : "Ready"}
+              </Button>
+              <Button variant="outline" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
+                Close room
+              </Button>
+            </div>
+          </div>
+        )}
+
         {room.status === "playing" && (
           <div className="space-y-4 rounded-lg border p-5">
             {room.kind === "tournament" && <p className="text-sm font-medium">Find your opponent and play:</p>}
+            {room.kind === "friend" ? (
+              <p className="flex items-center gap-2 text-sm">
+                <Swords className="h-5 w-5 text-primary" />
+                Play on camera: keep your board in view, use the chat for anything you need to say.
+              </p>
+            ) : <>
             <div className="flex flex-wrap items-center gap-3">
               <Swords className="h-5 w-5 text-primary" />
               <span className="font-semibold">Your opponent&apos;s {room.game.handle_label ?? "Game ID"}:</span>
@@ -202,6 +242,7 @@ export function RoomClient({ roomId }: { roomId: string }) {
               {HOW_TO[room.game.join_method](seat1?.user_id === room.me ? "You" : seat1?.display_name ?? "Player 1")}
             </p>
             {room.game.handle_help && <p className="text-xs text-muted-foreground">{room.game.handle_help}</p>}
+            </>}
             {room.kind !== "tournament" && <div className="space-y-2">
               <p className="text-sm font-medium">{me?.reported ? `You reported: ${me.report}. Waiting for your opponent.` : "When you're done, report the result:"}</p>
               <div className="flex flex-wrap gap-2">
@@ -229,6 +270,10 @@ export function RoomClient({ roomId }: { roomId: string }) {
                   ? "The two results disagree, so this match is marked disputed (unranked, nothing else changes)."
                   : room.end_reason === "ready_check_missed"
                     ? "The ready check was missed."
+                    : room.end_reason === "invite_expired"
+                      ? "The invite expired before anyone joined."
+                      : room.kind === "friend" && !room.started_at
+                        ? "This room was closed before the match started."
                     : "This match ended without a result."}
             </p>
             {opp?.rematch && !me?.rematch && room.started_at && (
@@ -244,9 +289,15 @@ export function RoomClient({ roomId }: { roomId: string }) {
                   {me?.rematch ? "Rematch offered: waiting…" : opp?.rematch ? "Accept rematch" : "Rematch"}
                 </Button>
               )}
-              <Button asChild variant={opp?.rematch ? "outline" : "default"}>
-                <Link href={`/play/${room.game.slug}`}>Queue again</Link>
-              </Button>
+              {room.kind === "friend" ? (
+                <Button asChild variant={opp?.rematch ? "outline" : "default"}>
+                  <Link href="/play/friend">New friends room</Link>
+                </Button>
+              ) : (
+                <Button asChild variant={opp?.rematch ? "outline" : "default"}>
+                  <Link href={`/play/${room.game.slug}`}>Queue again</Link>
+                </Button>
+              )}
               <Button asChild variant="ghost">
                 <Link href="/play/history">My record</Link>
               </Button>

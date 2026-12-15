@@ -48,8 +48,10 @@ export type RoomPlayer = {
 export type MatchRoom = {
   id: string
   status: "ready_check" | "playing" | "completed" | "disputed" | "ended" | "cancelled"
-  kind: "spar" | "tournament"
+  kind: "spar" | "tournament" | "friend"
   format_key: string
+  /** friend rooms (migration 175): the invite code, shown to the two players */
+  invite_code?: string | null
   format_label: string | null
   ready_deadline: string | null
   /** tournament rooms: when the no-show rule awards the match (D-038) */
@@ -106,7 +108,22 @@ export function reasonText(reason?: string | null, extra?: { handle_label?: stri
     case "blocked":
       return "A rematch isn't possible with this player."
     case "sign_in":
+    case "sign_in_required":
       return "Sign in to join."
+    case "pick_game":
+      return "Pick the game you're playing."
+    case "unknown_game":
+      return "That game isn't on MAJH."
+    case "not_found":
+      return "That invite link doesn't exist. Check it was copied in full."
+    case "full":
+      return "Someone has already joined this room."
+    case "expired":
+      return "This invite has expired (links last 24 hours). Ask your friend for a new one."
+    case "closed":
+      return "This room has closed. Ask your friend for a new link."
+    case "video_rooms_paused":
+      return "Video is paused on MAJH right now; you can still chat and report here."
     default:
       return "Something went wrong. Try again."
   }

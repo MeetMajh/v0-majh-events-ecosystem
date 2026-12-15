@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Swords, Users } from "lucide-react"
+import { Swords, Users, Video } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 import type { QueueGame } from "@/lib/play/types"
 
@@ -22,6 +22,15 @@ export default async function PlayPage() {
           </Link>
         </p>
       </div>
+      <Link href="/play/friend" className="group flex items-center justify-between gap-4 rounded-lg border border-primary/40 bg-primary/5 p-5 transition hover:border-primary">
+        <div>
+          <div className="text-lg font-semibold group-hover:text-primary">Play a friend on camera</div>
+          <p className="text-sm text-muted-foreground">
+            Paper Magic, Pokémon, Yu-Gi-Oh! or any game: make a private room, send the link, play with your webcams on MAJH.
+          </p>
+        </div>
+        <Video className="h-6 w-6 shrink-0 text-primary" />
+      </Link>
       <div className="grid gap-4 sm:grid-cols-2">
         {games.map((g) => (
           <Link key={g.slug} href={`/play/${g.slug}`} className="group rounded-lg border p-5 transition hover:border-primary/60">

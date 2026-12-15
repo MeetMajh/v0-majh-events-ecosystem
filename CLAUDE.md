@@ -179,6 +179,16 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `/play` layout: title flash + beep + notification for the ready check, "How did it go?" when the player returns
   mid-match, timed result reminders, and a pop-out mini window (Document Picture-in-Picture) over the game.
 
+## Friends rooms (migrations 175-177, SpellTable-style)
+
+- `/play/friend` makes a private room (`friend_room_create(game, format)`: game required, 13+, `open_queue` running; an open
+  unused room of yours is reused) and its invite link `/play/join/<code>` (8 characters, 24 hours, one friend).
+  `friend_room_invite(code)` is the public preview; `friend_room_join(code)` seats the friend (blocks, age, busy checked).
+- A friend room is a `match_rooms` row with `kind = 'friend'`: no game IDs, video for both players (`livekit_grant` now
+  admits the players of any match room; tournament staff still watch hidden), ready check waits for the friend,
+  leaving before it starts closes it, the sweep closes rooms whose invite expired, a rematch stays a friend room.
+  `room_invites` has no policies: only these functions touch it.
+
 ## Tournaments: referee, round gate, staff, reviews (migrations 142-148, D-038/D-039/D-040)
 
 - **Results, disputes and standings** go through `tournament_report_result` and the database rebuild; scores by
