@@ -23,6 +23,7 @@ export const MEDIA_REASONS: Record<string, string> = {
   not_found: "This item no longer exists. Its owner may have deleted it.",
   private: "Its owner has made this item private.",
   awaiting_review: "This item is waiting for moderator review. It becomes public once approved.",
+  processing: "This video is still being processed. It will appear here in a minute or two.",
   not_available: "This item isn't available to you right now.",
   sign_in_required: "Sign in to do that.",
   comment_length: "Comments must be 1 to 1,000 characters.",

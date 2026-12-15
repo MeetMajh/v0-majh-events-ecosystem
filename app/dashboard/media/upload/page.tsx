@@ -13,6 +13,8 @@ import { Progress } from "@/components/ui/progress"
 import { Upload, X, Film, FileVideo, CheckCircle2, AlertCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
+import Link from "next/link"
+import { uploadVideo } from "@/lib/media/upload-video"
 
 type UploadStatus = "idle" | "uploading" | "processing" | "complete" | "error"
 
@@ -22,6 +24,7 @@ interface UploadFile {
   status: UploadStatus
   progress: number
   url?: string
+  mediaUrl?: string
   error?: string
 }
 
@@ -53,7 +56,9 @@ export default function MediaUploadPage() {
       "image/*": [".png", ".jpg", ".jpeg", ".gif", ".webp"],
       "video/*": [".mp4", ".webm", ".mov"]
     },
-    maxSize: 50 * 1024 * 1024, // 50MB for Supabase
+    // videos go straight to Mux (any size up to 5 GB); images through our server (4 MB)
+    validator: (f) => (f.type.startsWith("image/") && f.size > 4 * 1024 * 1024 ? { code: "too-large", message: "Images can be up to 4 MB." }
+      : f.size > 5 * 1024 * 1024 * 1024 ? { code: "too-large", message: "Videos can be up to 5 GB." } : null),
   })
 
   const removeFile = (index: number) => {
@@ -75,7 +80,34 @@ export default function MediaUploadPage() {
     })
 
     try {
-      // Build form data for API
+      if (uploadFile.file.type.startsWith("video/")) {
+        // Videos: straight to Mux, then "processing" until Mux has made it playable
+        const scheduledAt = scheduledDate && scheduledTime ? new Date(`${scheduledDate}T${scheduledTime}`).toISOString() : null
+        const typeFor: Record<string, "highlight" | "tutorial" | "full_match" | "clip" | "video"> = {
+          highlight: "highlight", tutorial: "tutorial", tournament: "full_match", funny: "clip", other: "video",
+        }
+        const r = await uploadVideo(uploadFile.file, {
+          title: title || uploadFile.file.name,
+          description,
+          category,
+          media_type: typeFor[category] ?? "video",
+          visibility: visibility as "public" | "unlisted" | "private",
+          scheduled_live_at: scheduledAt,
+        }, (pct) => setFiles(prev => {
+          const next = [...prev]
+          if (next[index]) next[index] = { ...next[index], progress: Math.max(5, Math.round(pct * 0.95)) }
+          return next
+        }))
+        setFiles(prev => {
+          const next = [...prev]
+          next[index] = { ...next[index], status: "complete", progress: 100, mediaUrl: r.mediaUrl }
+          return next
+        })
+        toast.success(`${uploadFile.file.name} uploaded. It's processing and will be ready in a minute or two.`)
+        return
+      }
+
+      // Images: through our server (Vercel Blob)
       const formData = new FormData()
       formData.append("file", uploadFile.file)
       formData.append("title", title || uploadFile.file.name)
@@ -195,7 +227,7 @@ export default function MediaUploadPage() {
                   Drag &amp; drop files here, or click to select
                 </p>
                 <p className="text-sm text-muted-foreground mt-1">
-                  Supports: MP4, WebM, MOV, PNG, JPG, GIF (max 50MB)
+                  Videos: MP4, WebM, MOV up to 5 GB. Images: PNG, JPG, GIF, WebP up to 4 MB.
                 </p>
               </div>
             </CardContent>
@@ -251,6 +283,9 @@ export default function MediaUploadPage() {
 
                       {/* Status */}
                       <div className="flex items-center gap-2">
+                        {uploadFile.status === "complete" && uploadFile.mediaUrl && (
+                          <Link href={uploadFile.mediaUrl} className="text-sm font-medium text-primary underline">View</Link>
+                        )}
                         {uploadFile.status === "complete" && (
                           <CheckCircle2 className="h-5 w-5 text-green-500" />
                         )}

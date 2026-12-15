@@ -225,6 +225,22 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - The clips feed (`/clips`) includes every playable type (clip, highlight, full_match, vod, tutorial, video); games come
   from the `games` table. Saved items: Media Hub "Saved" tab (`my_saved_media()`).
 
+## One media library for everything recorded (migrations 178-180, `lib/media/library.ts`)
+
+- **Uploads:** videos go straight from the browser to Mux (`uploadVideo()` in `lib/media/upload-video.ts` ->
+  `POST /api/media/video-upload` -> a Mux direct upload, any size); images still go through `/api/media/upload` (4 MB).
+- **Live clips:** `POST /api/studio/clip` cuts the last N seconds (5-120) of a recorded studio stream from Mux's active
+  asset; the clip belongs to whoever clipped it. Studio "Record" keeps the file in the page until the creator saves it
+  to the library or downloads it.
+- **Replays:** a studio or OBS recording joins the library once as `vod` (`publishStreamReplay`, by `stream_id`); private
+  streams publish `unlisted`. Tournament broadcasts are `full_match` (171). Replay lists (`/live/vods`, the hub's
+  "Recent Recordings") read `player_media` and link to `/media/<id>`.
+- Every Mux asset we make carries passthrough `media:<player_media id>`; the webhook calls `markMediaReady` / `markMediaFailed`.
+  Until then the row is `moderation_status = 'processing'` (owner and moderators only; `media_state` says "processing").
+- Reads: public+approved for everyone, unlisted+approved by link, owners their own, moderators all (179). Owners can't
+  change moderation fields (`core.guard_media_moderation`). The old `stream_vods` / `stream_clips` tables hold seed data
+  and nothing new is written there.
+
 ## Plans and plan requests (migrations 152-154, D-024)
 
 - Plans are rows in `public.pricing_plans` (Community / Club / Pro League / Enterprise); never a list in code.

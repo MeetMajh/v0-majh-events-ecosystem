@@ -21,6 +21,7 @@ interface VOD {
   playback_url?: string
   total_views: number
   is_public: boolean
+  thumbnail_url?: string
   user?: {
     id: string
     first_name: string
@@ -43,16 +44,22 @@ export default function VODsPage() {
     try {
       const supabase = await createClient()
       
+      // Replays live in the media library (lib/media/library.ts): studio and OBS stream recordings ('vod') and
+      // tournament broadcasts ('full_match'), each with its own views, likes, comments and shares.
       const { data, error } = await supabase
-        .from('user_streams')
-        .select('*')
-        .eq('status', 'ended')
-        .eq('is_public', true)
-        .not('mux_playback_id', 'is', null)
-        .order('ended_at', { ascending: false })
-
+        .from('player_media')
+        .select('id, title, description, duration_seconds, published_at, created_at, view_count, thumbnail_url, visibility')
+        .in('media_type', ['vod', 'full_match'])
+        .eq('visibility', 'public')
+        .eq('moderation_status', 'approved')
+        .order('published_at', { ascending: false, nullsFirst: false })
+        .limit(60)
       if (error) throw error
-      setVods((data || []) as unknown as VOD[])
+      setVods((data || []).map((m) => ({
+        id: m.id, title: m.title, description: m.description ?? undefined, duration_seconds: m.duration_seconds ?? undefined,
+        ended_at: m.published_at ?? m.created_at, status: 'ready', total_views: m.view_count ?? 0, is_public: true,
+        thumbnail_url: m.thumbnail_url ?? undefined,
+      })))
     } catch (error) {
       console.error('[v0] Error fetching VODs:', error)
     } finally {
@@ -177,13 +184,18 @@ export default function VODsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {sortedVODs.map((vod) => (
-              <Link key={vod.id} href={`/watch/vod/${vod.id}`}>
+              <Link key={vod.id} href={`/media/${vod.id}`}>
                 <Card className="overflow-hidden hover:ring-2 hover:ring-primary/50 transition-all group cursor-pointer h-full">
                   {/* Thumbnail */}
                   <div className="aspect-video bg-card relative overflow-hidden">
-                    <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-                      <Play className="h-12 w-12 text-primary/30 group-hover:text-primary/50 transition-colors" />
-                    </div>
+                    {vod.thumbnail_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={vod.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                        <Play className="h-12 w-12 text-primary/30 group-hover:text-primary/50 transition-colors" />
+                      </div>
+                    )}
                     {/* Duration Badge */}
                     <Badge className="absolute bottom-2 right-2 bg-black/80 text-white border-0">
                       <Clock className="h-3 w-3 mr-1" />
@@ -226,7 +238,7 @@ export default function VODsPage() {
                           e.preventDefault()
                           navigator.share?.({
                             title: vod.title,
-                            url: `${window.location.origin}/watch/vod/${vod.id}`,
+                            url: `${window.location.origin}/media/${vod.id}`,
                           })
                         }}
                       >

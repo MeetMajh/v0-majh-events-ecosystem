@@ -222,7 +222,15 @@ export default function MediaWatchPage() {
           <div className="lg:col-span-2 space-y-4">
             {/* Video Player */}
             <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
-              <MediaPlayer media={media} controls className="h-full w-full" />
+              {(media as { moderation_status?: string }).moderation_status === "processing" ? (
+                <ProcessingNotice onReady={() => window.location.reload()} mediaId={mediaId} />
+              ) : (media as { moderation_status?: string }).moderation_status === "rejected" ? (
+                <div className="flex h-full items-center justify-center p-6 text-center text-sm text-white/80">
+                  {(media as { rejection_reason?: string | null }).rejection_reason || "This video was removed."}
+                </div>
+              ) : (
+                <MediaPlayer media={media} controls className="h-full w-full" />
+              )}
             </div>
             
             {/* Title & Actions */}
@@ -500,6 +508,25 @@ export default function MediaWatchPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+/* Shown to the owner while Mux makes the video (uploads and live clips); checks every 10 s and reloads when it's ready. */
+function ProcessingNotice({ mediaId, onReady }: { mediaId: string; onReady: () => void }) {
+  useEffect(() => {
+    const supabase = createClient()
+    const t = setInterval(async () => {
+      const { data } = await supabase.from("player_media").select("moderation_status").eq("id", mediaId).maybeSingle()
+      if (data && data.moderation_status !== "processing") onReady()
+    }, 10000)
+    return () => clearInterval(t)
+  }, [mediaId, onReady])
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-white/80">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/60 border-t-transparent" />
+      <p className="font-medium">Processing your video</p>
+      <p className="text-sm text-white/60">Usually a minute or two. This page updates by itself; only you can see it until it's ready.</p>
     </div>
   )
 }

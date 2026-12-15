@@ -3,6 +3,7 @@ import { fileRecording } from "@/lib/streaming/production"
 import crypto from "crypto"
 import { deleteMuxLiveStream } from "@/lib/mux"
 import { createAdminClient } from "@/lib/supabase/server"
+import { MEDIA_PASSTHROUGH, markMediaFailed, markMediaReady, publishStreamReplay } from "@/lib/media/library"
 
 /*
   Mux webhook: keeps OBS streams (public.user_streams) in step with Mux.
@@ -14,6 +15,9 @@ import { createAdminClient } from "@/lib/supabase/server"
                                  session's recording (stream_sessions.mux_stream_id, migration 136)
                                  is stored there and its one-off Mux live stream deleted.
     video.live_stream.deleted -> the stream was deleted in Mux
+    passthrough "media:<id>"  -> an upload or live clip for the media library (lib/media/library.ts):
+                                 ready fills in the video, errored tells the owner why. A studio or OBS
+                                 replay is also published to the library once (publishStreamReplay).
 
   Every request must carry a valid Mux signature made with MUX_WEBHOOK_SECRET, at most 5 minutes
   old. Without the secret, requests are accepted only outside production (local testing), so a
@@ -28,6 +32,9 @@ type MuxWebhookEvent = {
     id: string
     status?: string
     live_stream_id?: string
+    passthrough?: string
+    duration?: number
+    errors?: { messages?: string[] }
     playback_ids?: Array<{ id: string; policy: string }>
   }
 }
@@ -112,6 +119,11 @@ export async function POST(request: NextRequest) {
       case "video.asset.ready": {
         const liveStreamId = event.data.live_stream_id
         const playbackId = event.data.playback_ids?.find((p) => p.policy === "public")?.id ?? event.data.playback_ids?.[0]?.id
+        // An upload or a live clip for the media library (lib/media/library.ts): passthrough "media:<id>"
+        if (event.data.passthrough?.startsWith(MEDIA_PASSTHROUGH) && playbackId) {
+          await markMediaReady(event.data.passthrough.slice(MEDIA_PASSTHROUGH.length), playbackId, event.data.duration ?? null, event.data.id)
+          break
+        }
         if (liveStreamId && playbackId) {
           // A tournament production (migration 169)?
           if (await fileRecording(liveStreamId, event.data.id, playbackId, (event.data as { duration?: number }).duration ?? null)) break
@@ -136,6 +148,8 @@ export async function POST(request: NextRequest) {
             if (error) throw error
             // The one-off Mux live stream has done its job; the recording (asset) stays.
             await deleteMuxLiveStream(liveStreamId)
+            // the replay joins the media library (views, likes, comments, shares, moderation)
+            await publishStreamReplay("studio", studio.id)
             break
           }
           // Otherwise an OBS stream: the most recent broadcast of this Mux live stream gets the recording.
@@ -158,12 +172,18 @@ export async function POST(request: NextRequest) {
               })
               .eq("id", latest.id)
             if (error) throw error
+            await publishStreamReplay("obs", latest.id)
           }
         }
         break
       }
 
       case "video.asset.errored": {
+        if (event.data.passthrough?.startsWith(MEDIA_PASSTHROUGH)) {
+          await markMediaFailed(event.data.passthrough.slice(MEDIA_PASSTHROUGH.length),
+            `Mux couldn't process this video${event.data.errors?.messages?.length ? `: ${event.data.errors.messages.join("; ")}` : "."}`)
+          break
+        }
         const liveStreamId = event.data.live_stream_id
         if (liveStreamId) {
           await admin

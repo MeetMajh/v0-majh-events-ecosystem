@@ -75,6 +75,7 @@ import { cn } from "@/lib/utils"
 import type { StreamSession, StreamLayout } from "@/lib/majh-studio-actions"
 import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
 import { cameraConstraints, canShareScreen, useMediaDevices } from "@/lib/streaming/use-media-devices"
+import { recorderMimeType, uploadVideo } from "@/lib/media/upload-video"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -122,6 +123,11 @@ function MajhStudioContent() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const recordedChunksRef = useRef<Blob[]>([])
   const [isRecording, setIsRecording] = useState(false)
+  // the last local recording: saved into the media library (or downloaded) when the creator chooses
+  const [recording, setRecording] = useState<{ blob: Blob; url: string; ext: string } | null>(null)
+  const [saving, setSaving] = useState<number | null>(null)
+  const [savedUrl, setSavedUrl] = useState<string | null>(null)
+  const [clipping, setClipping] = useState(false)
   
   // UI state
   const [isSettingUp, setIsSettingUp] = useState(false)
@@ -338,8 +344,8 @@ function MajhStudioContent() {
 
     try {
       recordedChunksRef.current = []
-      const options = { mimeType: "video/webm;codecs=vp9,opus" }
-      const mediaRecorder = new MediaRecorder(streamToRecord, options)
+      const mimeType = recorderMimeType()
+      const mediaRecorder = new MediaRecorder(streamToRecord, mimeType ? { mimeType } : undefined)
       
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
@@ -347,20 +353,15 @@ function MajhStudioContent() {
         }
       }
       
-      mediaRecorder.onstop = async () => {
-        const blob = new Blob(recordedChunksRef.current, { type: "video/webm" })
-        const url = URL.createObjectURL(blob)
-        
-        // Create download link
-        const a = document.createElement("a")
-        a.href = url
-        a.download = `recording-${Date.now()}.webm`
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        URL.revokeObjectURL(url)
-        
-        toast.success("Recording saved! Check your downloads.")
+      mediaRecorder.onstop = () => {
+        const type = mediaRecorder.mimeType || mimeType || "video/webm"
+        const blob = new Blob(recordedChunksRef.current, { type: type.split(";")[0] })
+        setRecording((old) => {
+          if (old) URL.revokeObjectURL(old.url)
+          return { blob, url: URL.createObjectURL(blob), ext: type.includes("mp4") ? "mp4" : "webm" }
+        })
+        setSavedUrl(null)
+        toast.success("Recording stopped. Save it to your media or download it below.")
       }
       
       mediaRecorderRef.current = mediaRecorder
@@ -377,6 +378,59 @@ function MajhStudioContent() {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop()
       setIsRecording(false)
+    }
+  }
+
+  const saveRecording = async () => {
+    if (!recording) return
+    setSaving(0)
+    try {
+      const r = await uploadVideo(recording.blob, {
+        title: title.trim() || `Studio recording ${new Date().toLocaleDateString()}`,
+        description,
+        media_type: "video",
+        category: "stream",
+        visibility: isPublic ? "public" : "unlisted",
+        game_id: gameId || null,
+      }, setSaving)
+      setSavedUrl(r.mediaUrl)
+      toast.success("Saved to your media. It will be ready to watch in a minute or two.")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save the recording.")
+    } finally {
+      setSaving(null)
+    }
+  }
+
+  const downloadRecording = () => {
+    if (!recording) return
+    const a = document.createElement("a")
+    a.href = recording.url
+    a.download = `majh-recording-${Date.now()}.${recording.ext}`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+  }
+
+  // Clip the last 30 seconds of this live stream into the media library (needs the stream to be recording)
+  const clipNow = async () => {
+    if (!session) return
+    setClipping(true)
+    try {
+      const res = await fetch("/api/studio/clip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ streamId: session.id, title: `${title || "Stream"} clip`, durationSeconds: 30 }),
+      })
+      const r = await res.json()
+      if (!r.ok) toast.error(r.error || "Couldn't make the clip.")
+      else toast.success(`Clipped the last ${r.seconds} seconds. It's processing.`, {
+        action: { label: "Open", onClick: () => window.open(r.mediaUrl, "_blank") },
+      })
+    } catch {
+      toast.error("Couldn't make the clip. Try again.")
+    } finally {
+      setClipping(false)
     }
   }
 
@@ -842,6 +896,24 @@ function MajhStudioContent() {
                     {!screenShareOk && " This browser can't share its screen, so the Studio uses your camera."}
                   </p>
                 </div>
+                {recording && (
+                  <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                    <span className="text-sm font-medium">
+                      Your recording ({(recording.blob.size / (1024 * 1024)).toFixed(1)} MB)
+                    </span>
+                    {savedUrl ? (
+                      <Link href={savedUrl} className="text-sm font-medium text-primary underline">Saved: open it</Link>
+                    ) : (
+                      <Button size="sm" onClick={saveRecording} disabled={saving !== null}>
+                        {saving !== null ? `Uploading ${saving}%` : "Save to my media"}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="outline" onClick={downloadRecording}>Download</Button>
+                    <span className="text-xs text-muted-foreground">
+                      Saved recordings get views, likes, comments and shares like any MAJH video. Going live also records the stream for you.
+                    </span>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -1034,11 +1106,12 @@ function MajhStudioContent() {
                       OBS Overlays
                     </Link>
                   </Button>
-                  <Button variant="outline" className="w-full justify-start" asChild>
-                    <Link href="/dashboard/creator/clips">
-                      <Scissors className="h-4 w-4 mr-2" />
-                      Create Clip
-                    </Link>
+                  <Button variant="outline" className="w-full justify-start" onClick={clipNow} disabled={clipping || !allowClips}>
+                    <Scissors className="h-4 w-4 mr-2" />
+                    {clipping ? "Clipping…" : "Clip the last 30 seconds"}
+                  </Button>
+                  <Button variant="ghost" className="w-full justify-start" asChild>
+                    <Link href="/dashboard/creator/clips">My clips</Link>
                   </Button>
                 </CardContent>
               </Card>

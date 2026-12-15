@@ -336,21 +336,16 @@ export default function MajhLivePage() {
 
       await fetchStreams()
 
-      // Fetch recent VODs (ended streams) - simplified query without complex filters
-      const { data: vodsData, error: vodsError } = await supabase
-        .from("user_streams")
-        .select("*")
-        .eq("status", "ended")
-        .eq("is_public", true)
-        .not("mux_playback_id", "is", null)
-        .order("ended_at", { ascending: false })
+      // Recent replays from the media library: stream recordings and tournament broadcasts
+      const { data: vodsData } = await supabase
+        .from("player_media")
+        .select("id, title, thumbnail_url, duration_seconds, published_at, created_at, view_count, like_count, game:games(name), player:profiles!player_media_player_id_fkey(first_name, last_name)")
+        .in("media_type", ["vod", "full_match"])
+        .eq("visibility", "public")
+        .eq("moderation_status", "approved")
+        .order("published_at", { ascending: false, nullsFirst: false })
         .limit(12)
-
-      console.log("[v0] VODs found:", vodsData?.length, "error:", vodsError?.message, "code:", vodsError?.code, "data:", vodsData)
-
-      if (vodsData) {
-        setRecentVods(vodsData)
-      }
+      setRecentVods(vodsData ?? [])
 
       // Fetch scheduled/coming soon content from player_media
       const { data: scheduledMedia, error: schedError } = await supabase
@@ -1090,40 +1085,31 @@ export default function MajhLivePage() {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {recentVods.map((vod) => {
-                    const streamerName = vod.user 
-                      ? `${vod.user.first_name || ''} ${vod.user.last_name || ''}`.trim() || 'MAJH Creator'
-                      : 'MAJH Creator'
-                    const duration = vod.started_at && vod.ended_at
-                      ? Math.round((new Date(vod.ended_at).getTime() - new Date(vod.started_at).getTime()) / 60000)
-                      : null
+                    const owner = Array.isArray(vod.player) ? vod.player[0] : vod.player
+                    const streamerName = owner ? `${owner.first_name || ''} ${owner.last_name || ''}`.trim() || 'MAJH Creator' : 'MAJH Creator'
+                    const game = Array.isArray(vod.game) ? vod.game[0] : vod.game
+                    const duration = vod.duration_seconds ? Math.round(vod.duration_seconds / 60) : null
                     return (
                       <Link
                         key={vod.id}
-                        href={`/watch/vod/${vod.id}`}
+                        href={`/media/${vod.id}`}
                         className="group block rounded-xl border border-border bg-card overflow-hidden transition-all hover:border-primary/50 hover:shadow-lg"
                       >
                         {/* Thumbnail */}
                         <div className="relative aspect-video bg-muted">
-                          {vod.mux_playback_id ? (
-                            <img 
-                              src={`https://image.mux.com/${vod.mux_playback_id}/thumbnail.jpg?time=10`}
-                              alt={vod.title || 'Recording'}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                // Fallback to placeholder on error
-                                e.currentTarget.style.display = 'none'
-                                e.currentTarget.nextElementSibling?.classList.remove('hidden')
-                              }}
-                            />
-                          ) : null}
-                          <div className={`flex items-center justify-center h-full ${vod.mux_playback_id ? 'hidden' : ''}`}>
-                            <Play className="h-12 w-12 text-muted-foreground/30" />
-                          </div>
-                          {duration && (
+                          {vod.thumbnail_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={vod.thumbnail_url} alt={vod.title || 'Recording'} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="flex items-center justify-center h-full">
+                              <Play className="h-12 w-12 text-muted-foreground/30" />
+                            </div>
+                          )}
+                          {duration ? (
                             <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-2 py-0.5 rounded">
                               {duration} min
                             </div>
-                          )}
+                          ) : null}
                           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
                             <Play className="h-12 w-12 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
                           </div>
@@ -1133,11 +1119,12 @@ export default function MajhLivePage() {
                           <h4 className="font-semibold text-foreground line-clamp-1">{vod.title || 'Stream Recording'}</h4>
                           <p className="text-sm text-muted-foreground mt-1">{streamerName}</p>
                           <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
-                            {vod.game && (
-                              <Badge variant="outline" className="text-xs">{vod.game.name}</Badge>
+                            {game && (
+                              <Badge variant="outline" className="text-xs">{game.name}</Badge>
                             )}
+                            <span>{vod.view_count ?? 0} views · {vod.like_count ?? 0} likes</span>
                             <span>
-                              {new Intl.DateTimeFormat("en-US", { dateStyle: "short" }).format(new Date(vod.ended_at || vod.created_at))}
+                              {new Intl.DateTimeFormat("en-US", { dateStyle: "short" }).format(new Date(vod.published_at || vod.created_at))}
                             </span>
                           </div>
                         </div>
