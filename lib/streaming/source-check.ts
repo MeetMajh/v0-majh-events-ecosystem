@@ -13,8 +13,8 @@ import { mux } from "@/lib/mux"
     Twitch   TWITCH_CLIENT_ID + TWITCH_CLIENT_SECRET (an app token, client credentials).
              A channel: Helix /streams?user_login=... A past broadcast (?video=...) is never live.
     Mux      player.mux.com/<playback id>, with the existing Mux token. A live stream's playback ID is live
-             while the Mux stream is active; a recording's playback ID (an asset) is a replay and left
-             exactly as the admin set it (Mux Player links are the standard for MAJH-hosted video).
+             while the Mux stream is active; a recording's playback ID (an asset) is a replay, so never
+             live (Mux Player links are the standard for MAJH-hosted video).
 
   A platform whose credentials aren't set is skipped and reported; nothing is guessed.
 */
@@ -157,7 +157,8 @@ async function checkMux(s: Source): Promise<Verdict | string> {
   if (!playbackId) return "skip"
   if (!process.env.MUX_TOKEN_ID || !process.env.MUX_TOKEN_SECRET) return "MUX_TOKEN_ID / MUX_TOKEN_SECRET are not set"
   const found = await mux.video.playbackIds.retrieve(playbackId)
-  if (found.object?.type !== "live_stream") return "skip" // a recording: a replay, left as the admin set it
+  // a recording (asset) is a replay, never live: it belongs with replays, not under LIVE NOW
+  if (found.object?.type !== "live_stream") return { live: false, viewers: 0 }
   const stream = await mux.video.liveStreams.retrieve(found.object.id)
   return { live: stream.status === "active" }
 }

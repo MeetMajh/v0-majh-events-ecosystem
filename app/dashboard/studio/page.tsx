@@ -67,12 +67,14 @@ import {
   AlertTriangle,
   Check,
   Gamepad2,
+  RefreshCw,
 } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import type { StreamSession, StreamLayout } from "@/lib/majh-studio-actions"
 import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
+import { cameraConstraints, canShareScreen, useMediaDevices } from "@/lib/streaming/use-media-devices"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -127,6 +129,17 @@ function MajhStudioContent() {
   const [isMicEnabled, setIsMicEnabled] = useState(true)
   const [isCameraEnabled, setIsCameraEnabled] = useState(true)
   const [streamSource, setStreamSource] = useState<StreamSource>("both")
+  // Which camera and microphone: front/back on phones and tablets, any USB or wireless webcam the device sees
+  const { cameras, mics, refresh: refreshDevices } = useMediaDevices()
+  const [cameraId, setCameraId] = useState<string | null>(null)
+  const [micId, setMicId] = useState<string | null>(null)
+  const [facing, setFacing] = useState<"front" | "back">("front")
+  const [screenShareOk, setScreenShareOk] = useState(true)
+  useEffect(() => {
+    const ok = canShareScreen()
+    setScreenShareOk(ok)
+    if (!ok) setStreamSource("camera") // phones and tablets can't share their screen from a browser
+  }, [])
   const [layoutType, setLayoutType] = useState<LayoutType>("picture_in_picture")
   const [cameraPosition, setCameraPosition] = useState<"top_left" | "top_right" | "bottom_left" | "bottom_right">("bottom_right")
   const [cameraSize, setCameraSize] = useState(25) // percentage
@@ -225,28 +238,58 @@ function MajhStudioContent() {
     }
   }
 
-  const startCameraCapture = async () => {
+  const startCameraCapture = async (choice?: { cameraId?: string | null; micId?: string | null; facing?: "front" | "back" }) => {
+    const cam = choice && "cameraId" in choice ? choice.cameraId ?? null : cameraId
+    const mic = choice && "micId" in choice ? choice.micId ?? null : micId
+    const face = choice?.facing ?? facing
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { 
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 30 }
-        },
-        audio: true,
+        video: cameraConstraints(cam, face),
+        audio: mic ? { deviceId: { exact: mic } } : true,
       })
-      
+      // swap: the new camera starts before the old one stops, so a live stream never goes dark
+      const old = cameraStream
+      const audio = stream.getAudioTracks()[0]
+      if (audio) audio.enabled = isMicEnabled
       setCameraStream(stream)
-      
+      setIsCameraEnabled(true)
+      old?.getTracks().forEach((t) => t.stop())
+
       if (cameraVideoRef.current) {
         cameraVideoRef.current.srcObject = stream
       }
-
+      // names of cameras and mics are only readable after the first permission
+      void refreshDevices()
+      const used = stream.getVideoTracks()[0]?.getSettings().deviceId
+      if (used && !cam) setCameraId(null)
       return stream
     } catch (err) {
       console.error("Camera capture error:", err)
+      const name = err instanceof DOMException ? err.name : ""
+      toast.error(
+        name === "NotAllowedError" ? "Camera blocked: allow the camera for majhevents.com in your browser settings."
+        : name === "NotReadableError" ? "That camera is in use by another app. Close it there and try again."
+        : name === "OverconstrainedError" || name === "NotFoundError" ? "That camera isn't available any more. Pick another one."
+        : "Couldn't start the camera.",
+      )
       return null
     }
+  }
+
+  // Changing the camera or mic restarts only the camera stream; while live, the new one is sent in its place
+  const chooseCamera = (id: string | null, face?: "front" | "back") => {
+    setCameraId(id)
+    if (face) setFacing(face)
+    if (cameraStream) void startCameraCapture({ cameraId: id, facing: face })
+  }
+  const chooseMic = (id: string | null) => {
+    setMicId(id)
+    if (cameraStream) void startCameraCapture({ micId: id })
+  }
+  const flipCamera = () => {
+    const next = facing === "front" ? "back" : "front"
+    const match = cameras.find((c) => c.facing === next)
+    chooseCamera(match?.deviceId ?? null, next)
   }
 
   const stopCameraCapture = () => {
@@ -663,20 +706,22 @@ function MajhStudioContent() {
             {/* Media Controls */}
             <Card>
               <CardContent className="py-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant={screenStream ? "default" : "outline"}
-                      size="sm"
-                      onClick={screenStream ? stopScreenCapture : startScreenCapture}
-                    >
-                      <Monitor className="h-4 w-4 mr-2" />
-                      {screenStream ? "Stop Screen" : "Share Screen"}
-                    </Button>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {screenShareOk ? (
+                      <Button
+                        variant={screenStream ? "default" : "outline"}
+                        size="sm"
+                        onClick={screenStream ? stopScreenCapture : startScreenCapture}
+                      >
+                        <Monitor className="h-4 w-4 mr-2" />
+                        {screenStream ? "Stop Screen" : "Share Screen"}
+                      </Button>
+                    ) : null}
                     <Button
                       variant={cameraStream ? "default" : "outline"}
                       size="sm"
-                      onClick={cameraStream ? stopCameraCapture : startCameraCapture}
+                      onClick={cameraStream ? stopCameraCapture : () => void startCameraCapture()}
                     >
                       <Camera className="h-4 w-4 mr-2" />
                       {cameraStream ? "Stop Camera" : "Start Camera"}
@@ -759,6 +804,43 @@ function MajhStudioContent() {
                       </AlertDialog>
                     )}
                   </div>
+                </div>
+                <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-[1fr,1fr,auto]">
+                  <label className="space-y-1">
+                    <span className="block text-xs text-muted-foreground">Camera</span>
+                    <Select value={cameraId ?? "auto"} onValueChange={(v) => chooseCamera(v === "auto" ? null : v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">{facing === "front" ? "Front camera (default)" : "Back camera"}</SelectItem>
+                        {cameras.map((c) => (
+                          <SelectItem key={c.deviceId} value={c.deviceId}>{c.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-xs text-muted-foreground">Microphone</span>
+                    <Select value={micId ?? "auto"} onValueChange={(v) => chooseMic(v === "auto" ? null : v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">Default microphone</SelectItem>
+                        {mics.map((m) => (
+                          <SelectItem key={m.deviceId} value={m.deviceId}>{m.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <div className="flex items-end">
+                    <Button variant="outline" size="sm" onClick={flipCamera} title="Switch between front and back camera">
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      {facing === "front" ? "Use back camera" : "Use front camera"}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground sm:col-span-3">
+                    USB and wireless webcams (Continuity Camera, Bluetooth or Wi-Fi webcams, a phone webcam app, OBS Virtual Camera)
+                    appear here as soon as your device sees them. Switching while live swaps the camera without ending the stream.
+                    {!screenShareOk && " This browser can't share its screen, so the Studio uses your camera."}
+                  </p>
                 </div>
               </CardContent>
             </Card>

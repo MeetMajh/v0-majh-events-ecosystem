@@ -153,7 +153,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - **Admin-added sources are checked, not trusted:** `/api/cron/stream-sources-check` (every 10 min,
   `lib/streaming/source-check.ts`) sets `stream_sources.is_live` from YouTube (`YOUTUBE_API_KEY`), Twitch
   (`TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET`) and Mux. Mux Player links (`player.mux.com/<id>`) are the standard
-  for MAJH-hosted video; a recording's link is left as the admin set it.
+  for MAJH-hosted video; a recording's link (a Mux asset) is a replay and is never marked live.
 - **Legacy broadcast/room/clip functions** are not callable from browsers (migration 136): `lib/streaming-actions.ts`
   checks `can_produce` / `can_manage_broadcast` with the user's session (`=== true`), then calls them with the
   service role as that user. Match viewer sessions are written server-side.

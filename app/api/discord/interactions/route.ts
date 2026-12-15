@@ -118,8 +118,11 @@ async function handle(i: any, origin: string): Promise<Reply> {
 }
 
 /* Public answers that the whole channel should see (e.g. /queue); everything else only the person sees. */
-function isPublic(i: { type: number; data?: { name?: string } }) {
-  return i.type === 2 && i.data?.name === "queue"
+function isPublic(i: { type: number; data?: { name?: string; options?: { name: string; value: unknown }[] } }) {
+  if (i.type !== 2) return false
+  if (i.data?.name === "queue") return true
+  // /standings share:true posts for the whole channel; otherwise only the person who asked sees it
+  return i.data?.name === "standings" && i.data.options?.some((o) => o.name === "share" && o.value === true) === true
 }
 
 /*

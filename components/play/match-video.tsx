@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Track } from "livekit-client"
 import {
-  LiveKitRoom, RoomAudioRenderer, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
+  LiveKitRoom, MediaDeviceMenu, RoomAudioRenderer, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
   type TrackReference, type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react"
 import "@livekit/components-styles"
@@ -126,7 +126,10 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
       {canPublish && (
         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 p-2">
           <TrackToggle source={Track.Source.Microphone} initialState={false}>Mic</TrackToggle>
+          <MediaDeviceMenu kind="audioinput" title="Choose microphone" />
           <TrackToggle source={Track.Source.Camera} initialState={false}>Camera</TrackToggle>
+          {/* front/back camera on phones and tablets; USB and wireless webcams the device sees */}
+          <MediaDeviceMenu kind="videoinput" title="Choose camera" />
           <TrackToggle source={Track.Source.ScreenShare} initialState={false}>Share game screen</TrackToggle>
         </div>
       )}

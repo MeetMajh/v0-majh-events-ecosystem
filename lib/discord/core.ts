@@ -111,7 +111,8 @@ export async function commandSet() {
     { name: "announce", description: "Announce to this server's MAJH tournament (organizers and TOs)", options: [{ type: 3, name: "message", description: "What to announce", required: true, max_length: 1800 }] },
     { name: "ticket", description: "Ask the tournament staff for help (opens a ticket on MAJH)", options: [{ type: 3, name: "message", description: "What's wrong?", required: true, max_length: 1800 }] },
     { name: "checkin", description: "Check in to this server's MAJH tournament" },
-    { name: "standings", description: "Current standings of this server's MAJH tournament" },
+    { name: "standings", description: "Current standings of this server's MAJH tournament",
+      options: [{ type: 5, name: "share", description: "Post it for everyone in this channel (default: only you see it)", required: false }] },
     { name: "majh-link", description: "Connect your Discord to your MAJH account" },
   ]
 }
