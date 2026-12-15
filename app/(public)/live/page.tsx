@@ -474,27 +474,20 @@ export default function MajhLivePage() {
           <div className="flex items-center justify-center py-20">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
           </div>
-        ) : !hasLiveContent ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card/50 p-16 text-center">
-            <Tv className="mx-auto mb-4 h-16 w-16 text-muted-foreground/30" />
-            <h2 className="mb-2 text-2xl font-bold text-foreground">No Live Content</h2>
-            <p className="mx-auto max-w-md text-muted-foreground">
-              There are no live tournaments or feature matches right now. Be the first to go live!
-            </p>
-            <div className="flex items-center justify-center gap-4 mt-6">
-              <Button asChild variant="default">
-                <Link href="/dashboard/stream">
-                  <Radio className="h-4 w-4 mr-2" />
-                  Go Live
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link href="/esports/tournaments">Browse Tournaments</Link>
-              </Button>
-            </div>
-          </div>
         ) : (
           <div className="space-y-8">
+            {/* Nothing on air: say so in one line and keep the hub's real activity below (tabs, replays, results) */}
+            {!hasLiveContent && (
+              <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-border bg-card/50 p-4 sm:flex-row sm:items-center">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Tv className="h-5 w-5 opacity-50" /> Nothing is on air right now. Catch the latest replays and results below.
+                </p>
+                <div className="flex gap-2">
+                  <Button asChild size="sm"><Link href="/dashboard/studio"><Radio className="mr-2 h-4 w-4" />Go Live</Link></Button>
+                  <Button asChild size="sm" variant="outline"><Link href="/play">Find a match</Link></Button>
+                </div>
+              </div>
+            )}
             {/* Hot Now - Featured Trending Match */}
             {trendingMatches.length > 0 && trendingMatches[0].trendingBadge && (
               <div className="glass-panel rounded-xl p-6 glow-trending">
@@ -707,10 +700,24 @@ export default function MajhLivePage() {
                   </div>
                 </div>
               ) : (
+                activity?.replays[0] && !hasLiveContent ? (
+                  <Link href={activity.replays[0].href} className="group relative block aspect-video overflow-hidden rounded-2xl border border-border bg-black">
+                    {activity.replays[0].thumbnail && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={activity.replays[0].thumbnail} alt="" className="h-full w-full object-cover opacity-80 transition group-hover:opacity-100" />
+                    )}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/30 text-white">
+                      <Play className="h-14 w-14" />
+                      <p className="px-6 text-center font-semibold">Latest replay: {activity.replays[0].title}</p>
+                      <p className="text-xs text-white/80">{activity.replays[0].views} views · {activity.replays[0].likes} likes</p>
+                    </div>
+                  </Link>
+                ) : (
                 <div className="rounded-2xl border border-dashed border-border bg-card/50 p-16 text-center">
                   <Play className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" />
-                  <p className="text-muted-foreground">Select a match to watch</p>
+                  <p className="text-muted-foreground">Select a match or stream from the list to watch</p>
                 </div>
+                )
               )}
             </div>
 
