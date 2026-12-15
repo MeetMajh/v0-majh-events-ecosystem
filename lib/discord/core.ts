@@ -9,11 +9,14 @@ import { createHmac, createPublicKey, timingSafeEqual, verify } from "node:crypt
 
 export const DISCORD_API = "https://discord.com/api/v10"
 
+// a pasted value may carry spaces, line breaks or quotes; none of them belong in a key
+const envValue = (name: string) => process.env[name]?.replace(/^[\s"']+|[\s"']+$/g, "") || undefined
+
 export function discordConfig() {
-  const appId = process.env.DISCORD_APPLICATION_ID?.trim()
-  const publicKey = process.env.DISCORD_PUBLIC_KEY?.trim()
-  const botToken = process.env.DISCORD_BOT_TOKEN?.trim()
-  const clientSecret = process.env.DISCORD_CLIENT_SECRET?.trim()
+  const appId = envValue("DISCORD_APPLICATION_ID")
+  const publicKey = envValue("DISCORD_PUBLIC_KEY")?.toLowerCase()
+  const botToken = envValue("DISCORD_BOT_TOKEN")
+  const clientSecret = envValue("DISCORD_CLIENT_SECRET")
   // names only (never values), so an organizer can see which key is missing
   const missing = Object.entries({ DISCORD_APPLICATION_ID: appId, DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: botToken, DISCORD_CLIENT_SECRET: clientSecret })
     .filter(([, v]) => !v).map(([k]) => k)

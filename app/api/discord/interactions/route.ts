@@ -121,6 +121,25 @@ function isPublic(i: { type: number; data?: { name?: string } }) {
   return i.type === 2 && i.data?.name === "queue"
 }
 
+/*
+  Health check for setting the Interactions Endpoint URL. Shows which application and public key this site uses
+  (both are public on Discord's portal; the bot token and client secret are never shown), so a mismatch is visible.
+*/
+export async function GET() {
+  const { appId, publicKey, missing } = discordConfig()
+  const keyOk = !!publicKey && /^[0-9a-f]{64}$/.test(publicKey)
+  return NextResponse.json({
+    endpoint: "MAJH Discord interactions",
+    application_id: appId ?? null,
+    public_key: publicKey ?? null,
+    public_key_valid: keyOk,
+    problem: !publicKey ? "DISCORD_PUBLIC_KEY is not set on this deployment."
+      : !keyOk ? "DISCORD_PUBLIC_KEY is not a 64-character public key. Copy PUBLIC KEY from the app's General Information page (not the bot token or client secret)."
+      : null,
+    missing,
+  })
+}
+
 export async function POST(request: NextRequest) {
   const raw = await request.text()
   if (!verifyDiscordRequest(raw, request.headers.get("x-signature-ed25519"), request.headers.get("x-signature-timestamp"))) {
