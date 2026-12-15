@@ -280,3 +280,20 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   the shareable one-page summary. Create Tournament sends top cut (`top_cut_size`: null auto / 0 none / 4/8/16), check-in,
   decklist and Swiss rounds; the automatic cut is explained from `public.top_cut_rules_for(game)`.
   A finished broadcast is published once to the media library (`player_media`, `full_match`, `tournament_broadcasts.media_id`).
+
+## Discord bridge (migrations 172-173, founder decision 2026-12-14)
+
+- **MAJH runs the event, Discord echoes it.** MAJH's own bot, on MAJH's own Vercel + Supabase (no new vendor). Discord gets
+  copies; writes from Discord go through `public.discord_act(discord_user, action, args)` (service role), which acts as the
+  linked MAJH user and calls the same functions as the website (`ticket_reply`, `ticket_claim`, `ticket_update`,
+  `tournament_announce`, `tournament_check_in`, `open_tournament_ticket`, `tournament_report_result`).
+- Tables: `discord_accounts` (user <-> Discord, server-written after OAuth), `discord_tournament_links` (server + channels,
+  no secrets; settings via `discord_link_set`), `core.discord_secrets` (pasted webhooks; read only by `discord_webhook_for`,
+  service role), `discord_outbox` (triggers on announcements, round start, tickets, ticket messages, event finished; sent by
+  `lib/discord/outbox.ts`), `discord_ticket_threads`, `discord_gateway_state`. Switches `discord_mirror`, `discord_threads`.
+- Worker `/api/discord/worker` (cron every 9 min, runs 10, `lib/discord/gateway.ts`): drains the outbox every 2 s and holds
+  the Gateway, resuming the saved session; acts only on messages in ticket threads. Internal notes never leave MAJH.
+- Interactions `/api/discord/interactions` (signed): /announce /ticket /checkin /standings /majh-link; Claim, Reply, Resolve.
+  OAuth `/api/discord/oauth/start?mode=link|install`. Keys only in Vercel env: DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY,
+  DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET (never in the repo).
+- **`can_manage_tournament` never returns NULL (173).** Still write `coalesce(..., false)` in new checks.

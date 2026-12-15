@@ -54,6 +54,25 @@ export function TicketInbox({ tournamentId }: { tournamentId: string }) {
   const [resolution, setResolution] = useState("")
   const [busy, setBusy] = useState(false)
   const [filter, setFilter] = useState<"open" | "all">("open")
+  const [me, setMe] = useState<string | null>(null)
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)) }, [supabase])
+
+  // one owner per ticket (migration 172): claim it before answering; everyone, here and in Discord, sees who has it
+  async function claim(mode: "claim" | "release" | "take") {
+    if (!openId) return
+    setBusy(true)
+    if (mode === "take") {
+      const r = await updateTicket(openId, { assignTo: me ?? undefined })
+      if (r.error) toast.error(r.error); else toast.success("You have this ticket now")
+    } else {
+      const { data, error } = await supabase.rpc("ticket_claim", { p_issue: openId, p_release: mode === "release" })
+      const r = data as { ok: boolean; reason?: string; claimed_by_name?: string } | null
+      if (error || !r?.ok) toast.error(r?.reason === "claimed" ? `${r.claimed_by_name ?? "Someone"} already has it` : r?.reason === "not_yours" ? "Only the owner or an organizer can release it" : error?.message ?? "Not done")
+      else toast.success(mode === "claim" ? "It's yours" : "Released")
+    }
+    await load()
+    setBusy(false)
+  }
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc("tournament_tickets", { p_tournament: tournamentId })
@@ -149,6 +168,18 @@ export function TicketInbox({ tournamentId }: { tournamentId: string }) {
 
       {current ? (
         <div className="space-y-3 rounded-lg border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 p-2 text-sm">
+            {current.assigned_to ? (
+              <span>{current.assigned_to === me ? <strong>You have this ticket.</strong> : <><strong>{current.assignee ?? "Another staff member"}</strong> has this ticket. Check with them before answering.</>}</span>
+            ) : (
+              <span>Unclaimed: claim it so nobody else answers at the same time.</span>
+            )}
+            <span className="flex gap-1.5">
+              {!current.assigned_to && <Button size="sm" disabled={busy} onClick={() => claim("claim")}>Claim</Button>}
+              {current.assigned_to === me && <Button size="sm" variant="ghost" disabled={busy} onClick={() => claim("release")}>Release</Button>}
+              {current.assigned_to && current.assigned_to !== me && <Button size="sm" variant="outline" disabled={busy} onClick={() => claim("take")}>Take over</Button>}
+            </span>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">{current.title}</h3>
             <div className="flex flex-wrap gap-1.5">

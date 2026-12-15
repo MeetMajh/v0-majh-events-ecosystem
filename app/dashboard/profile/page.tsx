@@ -3,6 +3,8 @@ import { redirect } from "next/navigation"
 import { ProfileForm } from "@/components/dashboard/profile-form"
 import { RoleRequestDialog } from "@/components/dashboard/role-request-dialog"
 import { Badge } from "@/components/ui/badge"
+import { DiscordConnect } from "@/components/profile/discord-connect"
+import { discordConfig } from "@/lib/discord/core"
 
 export const metadata = { title: "Profile" }
 
@@ -20,6 +22,7 @@ export default async function ProfilePage(props: {
     .select("*")
     .eq("id", user.id)
     .single()
+  const { data: discord } = await supabase.from("discord_accounts").select("discord_username").eq("user_id", user.id).maybeSingle()
 
   return (
     <div className="space-y-8">
@@ -70,6 +73,8 @@ export default async function ProfilePage(props: {
           <RoleRequestDialog currentRole={profile?.role || null} />
         </div>
       </div>
+
+      <DiscordConnect linked={discord ?? null} ready={discordConfig().ready} />
 
       <ProfileForm
         profile={{

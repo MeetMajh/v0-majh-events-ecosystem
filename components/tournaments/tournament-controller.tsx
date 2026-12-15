@@ -2,6 +2,7 @@
 
 import { OfflinePaymentsCard } from "@/components/tournaments/offline-payments-card"
 import { TopCutCard } from "@/components/tournaments/top-cut-card"
+import { DiscordCard } from "@/components/tournaments/discord-card"
 import { TournamentLiveRefresh } from "@/components/tournaments/tournament-live-refresh"
 import { useState, useTransition, useEffect, useCallback } from "react"
 import Link from "next/link"
@@ -967,6 +968,7 @@ const handleAddPlayer = () => {
         </header>
         <TournamentLiveRefresh tournamentId={tournament.id} />
         <TopCutCard tournamentId={tournament.id} />
+        <DiscordCard tournamentId={tournament.id} />
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm">
           <span>Run the stream from here: watch the feature and backup rooms, add YouTube/Twitch/Kick destinations, go live.</span>
           <Button asChild size="sm" variant="outline"><Link href={`/dashboard/tournaments/${tournament.id}/production`}>Production desk</Link></Button>
