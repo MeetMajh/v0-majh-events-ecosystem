@@ -1,292 +1,178 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { motion, AnimatePresence } from "framer-motion"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
 import useSWR from "swr"
-import {
-  Radio,
-  Eye,
-  Trophy,
-  Play,
-  Clock,
-  Flame,
-  Users,
-  ArrowRight,
-  Gamepad2,
-  Calendar,
-  Video,
-} from "lucide-react"
+import { motion, AnimatePresence } from "framer-motion"
+import { ArrowRight, Calendar, Eye, Heart, Play, Radio, Trophy, Video } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
+import type { LiveStream } from "@/lib/streaming/kinds"
+import { useLiveActivity } from "@/components/live/activity-lists"
 
-interface LiveEvent {
-  id: string
-  type: "match" | "stream" | "tournament"
+/*
+  The home page's LIVE NOW strip. Live streams come from /api/live (public.live_now(): studio, OBS and checked
+  channels), tournaments running now and everything else from /api/live/activity. When nothing is on air it shows
+  the newest videos instead, so the strip always reflects the site. A spotlight rotates through the items every
+  6 seconds (pausing while hovered); the lists refresh every 30 seconds, so a new upload or a stream going live
+  appears without reloading the page.
+*/
+
+type Item = {
+  key: string
+  live: boolean
+  label: string
   title: string
-  game: string
-  game_id?: string
-  viewers: number
-  thumbnail?: string
-  players?: { name: string; avatar?: string }[]
-  startsIn?: string
-  isLive: boolean
-  stream_url?: string
+  sub: string
+  href: string
+  thumbnail: string | null
+  stat: string | null
 }
 
-interface ActivityItem {
-  id: string
-  type: "clip_trending" | "match_started" | "player_joined" | "tournament_starting"
-  message: string
-  timestamp: string
-  link?: string
-}
-
-interface LivePulseData {
-  liveEvents: LiveEvent[]
-  upcomingEvents: LiveEvent[]
-  activityFeed: ActivityItem[]
-  totalViewers: number
-  liveCount: number
-}
-
-const fetcher = (url: string) => fetch(url).then(res => res.json())
-
-function formatViewers(count: number): string {
-  if (count >= 1000) return `${(count / 1000).toFixed(1)}K`
-  return count.toString()
-}
+const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
 export function LivePulse() {
-  const { data, isLoading, error } = useSWR<LivePulseData>(
-    "/api/live-pulse",
-    fetcher,
-    { refreshInterval: 30000 } // Refresh every 30 seconds
-  )
+  const { data: live } = useSWR<{ streams: LiveStream[] }>("/api/live", fetcher, { refreshInterval: 30000 })
+  const activity = useLiveActivity()
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
 
-  const [currentActivityIndex, setCurrentActivityIndex] = useState(0)
+  const { items, liveCount, mode } = useMemo(() => {
+    const out: Item[] = []
+    for (const s of live?.streams ?? []) {
+      out.push({
+        key: `s:${s.kind}:${s.id}`, live: true, label: "LIVE",
+        title: s.title || `${s.streamer?.display_name ?? "MAJH"} live`,
+        sub: [s.streamer?.display_name, s.game?.name].filter(Boolean).join(" · ") || "Live stream",
+        href: s.watch_path,
+        thumbnail: s.thumbnail_url ?? (s.mux_playback_id ? `https://image.mux.com/${s.mux_playback_id}/thumbnail.jpg` : null),
+        stat: s.stats?.viewers_now ? `${s.stats.viewers_now} watching` : null,
+      })
+    }
+    for (const t of activity?.upcoming ?? []) {
+      if (t.status !== "in_progress") continue
+      out.push({ key: `t:${t.id}`, live: true, label: "LIVE", title: t.name, sub: t.game ? `${t.game} tournament` : "Tournament",
+        href: t.href, thumbnail: null, stat: null })
+    }
+    const liveCount = out.length
+    // nothing on air: the newest videos, clips and replays, then what's coming up
+    const media = liveCount > 0 ? (activity?.newMedia ?? []).slice(0, 4) : (activity?.newMedia ?? [])
+    for (const m of media) {
+      out.push({ key: `m:${m.id}`, live: false, label: m.type === "vod" || m.type === "full_match" ? "REPLAY" : "NEW",
+        title: m.title, sub: m.game ?? "MAJH video", href: m.href, thumbnail: m.thumbnail, stat: `${m.views} views · ${m.likes} likes` })
+    }
+    for (const t of (activity?.upcoming ?? []).filter((u) => u.status !== "in_progress").slice(0, 3)) {
+      out.push({ key: `u:${t.id}`, live: false, label: "SOON", title: t.name, sub: t.game ?? "Tournament", href: t.href, thumbnail: null,
+        stat: t.start ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(t.start)) : null })
+    }
+    return { items: out, liveCount, mode: liveCount > 0 ? "live" : out.length ? "new" : "empty" }
+  }, [live, activity])
 
-  // Rotate through activity items
   useEffect(() => {
-    if (!data?.activityFeed?.length) return
-    
-    const interval = setInterval(() => {
-      setCurrentActivityIndex(prev => (prev + 1) % data.activityFeed.length)
-    }, 4000)
-    return () => clearInterval(interval)
-  }, [data?.activityFeed?.length])
+    if (paused || items.length < 2) return
+    const t = setInterval(() => setIndex((i) => (i + 1) % items.length), 6000)
+    return () => clearInterval(t)
+  }, [paused, items.length])
+  useEffect(() => {
+    if (index >= items.length) setIndex(0)
+  }, [items.length, index])
 
-  // Don't render anything if loading or no data
-  if (isLoading) {
-    return null // Silent loading - don't show skeleton that implies content exists
-  }
+  if (!live && !activity) return null // first load: nothing to show yet, and no fake skeleton
 
-  // If there's nothing live and nothing upcoming, show a simple CTA instead
-  const hasLiveContent = data?.liveEvents && data.liveEvents.length > 0
-  const hasUpcoming = data?.upcomingEvents && data.upcomingEvents.length > 0
-  const hasActivity = data?.activityFeed && data.activityFeed.length > 0
-
-  // If nothing is happening, show "Get Involved" CTA instead of fake data
-  if (!hasLiveContent && !hasUpcoming) {
+  if (mode === "empty") {
     return (
       <section className="border-b border-border bg-muted/30">
-        <div className="mx-auto max-w-7xl px-4 py-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <Video className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-foreground">No Live Events Right Now</h3>
-                <p className="text-sm text-muted-foreground">
-                  Check out upcoming tournaments or browse clips
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/esports/tournaments">
-                  <Calendar className="h-4 w-4 mr-2" />
-                  View Tournaments
-                </Link>
-              </Button>
-              <Button size="sm" asChild>
-                <Link href="/clips">
-                  <Play className="h-4 w-4 mr-2" />
-                  Browse Clips
-                </Link>
-              </Button>
-            </div>
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-5 sm:flex-row">
+          <p className="text-sm text-muted-foreground">Nothing on air yet today.</p>
+          <div className="flex gap-3 text-sm font-medium">
+            <Link href="/play" className="text-primary hover:underline">Find a match</Link>
+            <Link href="/esports/tournaments" className="text-primary hover:underline">Tournaments</Link>
+            <Link href="/clips" className="text-primary hover:underline">Clips</Link>
           </div>
         </div>
       </section>
     )
   }
 
-  const allEvents = [
-    ...(data?.liveEvents || []),
-    ...(data?.upcomingEvents || []),
-  ]
+  const spot = items[Math.min(index, items.length - 1)]
 
   return (
     <section className="border-b border-border bg-gradient-to-r from-primary/5 via-background to-primary/5">
-      <div className="mx-auto max-w-7xl px-4 py-6">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-6">
-          {/* Live indicator + stats - only show if actually live */}
-          {hasLiveContent && (
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <div className="relative">
-                  <Radio className="h-5 w-5 text-red-500" />
-                  <motion.div
-                    className="absolute inset-0 rounded-full bg-red-500/30"
-                    animate={{ scale: [1, 1.5, 1], opacity: [0.5, 0, 0.5] }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                  />
-                </div>
+      <div className="mx-auto max-w-7xl px-4 py-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+          <div className="flex shrink-0 items-center gap-3">
+            {mode === "live" ? (
+              <>
+                <span className="relative flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-red-500" />
+                </span>
                 <span className="font-bold text-foreground">LIVE NOW</span>
-              </div>
-              
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                {data?.totalViewers > 0 && (
-                  <div className="flex items-center gap-1">
-                    <Eye className="h-4 w-4" />
-                    <span>{formatViewers(data.totalViewers)} watching</span>
-                  </div>
-                )}
-                <div className="flex items-center gap-1">
-                  <Flame className="h-4 w-4 text-orange-500" />
-                  <span>{data?.liveCount || 0} live</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Upcoming indicator if no live content */}
-          {!hasLiveContent && hasUpcoming && (
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-primary" />
-                <span className="font-bold text-foreground">COMING UP</span>
-              </div>
-            </div>
-          )}
-
-          {/* Events carousel */}
-          <div className="flex-1 flex items-center gap-3 overflow-x-auto pb-2 lg:pb-0 scrollbar-hide">
-            {allEvents.map((event) => (
-              <Link
-                key={event.id}
-                href={
-                  event.isLive 
-                    ? `/live?match=${event.id}` 
-                    : `/esports/tournaments/${event.id}`
-                }
-                className={cn(
-                  "flex-shrink-0 flex items-center gap-3 px-4 py-2 rounded-lg border transition-all hover:border-primary/50",
-                  event.isLive
-                    ? "bg-red-500/5 border-red-500/20"
-                    : "bg-muted/50 border-border"
-                )}
-              >
-                {/* Live/Upcoming badge */}
-                {event.isLive ? (
-                  <Badge variant="destructive" className="gap-1 text-[10px]">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-                    </span>
-                    LIVE
-                  </Badge>
-                ) : event.startsIn ? (
-                  <Badge variant="secondary" className="gap-1 text-[10px]">
-                    <Clock className="h-3 w-3" />
-                    {event.startsIn}
-                  </Badge>
-                ) : null}
-
-                {/* Event info */}
-                <div className="flex flex-col min-w-0">
-                  <span className="text-sm font-medium text-foreground truncate max-w-[150px]">
-                    {event.title}
-                  </span>
-                  <span className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Gamepad2 className="h-3 w-3" />
-                    {event.game}
-                  </span>
-                </div>
-
-                {/* Players */}
-                {event.players && event.players.length > 0 && (
-                  <div className="flex -space-x-2">
-                    {event.players.slice(0, 2).map((player, i) => (
-                      <Avatar key={i} className="h-6 w-6 border-2 border-background">
-                        <AvatarImage src={player.avatar} />
-                        <AvatarFallback className="text-[10px] bg-primary text-primary-foreground">
-                          {player.name[0]}
-                        </AvatarFallback>
-                      </Avatar>
-                    ))}
-                  </div>
-                )}
-
-                {event.isLive && event.viewers > 0 && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Eye className="h-3 w-3" />
-                    {formatViewers(event.viewers)}
-                  </div>
-                )}
-              </Link>
-            ))}
-
-            {/* View all link */}
-            <Link
-              href={hasLiveContent ? "/live" : "/esports/tournaments"}
-              className="flex-shrink-0 flex items-center gap-2 px-4 py-2 text-sm text-primary hover:underline"
-            >
-              View All
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+                <span className="text-sm text-muted-foreground">{liveCount} live</span>
+              </>
+            ) : (
+              <>
+                <Video className="h-5 w-5 text-primary" />
+                <span className="font-bold text-foreground">NEW ON MAJH</span>
+              </>
+            )}
           </div>
 
-          {/* Activity ticker - only show if there's real activity */}
-          {hasActivity && (
-            <div className="relative h-8 w-full lg:w-64 overflow-hidden rounded-lg bg-muted/50 border border-border">
-              <AnimatePresence mode="popLayout">
-                <motion.div
-                  key={currentActivityIndex}
-                  initial={{ y: 20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -20, opacity: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="absolute inset-0 flex items-center px-3"
-                >
-                  <Link
-                    href={data?.activityFeed[currentActivityIndex]?.link || "#"}
-                    className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors truncate"
-                  >
-                    {data?.activityFeed[currentActivityIndex]?.type === "clip_trending" && (
-                      <Flame className="h-4 w-4 text-orange-500 flex-shrink-0" />
-                    )}
-                    {data?.activityFeed[currentActivityIndex]?.type === "match_started" && (
-                      <Play className="h-4 w-4 text-green-500 flex-shrink-0" />
-                    )}
-                    {data?.activityFeed[currentActivityIndex]?.type === "player_joined" && (
-                      <Users className="h-4 w-4 text-blue-500 flex-shrink-0" />
-                    )}
-                    {data?.activityFeed[currentActivityIndex]?.type === "tournament_starting" && (
-                      <Trophy className="h-4 w-4 text-yellow-500 flex-shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {data?.activityFeed[currentActivityIndex]?.message}
-                    </span>
+          {/* Spotlight: rotates every 6 s, pauses on hover */}
+          <div className="relative min-h-[68px] flex-1" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+            <AnimatePresence mode="wait">
+              {spot && (
+                <motion.div key={spot.key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
+                  <Link href={spot.href} className="flex items-center gap-3 rounded-xl border border-border bg-card/70 p-2 pr-4 transition hover:border-primary/50">
+                    <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {spot.thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={spot.thumbnail} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center">
+                          {spot.label === "SOON" ? <Calendar className="h-6 w-6 text-muted-foreground/50" />
+                            : spot.live && !spot.thumbnail ? <Trophy className="h-6 w-6 text-yellow-500/70" />
+                            : <Play className="h-6 w-6 text-muted-foreground/50" />}
+                        </div>
+                      )}
+                      <Badge variant={spot.live ? "destructive" : "secondary"} className="absolute left-1 top-1 px-1.5 py-0 text-[10px]">
+                        {spot.live && <Radio className="mr-1 h-2.5 w-2.5" />}{spot.label}
+                      </Badge>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-foreground">{spot.title}</p>
+                      <p className="truncate text-xs text-muted-foreground">{spot.sub}</p>
+                      {spot.stat && (
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                          {spot.live ? <Eye className="h-3 w-3" /> : spot.label === "SOON" ? <Calendar className="h-3 w-3" /> : <Heart className="h-3 w-3" />}
+                          {spot.stat}
+                        </p>
+                      )}
+                    </div>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                   </Link>
                 </motion.div>
-              </AnimatePresence>
-            </div>
-          )}
+              )}
+            </AnimatePresence>
+            {items.length > 1 && (
+              <div className="mt-2 flex justify-center gap-1.5 lg:justify-start">
+                {items.map((it, i) => (
+                  <button
+                    key={it.key}
+                    type="button"
+                    aria-label={`Show ${it.title}`}
+                    onClick={() => setIndex(i)}
+                    className={cn("h-1.5 rounded-full transition-all", i === index ? "w-5 bg-primary" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60")}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 gap-4 text-sm font-medium">
+            <Link href="/live" className="flex items-center gap-1 text-primary hover:underline">Live hub <ArrowRight className="h-4 w-4" /></Link>
+            <Link href="/clips" className="text-primary hover:underline">All videos</Link>
+          </div>
         </div>
       </div>
     </section>

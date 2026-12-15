@@ -13,6 +13,7 @@ import { StreamViewer } from "@/components/streaming/stream-viewer"
 import { EngagementBar } from "@/components/streaming/engagement-bar"
 import { embedSrc } from "@/lib/streaming/embeds"
 import { watchUrl, type LiveStream, type StreamKind } from "@/lib/streaming/kinds"
+import { MediaList, PlayingNow, RecentEvents, ResultsList, UpcomingEvents, useLiveActivity } from "@/components/live/activity-lists"
 import { cn } from "@/lib/utils"
 import {
   Radio,
@@ -147,6 +148,8 @@ export default function MajhLivePage() {
   const [liveTournaments, setLiveTournaments] = useState<LiveTournament[]>([])
   const [streams, setStreams] = useState<Stream[]>([])
   const [recentVods, setRecentVods] = useState<any[]>([])
+  // what happened most recently, so each tab shows real activity when nothing is on air
+  const activity = useLiveActivity()
   const [scheduledContent, setScheduledContent] = useState<any[]>([])
   const [trendingMatches, setTrendingMatches] = useState<TrendingMatch[]>([])
   const [loading, setLoading] = useState(true)
@@ -747,12 +750,12 @@ export default function MajhLivePage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
-                      <TrendingUp className="mb-2 h-8 w-8 opacity-50" />
-                      <p className="text-sm">No trending matches</p>
-                      <p className="text-xs">Check back when events are live</p>
-                    </div>
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <TrendingUp className="h-4 w-4 opacity-60" /> No feature match is on air. Here's what people are watching:
+                    </p>
                   )}
+                  {activity && <MediaList title="Most watched this month" items={activity.hotMedia} />}
+                  {activity && <ResultsList items={activity.recentResults.slice(0, 3)} />}
                 </TabsContent>
 
                 <TabsContent value="matches" className="mt-4 space-y-2">
@@ -811,11 +814,12 @@ export default function MajhLivePage() {
                       </button>
                     ))
                   ) : (
-                    <div className="rounded-xl border border-dashed border-border p-6 text-center">
-                      <Gamepad2 className="mx-auto mb-2 h-8 w-8 text-muted-foreground/30" />
-                      <p className="text-sm text-muted-foreground">No feature matches live</p>
-                    </div>
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Gamepad2 className="h-4 w-4 opacity-60" /> No tournament feature match right now.
+                    </p>
                   )}
+                  {activity && <PlayingNow activity={activity} />}
+                  {activity && <ResultsList items={activity.recentResults} />}
                 </TabsContent>
 
                 <TabsContent value="tournaments" className="mt-4 space-y-2">
@@ -857,11 +861,13 @@ export default function MajhLivePage() {
                       </Link>
                     ))
                   ) : (
-                    <div className="rounded-xl border border-dashed border-border p-6 text-center">
-                      <Trophy className="mx-auto mb-2 h-8 w-8 text-muted-foreground/30" />
-                      <p className="text-sm text-muted-foreground">No live tournaments</p>
-                    </div>
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Trophy className="h-4 w-4 opacity-60" /> No tournament is running this minute.
+                    </p>
                   )}
+                  {activity && <UpcomingEvents items={activity.upcoming.filter((u) => !liveTournaments.some((t) => t.id === u.id))} />}
+                  {activity && <RecentEvents items={activity.recentEvents} />}
+                  <Link href="/esports/tournaments" className="block text-center text-xs font-medium text-primary hover:underline">All tournaments</Link>
                 </TabsContent>
 
                 <TabsContent value="streams" className="mt-4 space-y-2">
@@ -964,11 +970,12 @@ export default function MajhLivePage() {
                       </div>
                     </>
                   ) : (
-                    <div className="rounded-xl border border-dashed border-border p-6 text-center">
-                      <Tv className="mx-auto mb-2 h-8 w-8 text-muted-foreground/30" />
-                      <p className="text-sm text-muted-foreground">No streams live</p>
-                    </div>
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Tv className="h-4 w-4 opacity-60" /> Nobody is streaming right now. Catch up on the latest:
+                    </p>
                   )}
+                  {activity && <MediaList title="Latest replays" items={activity.replays} />}
+                  {activity && <MediaList title="New on MAJH" items={activity.newMedia.filter((m) => !activity.replays.some((r) => r.id === m.id)).slice(0, 4)} />}
 
                   {/* Scheduled streams */}
                   {streams.filter((s) => !s.is_live && s.scheduled_at).length > 0 && (
