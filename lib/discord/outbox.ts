@@ -21,8 +21,9 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…`
 async function linkedIds(userIds: string[]) {
   const ids = [...new Set(userIds.filter(Boolean))]
   if (!ids.length) return new Map<string, string>()
-  const { data } = await createAdminClient().from("discord_accounts").select("user_id, discord_user_id").in("user_id", ids)
-  return new Map((data ?? []).map((r) => [r.user_id as string, r.discord_user_id as string]))
+  // linked on the profile, or signed in with Discord (migration 174)
+  const { data } = await createAdminClient().rpc("discord_ids_for", { p_users: ids })
+  return new Map(((data as { user_id: string; discord_user_id: string | null }[] | null) ?? []).filter((r) => r.discord_user_id).map((r) => [r.user_id, r.discord_user_id as string]))
 }
 
 async function names(userIds: string[]) {

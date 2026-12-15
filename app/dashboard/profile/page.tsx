@@ -74,7 +74,14 @@ export default async function ProfilePage(props: {
         </div>
       </div>
 
-      <DiscordConnect linked={discord ?? null} ready={discordConfig().ready} />
+      <DiscordConnect
+        linked={discord ?? (() => {
+          // signed in with Discord counts as connected (migration 174)
+          const id = user.identities?.find((x) => x.provider === "discord")
+          return id ? { discord_username: (id.identity_data?.full_name ?? id.identity_data?.name ?? null) as string | null } : null
+        })()}
+        ready={discordConfig().ready}
+      />
 
       <ProfileForm
         profile={{

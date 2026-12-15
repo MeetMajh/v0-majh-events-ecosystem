@@ -96,16 +96,24 @@ export function oauthRedirectUri(origin?: string) {
   return `${siteOrigin(origin)}/api/discord/oauth/callback`
 }
 
-/* The slash commands MAJH offers in every server (registered idempotently). */
-export const COMMANDS = [
-  { name: "announce", description: "Announce to this server's MAJH tournament (organizers and TOs)", options: [{ type: 3, name: "message", description: "What to announce", required: true, max_length: 1800 }] },
-  { name: "ticket", description: "Ask the tournament staff for help (opens a ticket on MAJH)", options: [{ type: 3, name: "message", description: "What's wrong?", required: true, max_length: 1800 }] },
-  { name: "checkin", description: "Check in to this server's MAJH tournament" },
-  { name: "standings", description: "Current standings of this server's MAJH tournament" },
-  { name: "majh-link", description: "Connect your Discord to your MAJH account" },
-]
+/* The slash commands MAJH offers in every server: the open queue (138) and the tournament bridge (172), registered as one set. */
+export async function commandSet() {
+  const { createAdminClient } = await import("@/lib/supabase/server")
+  const { data } = await createAdminClient().rpc("queue_counts")
+  const choices = ((data as { slug: string; name: string }[] | null) ?? []).slice(0, 25).map((g) => ({ name: g.name, value: g.slug }))
+  return [
+    { name: "spar", description: "Find a casual 1v1 on MAJH (unranked, no prizes): opens the queue for your game",
+      options: [{ type: 3, name: "game", description: "Which game", required: true, ...(choices.length ? { choices } : {}) }] },
+    { name: "queue", description: "How many players are waiting and playing on MAJH right now" },
+    { name: "announce", description: "Announce to this server's MAJH tournament (organizers and TOs)", options: [{ type: 3, name: "message", description: "What to announce", required: true, max_length: 1800 }] },
+    { name: "ticket", description: "Ask the tournament staff for help (opens a ticket on MAJH)", options: [{ type: 3, name: "message", description: "What's wrong?", required: true, max_length: 1800 }] },
+    { name: "checkin", description: "Check in to this server's MAJH tournament" },
+    { name: "standings", description: "Current standings of this server's MAJH tournament" },
+    { name: "majh-link", description: "Connect your Discord to your MAJH account" },
+  ]
+}
 export async function registerCommands() {
   const { appId } = discordConfig()
-  if (!appId) return
-  await discordApi(`/applications/${appId}/commands`, { method: "PUT", body: COMMANDS })
+  if (!appId) throw new Error("DISCORD_APPLICATION_ID is not set")
+  return discordApi<{ name: string }[]>(`/applications/${appId}/commands`, { method: "PUT", body: await commandSet() })
 }

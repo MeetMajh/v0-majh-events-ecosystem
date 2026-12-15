@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { discordConfigured, registerDiscordCommands } from "@/lib/discord"
 
 export const dynamic = "force-dynamic"
@@ -12,9 +12,8 @@ export async function POST() {
   if (!discordConfigured().bot) {
     return NextResponse.json({ error: "Set DISCORD_APPLICATION_ID and DISCORD_BOT_TOKEN in Vercel first" }, { status: 400 })
   }
-  const { data } = await createAdminClient().rpc("queue_counts")
   try {
-    const registered = await registerDiscordCommands((data as { slug: string; name: string; waiting: number; playing: number }[]) ?? [])
+    const registered = await registerDiscordCommands()
     return NextResponse.json({ ok: true, commands: (registered as { name: string }[]).map((c) => c.name) })
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 })

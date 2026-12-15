@@ -55,9 +55,9 @@ async function botFetch(path: string, init: RequestInit = {}) {
 
 /** The Discord user ID of a MAJH user who signed in with, or linked, Discord. */
 export async function discordIdFor(userId: string): Promise<string | null> {
-  const { data } = await createAdminClient().auth.admin.getUserById(userId)
-  const identity = data?.user?.identities?.find((i) => i.provider === "discord")
-  return (identity?.identity_data?.provider_id as string | undefined) ?? identity?.id ?? null
+  // linked on the profile, or signed in with Discord (migration 174)
+  const { data } = await createAdminClient().rpc("discord_ids_for", { p_users: [userId] })
+  return ((data as { discord_user_id: string | null }[] | null) ?? [])[0]?.discord_user_id ?? null
 }
 
 /** DM a player; false (never an error) when they have no Discord or Discord refuses. */
@@ -84,20 +84,8 @@ export async function sendDiscordDM(userId: string, content: string, link?: { la
   }
 }
 
-type QueueGame = { slug: string; name: string; waiting: number; playing: number }
-
-/** The slash commands, with the queue's games as choices (re-register after adding a game). */
-export async function registerDiscordCommands(games: QueueGame[]) {
-  const appId = process.env.DISCORD_APPLICATION_ID?.trim()
-  if (!appId) throw new Error("DISCORD_APPLICATION_ID is not set")
-  const choices = games.slice(0, 25).map((g) => ({ name: g.name, value: g.slug }))
-  const commands = [
-    {
-      name: "spar",
-      description: "Find a casual 1v1 on MAJH (unranked, no prizes): opens the queue for your game",
-      options: [{ type: 3, name: "game", description: "Which game", required: true, choices }],
-    },
-    { name: "queue", description: "How many players are waiting and playing on MAJH right now" },
-  ]
-  return botFetch(`/applications/${appId}/commands`, { method: "PUT", body: JSON.stringify(commands) })
+/** The slash commands: one set for the queue and the tournament bridge (lib/discord/core.ts). */
+export async function registerDiscordCommands() {
+  const { registerCommands } = await import("@/lib/discord/core")
+  return registerCommands()
 }
