@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
 import { DISCORD_API, discordConfig, siteOrigin, verifyDiscordRequest } from "@/lib/discord/core"
 import { getPublicStandings } from "@/lib/tournament-public-data"
+import { drainDiscordOutbox } from "@/lib/discord/outbox"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -176,6 +177,8 @@ export async function POST(request: NextRequest) {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: reply.content, components: reply.components ?? [], allowed_mentions: { parse: [] } }),
     }).catch((e) => console.error("[discord] edit reply", e))
+    // send what this action queued (a new ticket's thread, a claim) now instead of waiting for the worker's next pass
+    await drainDiscordOutbox(origin, 10).catch((e) => console.error("[discord] drain after interaction", e))
   })
   return NextResponse.json({ type: 5, data: { flags: isPublic(i) ? 0 : EPHEMERAL } })
 }

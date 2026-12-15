@@ -61,7 +61,9 @@ export function RoomsBroadcastCard({ tournamentId, tournamentSlug, roundId, matc
       <CardContent className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
           <p className="flex items-center gap-2 text-sm font-medium"><DoorOpen className="h-4 w-4" />Match rooms</p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="space-y-1">
+            <span className="block text-xs text-muted-foreground">When rooms open</span>
             <Select value={mode} onValueChange={async (v) => { const { data, error } = await supabase.rpc("tournament_set_room_mode", { p_tournament: tournamentId, p_mode: v, p_no_show_minutes: null }); say(data, error, "Room setting saved") }}>
               <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -70,10 +72,14 @@ export function RoomsBroadcastCard({ tournamentId, tournamentSlug, roundId, matc
                 <SelectItem value="off">Off</SelectItem>
               </SelectContent>
             </Select>
+            </label>
+            <label className="space-y-1">
+            <span className="block text-xs text-muted-foreground">No-show timer (minutes to ready up)</span>
             <Select value={String(minutes)} onValueChange={async (v) => { const { data, error } = await supabase.rpc("tournament_set_room_mode", { p_tournament: tournamentId, p_mode: mode, p_no_show_minutes: Number(v) }); say(data, error, "No-show time saved") }}>
               <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
-              <SelectContent>{[5, 10, 15, 20].map((n) => <SelectItem key={n} value={String(n)}>No-show: {n} min</SelectItem>)}</SelectContent>
+              <SelectContent>{[5, 10, 15, 20].map((n) => <SelectItem key={n} value={String(n)}>{n} minutes</SelectItem>)}</SelectContent>
             </Select>
+            </label>
           </div>
           <Button size="sm" variant="outline" disabled={!roundId}
             onClick={async () => { const { data, error } = await supabase.rpc("tournament_open_rooms", { p_round: roundId }); say(data, error, `Rooms opened: ${(data as { opened?: number } | null)?.opened ?? 0}`) }}>

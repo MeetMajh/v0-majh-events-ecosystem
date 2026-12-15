@@ -176,9 +176,23 @@ async function sendOne(row: Row, link: Link, origin: string): Promise<"sent" | "
     if (!i || !th) return "skipped"
     const nm = await names([i.reported_by, i.assigned_to].filter(Boolean) as string[])
     const claimed = i.assigned_to ? nm.get(i.assigned_to) ?? "staff" : null
-    if (th.staff_message_id && link.staff_channel_id) {
+    if (link.staff_channel_id) {
+      // keep the staff card in step with MAJH; if it was deleted (or never posted), post a fresh one and remember it.
+      // Any other failure is thrown so the row retries and the reason shows in discord_outbox.last_error.
       const card = ticketCard(i, nm.get(i.reported_by) ?? "a player", claimed, origin, th.thread_id, link.guild_id)
-      await discordApi(`/channels/${link.staff_channel_id}/messages/${th.staff_message_id}`, { method: "PATCH", body: card }).catch(() => {})
+      let edited = false
+      if (th.staff_message_id) {
+        try {
+          await discordApi(`/channels/${link.staff_channel_id}/messages/${th.staff_message_id}`, { method: "PATCH", body: { ...card, allowed_mentions: { parse: [] } } })
+          edited = true
+        } catch (e) {
+          if (!/Discord 404/.test(String(e))) throw e
+        }
+      }
+      if (!edited) {
+        const m = await discordApi<{ id: string }>(`/channels/${link.staff_channel_id}/messages`, { method: "POST", body: { ...card, allowed_mentions: { parse: [] } } })
+        await db.from("discord_ticket_threads").update({ staff_message_id: m.id }).eq("issue_id", issueId)
+      }
     }
     const note = ["resolved", "closed"].includes(i.status) ? `Ticket ${i.status}.` : claimed ? `${claimed} has this ticket.` : `Ticket is ${i.status.replace("_", " ")}.`
     await discordApi(`/channels/${th.thread_id}/messages`, { method: "POST", body: { content: note, allowed_mentions: { parse: [] } } })
