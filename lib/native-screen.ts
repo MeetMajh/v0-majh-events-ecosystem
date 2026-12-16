@@ -10,11 +10,13 @@ import { useCallback, useEffect, useState } from "react"
   publish there gets one), then the app asks the system (Android "Start recording or casting?", iOS "Start Broadcast")
   and shares the whole screen, games included, as the person's screen participant.
 */
+export type AppProblem = { kind: "load_error" | "http_error" | "renderer_gone"; url: string; code: number; detail: string; at: number }
 type Listener = { remove: () => Promise<void> }
 type ScreenBroadcast = {
   start(o: { url: string; token: string }): Promise<{ sharing: boolean }>
   stop(): Promise<{ sharing: boolean }>
   status(): Promise<{ sharing: boolean; platform?: string }>
+  lastProblem?(): Promise<{ problem?: AppProblem }>
   addListener(event: "stateChange", cb: (e: { sharing: boolean; reason?: string }) => void): Promise<Listener>
 }
 

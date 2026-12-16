@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ServiceWorkerRegistration } from '@/components/pwa/service-worker-registration'
 import { RealtimeProvider } from '@/components/providers/realtime-provider'
+import { AppProblemNotice } from '@/components/mobile/app-problem-notice'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] })
@@ -73,6 +74,7 @@ export default function RootLayout({
           {children}
         </RealtimeProvider>
         <ServiceWorkerRegistration />
+        <AppProblemNotice />
         <Analytics />
       </body>
     </html>

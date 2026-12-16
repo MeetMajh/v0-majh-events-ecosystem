@@ -3,7 +3,13 @@ package com.majhevents.screenbroadcast
 import android.app.Activity
 import android.content.Context
 import android.media.projection.MediaProjectionManager
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
 import androidx.activity.result.ActivityResult
+import com.getcapacitor.BridgeWebViewClient
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -34,6 +40,54 @@ class ScreenBroadcastPlugin : Plugin() {
     private var room: Room? = null
     private var pendingUrl: String? = null
     private var pendingToken: String? = null
+
+    /*
+      What went wrong in the page, for the person and for us: a page that failed to load, an HTTP error on a whole
+      page, or the web view's renderer stopping (crash or the system reclaiming memory). The last one is kept on the
+      device and the website shows it once (lastProblem). When the renderer stops, the app restarts its screen instead
+      of leaving Android's blank "This page couldn't load".
+    */
+    override fun load() {
+        bridge.setWebViewClient(object : BridgeWebViewClient(bridge) {
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) record("load_error", request.url.toString(), error.errorCode, error.description?.toString())
+                super.onReceivedError(view, request, error)
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (request.isForMainFrame) record("http_error", request.url.toString(), response.statusCode, response.reasonPhrase)
+                super.onReceivedHttpError(view, request, response)
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                val url = try { view.url } catch (_: Throwable) { null }
+                record(
+                    "renderer_gone", url, if (detail.didCrash()) 1 else 0,
+                    if (detail.didCrash()) "the page's renderer crashed" else "Android stopped the page to free memory",
+                )
+                super.onRenderProcessGone(view, detail)
+                activity.runOnUiThread { activity.recreate() }
+                return true
+            }
+        })
+    }
+
+    private fun record(kind: String, url: String?, code: Int, detail: String?) {
+        val p = JSObject()
+            .put("kind", kind).put("url", url ?: "").put("code", code).put("detail", detail ?: "")
+            .put("at", System.currentTimeMillis())
+        context.getSharedPreferences("majh_app", Context.MODE_PRIVATE).edit().putString("last_problem", p.toString()).commit()
+    }
+
+    @PluginMethod
+    fun lastProblem(call: PluginCall) {
+        val prefs = context.getSharedPreferences("majh_app", Context.MODE_PRIVATE)
+        val raw = prefs.getString("last_problem", null)
+        prefs.edit().remove("last_problem").apply()
+        val out = JSObject()
+        if (raw != null) out.put("problem", JSObject(raw))
+        call.resolve(out)
+    }
 
     @PluginMethod
     fun start(call: PluginCall) {

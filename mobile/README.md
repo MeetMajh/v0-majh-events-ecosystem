@@ -4,7 +4,7 @@ The app is majhevents.com in a native shell (Capacitor 8), plus one thing a brow
 phone screen, games included**, into a match room, a friends room or a MAJH Studio stream.
 
 - `capacitor.config.ts` - app id `com.majhevents.app`; loads `https://www.majhevents.com` (so every website change
-  reaches the app at once); `www/offline.html` shows when there's no connection.
+  reaches the app at once). A page that fails or crashes is recorded natively and shown once by `<AppProblemNotice>`.
 - `plugins/screen-broadcast/` - the native plugin `ScreenBroadcast` (`start({url, token})`, `stop()`, `status()`,
   event `stateChange`).
   - Android: MediaProjection -> LiveKit screen share (`ScreenBroadcastPlugin.kt`, LiveKit Android 2.32).
