@@ -83,6 +83,14 @@ export function PhoneGameStream({ compact = false }: { compact?: boolean }) {
                 {copied === "url" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
+            {stream.rtmp_url.startsWith("rtmps://global-live.mux.com") && (
+              <p className="text-xs text-muted-foreground">
+                If the app won&apos;t accept an address starting with rtmps://, use{" "}
+                <button type="button" className="font-mono text-primary underline" onClick={() => copy("rtmp://global-live.mux.com:5222/app", "url")}>
+                  rtmp://global-live.mux.com:5222/app
+                </button>{" "}(tap to copy) with the same key.
+              </p>
+            )}
             <label className="block text-xs text-muted-foreground">Stream key (keep it private)</label>
             <div className="flex gap-2">
               <Input readOnly type={showKey ? "text" : "password"} value={stream.stream_key} className="h-9 font-mono text-xs" />

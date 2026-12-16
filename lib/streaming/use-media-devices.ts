@@ -46,7 +46,12 @@ export function useMediaDevices() {
 
 /** Phones and tablets: true when the browser can't share the screen (iOS Safari, Android browsers). */
 export function canShareScreen() {
-  return typeof navigator !== "undefined" && typeof navigator.mediaDevices?.getDisplayMedia === "function"
+  if (typeof navigator === "undefined" || typeof navigator.mediaDevices?.getDisplayMedia !== "function") return false
+  // Android browsers may expose the function but refuse every call; iPhone/iPad never allow it (an iPad reports a Mac)
+  const ua = navigator.userAgent
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return false
+  if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return false
+  return true
 }
 
 /**

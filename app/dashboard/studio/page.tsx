@@ -674,7 +674,7 @@ function MajhStudioContent() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <div className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-3 flex items-center justify-between">
+        <div className="container mx-auto flex flex-wrap items-center justify-between gap-2 px-2 py-3 sm:px-4">
           <div className="flex items-center gap-4">
             <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
               Dashboard
@@ -725,7 +725,7 @@ function MajhStudioContent() {
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-6">
+      <div className="container mx-auto px-0 py-4 sm:px-4 sm:py-6">
         <div className="grid gap-6 lg:grid-cols-[1fr,380px]">
           {/* Main Preview Area */}
           <div className="space-y-4">
