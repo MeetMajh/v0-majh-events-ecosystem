@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { PictureInPicture2, Check, Copy } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -88,11 +88,13 @@ export function PlayCompanion() {
     supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null))
   }, [supabase])
 
-  // Follow the room this page is showing too (e.g. after the match ended, for the rematch).
+  // Follow the room this page is showing too (e.g. after the match ended, for the rematch). Only when the page
+  // changes: re-reading it on every render fought the rematch redirect below and looped (fixed 2026-12-16).
+  const pathname = usePathname()
   useEffect(() => {
-    const m = window.location.pathname.match(/^\/play\/room\/([0-9a-f-]{36})/)
+    const m = pathname?.match(/^\/play\/room\/([0-9a-f-]{36})/)
     if (m) setRoomId(m[1])
-  })
+  }, [pathname])
 
   useEffect(() => {
     if (!userId) return
@@ -123,13 +125,16 @@ export function PlayCompanion() {
     }
   }, [supabase, roomId, loadRoom])
 
-  // A rematch opened: both players follow it.
+  // A rematch opened: both players follow it, once, and only from the finished room's own page.
+  const followed = useRef<Set<string>>(new Set())
   useEffect(() => {
-    if (room?.rematch_room_id && room.rematch_room_id !== roomId) {
-      setRoomId(room.rematch_room_id)
-      router.push(`/play/room/${room.rematch_room_id}`)
-    }
-  }, [room?.rematch_room_id, roomId, router])
+    const next = room?.rematch_room_id
+    if (!next || !room || followed.current.has(next)) return
+    if (pathname !== `/play/room/${room.id}`) return
+    followed.current.add(next)
+    setRoomId(next)
+    router.push(`/play/room/${next}`)
+  }, [room, pathname, router])
 
   useEffect(() => {
     const t = setInterval(() => tick((n) => n + 1), 1000)

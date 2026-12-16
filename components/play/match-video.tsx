@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react"
 import { Track, type RemoteParticipant } from "livekit-client"
 import {
-  LiveKitRoom, MediaDeviceMenu, RoomAudioRenderer, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
+  LiveKitRoom, MediaDeviceMenu, RoomAudioRenderer, StartAudio, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
   type TrackReference, type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react"
 import "@livekit/components-styles"
-import { Loader2, PictureInPicture2, Video } from "lucide-react"
+import { FlipHorizontal2, Loader2, PictureInPicture2, RotateCw, Video } from "lucide-react"
 import { canShareScreen } from "@/lib/streaming/use-media-devices"
 import { nativeScreen } from "@/lib/native-screen"
 import { NativeScreenShare } from "@/components/mobile/native-screen-share"
@@ -70,6 +70,8 @@ export function MatchVideo({ roomId, watchOnly = false }: { roomId: string; watc
       >
         <MatchStage canPublish={!watchOnly && grant.kind === "player"} roomName={`match-${roomId}`} />
         <RoomAudioRenderer />
+        {/* phones block sound until a tap: this button appears only while sound is blocked */}
+        <StartAudio label="Tap to hear the other players" className="m-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground" />
       </LiveKitRoom>
       {error && <p className="p-2 text-sm text-destructive">{error}</p>}
     </div>
@@ -124,21 +126,24 @@ function MatchStage({ canPublish, roomName }: { canPublish: boolean; roomName: s
             ?? screens.find((t) => baseIdentity(t.participant.identity) === p.identity)
           const cam = cams.find((t) => t.participant.identity === p.identity)
           return (
-            <PanelBox key={p.identity} popOut={!p.isLocal && !!(screen || cam)}>
-              {screen ? <Feed track={screen} fit="contain" /> : cam ? <Feed track={cam} fit="cover" /> : (
-                <div className="flex h-full items-center justify-center text-sm text-white/50">
-                  {p.isLocal ? "Turn on your camera or share your game screen" : "Camera off"}
-                </div>
-              )}
-              {screen && cam && (
-                <div className="absolute bottom-2 right-2 aspect-video w-1/4 min-w-[96px] overflow-hidden rounded-md border border-white/30 shadow-lg">
-                  <Feed track={cam} fit="cover" />
-                </div>
-              )}
-              <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
-                {p.isLocal ? "You" : p.name || "Opponent"}
-              </span>
-            </PanelBox>
+            <PanelBox
+              key={p.identity}
+              viewKey={`${roomName}:${p.isLocal ? "me" : p.identity}`}
+              popOut={!p.isLocal && !!(screen || cam)}
+              label={p.isLocal ? "You" : p.name || "Opponent"}
+              media={<>
+                {screen ? <Feed track={screen} fit="contain" /> : cam ? <Feed track={cam} fit="cover" /> : (
+                  <div className="flex h-full items-center justify-center text-sm text-white/50">
+                    {p.isLocal ? "Turn on your camera or share your game screen" : "Camera off"}
+                  </div>
+                )}
+                {screen && cam && (
+                  <div className="absolute bottom-2 right-2 aspect-video w-1/4 min-w-[96px] overflow-hidden rounded-md border border-white/30 shadow-lg">
+                    <Feed track={cam} fit="cover" />
+                  </div>
+                )}
+              </>}
+            />
           )
         })}
         {people.length === 0 && <div className="flex aspect-video items-center justify-center text-sm text-white/50">Nobody is in the room yet.</div>}
@@ -167,14 +172,30 @@ function MatchStage({ canPublish, roomName }: { canPublish: boolean; roomName: s
 }
 
 /*
-  A player's panel. On the opponent's panel, "Pop out" floats their video over other apps (Picture-in-Picture), so a
-  player on a phone or tablet can switch to the game app and still see the other player. iPhone/iPad Safari and
-  Android Chrome both support it; where it isn't available the button isn't shown.
+  A player's panel. Rotate and Mirror change only how YOU see this panel (a camera pointed down at the table shows the
+  board upside down to the other side; a front camera can show text backwards). The choice is remembered on this device
+  for this room. On the opponent's panel, "Pop out" floats their video over other apps (Picture-in-Picture), so a player
+  on a phone or tablet can switch to the game app and still see the other player; where it isn't available it isn't shown.
 */
-function PanelBox({ popOut, children }: { popOut: boolean; children: React.ReactNode }) {
+type View = { rot: number; mirror: boolean }
+function readView(key: string): View {
+  try {
+    const v = JSON.parse(localStorage.getItem(`majh:view:${key}`) ?? "null")
+    if (v && typeof v.rot === "number") return { rot: v.rot % 360, mirror: !!v.mirror }
+  } catch { /* storage unavailable */ }
+  return { rot: 0, mirror: false }
+}
+
+function PanelBox({ popOut, label, media, viewKey }: { popOut: boolean; label: string; media: React.ReactNode; viewKey: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [pipOk, setPipOk] = useState(false)
+  const [view, setView] = useState<View>({ rot: 0, mirror: false })
   useEffect(() => { setPipOk(typeof document !== "undefined" && "pictureInPictureEnabled" in document && document.pictureInPictureEnabled) }, [])
+  useEffect(() => { setView(readView(viewKey)) }, [viewKey])
+  function change(next: View) {
+    setView(next)
+    try { localStorage.setItem(`majh:view:${viewKey}`, JSON.stringify(next)) } catch { /* storage unavailable */ }
+  }
   async function pop() {
     const v = box.current?.querySelector("video")
     if (!v) return
@@ -185,14 +206,30 @@ function PanelBox({ popOut, children }: { popOut: boolean; children: React.React
       /* the browser refused (e.g. the video isn't playing yet) */
     }
   }
+  const sideways = view.rot % 180 !== 0
   return (
     <div ref={box} className="relative aspect-video overflow-hidden rounded-md bg-neutral-900">
-      {children}
-      {popOut && pipOk && (
-        <button type="button" onClick={pop} className="absolute right-2 top-2 flex items-center gap-1 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
-          <PictureInPicture2 className="h-3.5 w-3.5" /> Pop out
-        </button>
-      )}
+      <div
+        className="absolute inset-0"
+        style={{
+          transform: `rotate(${view.rot}deg) scaleX(${view.mirror ? -1 : 1})${sideways ? " scale(0.5625)" : ""}`,
+          transition: "transform 150ms ease",
+        }}
+      >
+        {media}
+      </div>
+      <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">{label}</span>
+      <div className="absolute right-2 top-2 flex gap-1">
+        <button type="button" title="Rotate this view" aria-label="Rotate this view" onClick={() => change({ ...view, rot: (view.rot + 90) % 360 })}
+          className="rounded bg-black/60 p-1 text-white"><RotateCw className="h-3.5 w-3.5" /></button>
+        <button type="button" title="Mirror this view" aria-label="Mirror this view" onClick={() => change({ ...view, mirror: !view.mirror })}
+          className={`rounded p-1 text-white ${view.mirror ? "bg-primary/80" : "bg-black/60"}`}><FlipHorizontal2 className="h-3.5 w-3.5" /></button>
+        {popOut && pipOk && (
+          <button type="button" onClick={pop} className="flex items-center gap-1 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
+            <PictureInPicture2 className="h-3.5 w-3.5" /> Pop out
+          </button>
+        )}
+      </div>
     </div>
   )
 }

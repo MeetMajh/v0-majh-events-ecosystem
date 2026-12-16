@@ -10,7 +10,7 @@ export default async function RoomPage(props: { params: Promise<{ id: string }> 
   if (!isUuid(id)) notFound()
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
-      <RoomClient roomId={id} />
+      <RoomClient key={id} roomId={id} />
     </div>
   )
 }

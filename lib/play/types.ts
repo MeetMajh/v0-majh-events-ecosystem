@@ -107,6 +107,8 @@ export function reasonText(reason?: string | null, extra?: { handle_label?: stri
       return "One of you is already in another match."
     case "blocked":
       return "A rematch isn't possible with this player."
+    case "opponent_left":
+      return "The other player has left the room, so a rematch can't start. Send them a new invite instead."
     case "sign_in":
     case "sign_in_required":
       return "Sign in to join."

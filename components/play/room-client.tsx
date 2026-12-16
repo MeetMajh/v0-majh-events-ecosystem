@@ -46,7 +46,8 @@ export function RoomClient({ roomId }: { roomId: string }) {
   const loadRoom = useCallback(async () => {
     const { data, error } = await supabase.rpc("match_room", { p_room: roomId })
     if (error) {
-      setDenied(true)
+      // only "not your room" closes the page; a dropped connection is retried by the next refresh
+      if (error.code === "42501") setDenied(true)
       return
     }
     setRoom(data as MatchRoom)
@@ -82,6 +83,27 @@ export function RoomClient({ roomId }: { roomId: string }) {
       void supabase.removeChannel(channel)
     }
   }, [supabase, roomId, loadRoom, loadMessages])
+
+  // who has this room open right now (Realtime presence), so "Rematch" and the chat say whether anyone is there
+  const [here, setHere] = useState<Set<string>>(new Set())
+  useEffect(() => {
+    let active = true
+    let ch: ReturnType<typeof supabase.channel> | null = null
+    void supabase.auth.getUser().then(({ data }) => {
+      const uid = data.user?.id
+      if (!uid || !active) return
+      ch = supabase.channel(`presence:match-room:${roomId}`, { config: { presence: { key: uid } } })
+      ch.on("presence", { event: "sync" }, () => {
+        if (ch) setHere(new Set(Object.keys(ch.presenceState())))
+      }).subscribe((status) => {
+        if (status === "SUBSCRIBED") void ch?.track({ at: Date.now() })
+      })
+    })
+    return () => {
+      active = false
+      if (ch) void supabase.removeChannel(ch)
+    }
+  }, [supabase, roomId])
 
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
@@ -124,6 +146,11 @@ export function RoomClient({ roomId }: { roomId: string }) {
   const seat1 = room.players.find((p) => p.seat === 1)
   const secondsLeft = room.ready_deadline ? Math.max(0, Math.ceil((Date.parse(room.ready_deadline) - Date.now()) / 1000)) : 0
   const ended = ["completed", "disputed", "ended", "cancelled"].includes(room.status)
+  // after a result the room stays together (chat, and video in friends rooms) until each player leaves, up to 3 h
+  const lounge = ended && room.status !== "cancelled" && !!room.started_at && !!me && !me.left
+    && !!room.ended_at && Date.now() - Date.parse(room.ended_at) < 3 * 3600_000
+  const chatOpen = !ended || lounge
+  const oppHere = !!opp && !opp.left && here.has(opp.user_id)
   const names = (id: string | null) => (id === null ? "MAJH" : room.players.find((p) => p.user_id === id)?.display_name ?? "Player")
 
   async function copyOpp() {
@@ -164,7 +191,8 @@ export function RoomClient({ roomId }: { roomId: string }) {
                   <Badge variant={p.ready ? "default" : "outline"}>{p.ready ? "Ready" : "Not ready"}</Badge>
                 )}
                 {room.status === "playing" && p.reported && <Badge variant="secondary">Reported</Badge>}
-                {p.left && <Badge variant="outline">Left</Badge>}
+                {p.left ? <Badge variant="outline">Left</Badge>
+                  : p.user_id !== room.me && <Badge variant={here.has(p.user_id) ? "secondary" : "outline"}>{here.has(p.user_id) ? "Here now" : "Away"}</Badge>}
               </div>
               {room.kind === "friend" ? (
                 <div className="mt-2 text-sm text-muted-foreground">Plays on camera</div>
@@ -181,7 +209,7 @@ export function RoomClient({ roomId }: { roomId: string }) {
           <FriendInvite code={room.invite_code} gameName={room.game.name} />
         )}
 
-        {room.kind === "friend" && (room.status === "ready_check" || room.status === "playing") && (
+        {room.kind === "friend" && (room.status === "ready_check" || room.status === "playing" || lounge) && (
           <MatchVideo roomId={roomId} />
         )}
 
@@ -279,15 +307,25 @@ export function RoomClient({ roomId }: { roomId: string }) {
                         ? "This room was closed before the match started."
                     : "This match ended without a result."}
             </p>
-            {opp?.rematch && !me?.rematch && room.started_at && (
+            {opp?.rematch && !me?.rematch && room.started_at && !room.rematch_room_id && (
               <p className="text-sm">{opp.display_name} wants a rematch.</p>
+            )}
+            {opp && room.started_at && !room.rematch_room_id && (
+              <p className="text-sm text-muted-foreground">
+                {opp.left
+                  ? `${opp.display_name} has left the room.`
+                  : oppHere
+                    ? `${opp.display_name} is still here${lounge ? ": keep talking, rematch, or leave when you're done." : "."}`
+                    : `${opp.display_name} isn't looking at this room right now.`}
+                {me?.rematch && !opp.left && " Your rematch offer is waiting for them."}
+              </p>
             )}
             <div className="flex flex-wrap gap-2">
               {room.started_at && !room.rematch_room_id && (
                 <Button
                   variant={opp?.rematch ? "default" : "outline"}
                   onClick={() => act("room_rematch", { p_room: roomId })}
-                  disabled={busy || me?.rematch}
+                  disabled={busy || me?.rematch || opp?.left || me?.left}
                 >
                   {me?.rematch ? "Rematch offered: waiting…" : opp?.rematch ? "Accept rematch" : "Rematch"}
                 </Button>
@@ -314,6 +352,11 @@ export function RoomClient({ roomId }: { roomId: string }) {
           {!ended && room.status !== "ready_check" && (
             <Button variant="ghost" size="sm" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
               <LogOut className="mr-1 h-4 w-4" /> Leave room
+            </Button>
+          )}
+          {lounge && (
+            <Button variant="ghost" size="sm" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
+              <LogOut className="mr-1 h-4 w-4" /> Leave room (ends chat and video for you)
             </Button>
           )}
           {opp &&
@@ -370,11 +413,11 @@ export function RoomClient({ roomId }: { roomId: string }) {
           <Input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={ended ? "This room is closed" : "Message your opponent"}
+            placeholder={chatOpen ? "Message your opponent" : "This room is closed"}
             maxLength={500}
-            disabled={ended && room.status !== "disputed"}
+            disabled={!chatOpen}
           />
-          <Button type="submit" size="icon" disabled={!text.trim() || (ended && room.status !== "disputed")} aria-label="Send">
+          <Button type="submit" size="icon" disabled={!text.trim() || !chatOpen} aria-label="Send">
             <Send className="h-4 w-4" />
           </Button>
         </form>
