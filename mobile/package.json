@@ -20,6 +20,7 @@
     "@majh/screen-broadcast": "file:plugins/screen-broadcast"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.7.1"
+    "@capacitor/cli": "8.7.1",
+    "typescript": "^5.9.3"
   }
 }
