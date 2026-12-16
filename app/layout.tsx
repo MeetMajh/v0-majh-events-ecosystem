@@ -9,6 +9,8 @@ const _geist = Geist({ subsets: ["latin"] })
 const _geistMono = Geist_Mono({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
+  // Google Search Console ownership of majhevents.com (needed to verify the Google Play developer account)
+  verification: { google: 'd1fdVpVx84CZjCFnoF4CDcts_HuNqS2Qkx88Kw2CpQc' },
   title: {
     default: 'MAJH EVENTS | Esports, Entertainment & Events',
     template: '%s | MAJH EVENTS',
