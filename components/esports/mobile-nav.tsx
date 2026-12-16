@@ -34,7 +34,7 @@ export function MobileNav() {
   }
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 h-16 glass-panel-darker border-t border-border/30 flex justify-around items-center z-50 md:hidden safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 h-16 glass-panel-darker border-t border-border/30 flex justify-around items-center z-50 lg:hidden safe-area-bottom">
       {tabs.map((tab) => {
         const Icon = tab.icon
         const isActive = pathname === tab.href || pathname.startsWith(tab.href + "/")
@@ -100,5 +100,5 @@ export function MobileNavSpacer() {
   const isImmersive = IMMERSIVE_ROUTES.some(route => pathname.startsWith(route))
   if (isImmersive) return null
   
-  return <div className="h-16 md:hidden" />
+  return <div className="h-16 lg:hidden" />
 }

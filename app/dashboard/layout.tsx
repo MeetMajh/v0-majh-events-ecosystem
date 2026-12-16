@@ -55,7 +55,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* min-w-0: on phones a wide child (a long title, a button row) must not push the page past the screen */}
       <div className="flex min-w-0 flex-1 flex-col">
         <DashboardHeader displayName={displayName} />
-        <main className="min-w-0 flex-1 p-3 pb-20 sm:p-6 md:pb-6">{children}</main>
+        <main className="min-w-0 flex-1 p-3 pb-20 sm:p-6 lg:pb-6">{children}</main>
         <MobileNavSpacer />
       </div>
       <MobileNav />
