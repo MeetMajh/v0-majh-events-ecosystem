@@ -19,7 +19,9 @@ export function AppProblemNotice() {
   useEffect(() => {
     const plugin = nativeScreen()
     if (!plugin?.lastProblem) return
-    plugin.lastProblem().then((r) => { if (r?.problem) setProblem(r.problem) }).catch(() => undefined)
+    try {
+      Promise.resolve(plugin.lastProblem()).then((r) => { if (r?.problem) setProblem(r.problem) }).catch(() => undefined)
+    } catch { /* older app */ }
   }, [])
   if (!problem) return null
   let where = problem.url

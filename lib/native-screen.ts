@@ -18,7 +18,8 @@ type ScreenBroadcast = {
   stop(): Promise<{ sharing: boolean }>
   status(): Promise<{ sharing: boolean; platform?: string }>
   lastProblem?(): Promise<{ problem?: AppProblem }>
-  addListener(event: "stateChange", cb: (e: { sharing: boolean; reason?: string }) => void): Promise<Listener>
+  // the raw bridge object (window.Capacitor.Plugins) returns the handle itself, not a promise: accept both
+  addListener(event: "stateChange", cb: (e: { sharing: boolean; reason?: string }) => void): Promise<Listener> | Listener
 }
 
 export function nativeScreen(): ScreenBroadcast | null {
@@ -39,9 +40,19 @@ export function useNativeScreenShare(roomName: string | null) {
     if (!plugin) return
     setAvailable(true)
     let sub: Listener | null = null
-    void plugin.status().then((s) => setSharing(!!s.sharing)).catch(() => undefined)
-    void plugin.addListener("stateChange", (e) => setSharing(!!e.sharing)).then((l) => { sub = l })
-    return () => { void sub?.remove() }
+    let gone = false
+    try {
+      Promise.resolve(plugin.status()).then((s) => { if (!gone) setSharing(!!s?.sharing) }).catch(() => undefined)
+      Promise.resolve(plugin.addListener("stateChange", (e) => setSharing(!!e?.sharing)))
+        .then((l) => { if (gone) void l?.remove?.(); else sub = l })
+        .catch(() => undefined)
+    } catch {
+      // an older app without this plugin method: sharing still works, the button just won't follow outside stops
+    }
+    return () => {
+      gone = true
+      try { void sub?.remove?.() } catch { /* already gone */ }
+    }
   }, [])
 
   const start = useCallback(async () => {
