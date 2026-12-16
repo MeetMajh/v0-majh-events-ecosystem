@@ -13,6 +13,8 @@ const config: CapacitorConfig = {
     url: "https://www.majhevents.com",
     androidScheme: "https",
     errorPath: "offline.html",
+    // both spellings of the site stay inside the app (any other site opens in the phone's browser)
+    allowNavigation: ["majhevents.com", "www.majhevents.com"],
   },
   plugins: {
     SplashScreen: { launchShowDuration: 1500, launchAutoHide: true, backgroundColor: "#0a0a0a", showSpinner: false },

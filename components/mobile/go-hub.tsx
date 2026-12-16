@@ -8,6 +8,7 @@ import {
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import { PhoneGameStream } from "@/components/mobile/phone-game-stream"
+import { nativeScreen } from "@/lib/native-screen"
 
 /*
   The phone/tablet hub (/go, the + button). Three groups (Play, Stream, Post), each tile a real page:
@@ -69,6 +70,10 @@ export function GoHub() {
     return () => window.removeEventListener("beforeinstallprompt", onPrompt)
   }, [supabase])
 
+  // inside the MAJH app the phone's own screen can be shared, and the app is already installed
+  const [nativeApp, setNativeApp] = useState(false)
+  useEffect(() => { setNativeApp(!!nativeScreen()) }, [])
+
   const play: Tile[] = [
     { href: "/play", icon: Swords, title: "Find a match", text: "Join the queue for your game; we ping you when someone's found", accent: true },
     { href: "/play/friend", icon: Video, title: "Play a friend on camera", text: "Private room with video, send a link" },
@@ -77,7 +82,9 @@ export function GoHub() {
   ]
   const stream: Tile[] = [
     { href: "/dashboard/studio", icon: Radio, title: "Go live with this camera", text: "MAJH Studio: front or back camera, mic, go live", accent: true },
-    { onClick: () => setGameStream((s) => !s), icon: Smartphone, title: "Stream a game on this device", text: "Your stream key for a screen-broadcast app" },
+    nativeApp
+      ? { href: "/dashboard/studio", icon: Smartphone, title: "Stream a game on this device", text: "In the Studio go live, then Share my screen: your game goes on your stream" }
+      : { onClick: () => setGameStream((s) => !s), icon: Smartphone, title: "Stream a game on this device", text: "Your stream key for a screen-broadcast app" },
     { href: "/help#phone-as-camera", icon: Users, title: "Be the camera for my computer", text: "Open the Studio on the computer and scan its code" },
     { href: "/live", icon: Tv, title: "Watch live", text: "Streams, feature matches and replays" },
   ]
@@ -133,7 +140,7 @@ export function GoHub() {
       </section>
 
       <section className="grid gap-2 sm:grid-cols-2">
-        {!installed && (
+        {!installed && !nativeApp && (
           install ? (
             <TileCard t={{ onClick: () => void install.prompt().then(() => setInstall(null)), icon: Download, title: "Install the MAJH app", text: "Full screen, on your home screen, with match alerts" }} />
           ) : (
