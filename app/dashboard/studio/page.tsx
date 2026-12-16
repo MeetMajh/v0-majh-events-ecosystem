@@ -68,6 +68,7 @@ import {
   Check,
   Gamepad2,
   RefreshCw,
+  Smartphone,
 } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -76,6 +77,7 @@ import type { StreamSession, StreamLayout } from "@/lib/majh-studio-actions"
 import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
 import { cameraConstraints, canShareScreen, useMediaDevices } from "@/lib/streaming/use-media-devices"
 import { recorderMimeType, uploadVideo } from "@/lib/media/upload-video"
+import { usePhoneCamera } from "@/lib/streaming/use-phone-camera"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -141,6 +143,9 @@ function MajhStudioContent() {
   const [micId, setMicId] = useState<string | null>(null)
   const [facing, setFacing] = useState<"front" | "back">("front")
   const [screenShareOk, setScreenShareOk] = useState(true)
+  // a phone as a camera: scan a code, the phone's camera shows up as "Phone camera" (/api/studio/phone)
+  const phone = usePhoneCamera()
+  const isPhoneTrack = (t: MediaStreamTrack) => t === phone.phoneTrack || t === phone.phoneAudio
   useEffect(() => {
     const ok = canShareScreen()
     setScreenShareOk(ok)
@@ -249,17 +254,33 @@ function MajhStudioContent() {
     const mic = choice && "micId" in choice ? choice.micId ?? null : micId
     const face = choice?.facing ?? facing
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: cameraConstraints(cam, face),
-        audio: mic ? { deviceId: { exact: mic } } : true,
-      })
+      let stream: MediaStream
+      if (cam === "phone" || mic === "phone") {
+        // the phone's video (and its mic, if chosen) with this computer's camera/mic for whatever the phone isn't giving
+        if (cam === "phone" && !phone.phoneTrack) throw new Error("phone_not_sending")
+        if (mic === "phone" && !phone.phoneAudio) throw new Error("phone_mic_off")
+        const local = await navigator.mediaDevices.getUserMedia({
+          video: cam === "phone" ? false : cameraConstraints(cam, face),
+          audio: mic === "phone" ? false : mic ? { deviceId: { exact: mic } } : true,
+        })
+        stream = new MediaStream([
+          ...(cam === "phone" ? [phone.phoneTrack!] : local.getVideoTracks()),
+          ...(mic === "phone" ? [phone.phoneAudio!] : local.getAudioTracks()),
+        ])
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: cameraConstraints(cam, face),
+          audio: mic ? { deviceId: { exact: mic } } : true,
+        })
+      }
       // swap: the new camera starts before the old one stops, so a live stream never goes dark
       const old = cameraStream
       const audio = stream.getAudioTracks()[0]
       if (audio) audio.enabled = isMicEnabled
       setCameraStream(stream)
       setIsCameraEnabled(true)
-      old?.getTracks().forEach((t) => t.stop())
+      // stop this computer's old tracks; the phone's tracks belong to the phone and keep running
+      old?.getTracks().forEach((t) => { if (!isPhoneTrack(t) && !stream.getTracks().includes(t)) t.stop() })
 
       if (cameraVideoRef.current) {
         cameraVideoRef.current.srcObject = stream
@@ -272,8 +293,11 @@ function MajhStudioContent() {
     } catch (err) {
       console.error("Camera capture error:", err)
       const name = err instanceof DOMException ? err.name : ""
+      const msg = err instanceof Error ? err.message : ""
       toast.error(
-        name === "NotAllowedError" ? "Camera blocked: allow the camera for majhevents.com in your browser settings."
+        msg === "phone_not_sending" ? "The phone isn't sending yet: open the link on the phone and tap Start camera."
+        : msg === "phone_mic_off" ? "The phone's microphone is off: tap Mic on the phone first."
+        : name === "NotAllowedError" ? "Camera blocked: allow the camera for majhevents.com in your browser settings."
         : name === "NotReadableError" ? "That camera is in use by another app. Close it there and try again."
         : name === "OverconstrainedError" || name === "NotFoundError" ? "That camera isn't available any more. Pick another one."
         : "Couldn't start the camera.",
@@ -281,6 +305,24 @@ function MajhStudioContent() {
       return null
     }
   }
+
+  // The phone stopped sending while it was the camera (or mic): fall back to this computer's, without ending the stream
+  useEffect(() => {
+    if ((cameraId === "phone" && !phone.phoneTrack) || (micId === "phone" && !phone.phoneAudio)) {
+      const back = { cameraId: cameraId === "phone" && !phone.phoneTrack ? null : cameraId, micId: micId === "phone" && !phone.phoneAudio ? null : micId }
+      setCameraId(back.cameraId)
+      setMicId(back.micId)
+      if (cameraStream) {
+        toast.warning("The phone stopped sending. Switched back to this computer's camera and mic.")
+        void startCameraCapture(back)
+      }
+    } else if (cameraStream && ((cameraId === "phone" && !cameraStream.getVideoTracks().includes(phone.phoneTrack!))
+      || (micId === "phone" && !cameraStream.getAudioTracks().includes(phone.phoneAudio!)))) {
+      // the phone reconnected with new tracks: pick them up
+      void startCameraCapture()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone.phoneTrack, phone.phoneAudio])
 
   // Changing the camera or mic restarts only the camera stream; while live, the new one is sent in its place
   const chooseCamera = (id: string | null, face?: "front" | "back") => {
@@ -300,7 +342,7 @@ function MajhStudioContent() {
 
   const stopCameraCapture = () => {
     if (cameraStream) {
-      cameraStream.getTracks().forEach(track => track.stop())
+      cameraStream.getTracks().forEach(track => { if (!isPhoneTrack(track)) track.stop() })
       setCameraStream(null)
     }
   }
@@ -866,6 +908,11 @@ function MajhStudioContent() {
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="auto">{facing === "front" ? "Front camera (default)" : "Back camera"}</SelectItem>
+                        {phone.status !== "off" && (
+                          <SelectItem value="phone" disabled={!phone.phoneTrack}>
+                            {phone.phoneTrack ? "Phone camera (connected)" : "Phone camera (waiting for the phone)"}
+                          </SelectItem>
+                        )}
                         {cameras.map((c) => (
                           <SelectItem key={c.deviceId} value={c.deviceId}>{c.label}</SelectItem>
                         ))}
@@ -878,6 +925,7 @@ function MajhStudioContent() {
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="auto">Default microphone</SelectItem>
+                        {phone.phoneAudio && <SelectItem value="phone">Phone microphone</SelectItem>}
                         {mics.map((m) => (
                           <SelectItem key={m.deviceId} value={m.deviceId}>{m.label}</SelectItem>
                         ))}
@@ -895,6 +943,53 @@ function MajhStudioContent() {
                     appear here as soon as your device sees them. Switching while live swaps the camera without ending the stream.
                     {!screenShareOk && " This browser can't share its screen, so the Studio uses your camera."}
                   </p>
+                </div>
+                <div className="mt-4 rounded-lg border p-3">
+                  {phone.status === "off" || phone.status === "error" ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button size="sm" variant="outline" onClick={() => void phone.connect()}>
+                        <Smartphone className="h-4 w-4 mr-2" />Use my phone as a camera
+                      </Button>
+                      <span className="text-xs text-muted-foreground">
+                        Scan a code with your phone: its camera shows up here, no app needed. Good for a top-down view of a board or table.
+                      </span>
+                      {phone.error && <span className="w-full text-xs text-destructive">{phone.error}</span>}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-start gap-4">
+                      {phone.qr && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={phone.qr} alt="QR code: open this on your phone" className="h-32 w-32 rounded bg-white p-1" />
+                      )}
+                      <div className="min-w-0 flex-1 space-y-2 text-sm">
+                        <p className="font-medium">
+                          {phone.status === "connected" ? "Phone connected." : "Scan with your phone's camera, then tap Start camera on the phone."}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {phone.status === "connected"
+                            ? cameraId === "phone"
+                              ? "You're using the phone as your camera. Switch back any time in the Camera list."
+                              : "Choose \"Phone camera\" in the Camera list to use it."
+                            : "The link works for 12 hours and only for this Studio. Making a new one turns this one off."}
+                        </p>
+                        {phone.link && (
+                          <div className="flex gap-2">
+                            <Input readOnly value={phone.link.url} className="h-8 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+                            <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(phone.link!.url); toast.success("Link copied") }}>Copy</Button>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {phone.status === "connected" && cameraId !== "phone" && (
+                            <Button size="sm" onClick={() => { setCameraId("phone"); void startCameraCapture({ cameraId: "phone" }) }}>Use phone camera</Button>
+                          )}
+                          <Button size="sm" variant="ghost" onClick={() => {
+                            if (cameraId === "phone" || micId === "phone") chooseCamera(null)
+                            void phone.disconnect()
+                          }}>Turn off phone link</Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 {recording && (
                   <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">

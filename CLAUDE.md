@@ -241,6 +241,22 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   change moderation fields (`core.guard_media_moderation`). The old `stream_vods` / `stream_clips` tables hold seed data
   and nothing new is written there.
 
+## Live counts, VOD/clip registries, phone camera (migrations 181-183)
+
+- **Home page numbers** are `public.platform_stats()` (members not banned, games played = completed casual/friends
+  matches + confirmed non-bye tournament matches, events hosted = tournaments in progress or completed), refreshed
+  every minute by `<HeroStats>`. Never type a figure into the page.
+- **`stream_vods` / `stream_clips`** mirror the media library: a trigger (`core.media_registry_sync`) keeps one row per
+  vod/full_match and per clip/highlight (`media_id`), with status ready/processing/deleted, links and counts. Nobody
+  writes them directly (182). The April demo rows are kept with `is_demo = true`, hidden. Manage and add at
+  `/dashboard/media/library` (upload a file or paste a YouTube/Twitch/Kick/Mux link, for a VOD or a clip); the
+  menu's "VODs and clips"; `/dashboard/recordings` redirects there.
+- **Phone as a camera:** Studio "Use my phone as a camera" -> `POST /api/studio/phone {action:"create"}` (one live link per
+  person, 12 h, `studio_phone_links`) -> QR code of `/studio/camera/<token>`. The phone page needs no sign-in (the
+  link is the key) and may only send camera/mic to the relay room `phonecam-<token>`; the Studio watches it hidden
+  (role "studio", owner only) and uses the phone's track as its camera ("Phone camera" in the Camera list), so going
+  live, recording and clips are unchanged. If the phone stops, the Studio falls back to the computer's camera.
+
 ## Plans and plan requests (migrations 152-154, D-024)
 
 - Plans are rows in `public.pricing_plans` (Community / Club / Pro League / Enterprise); never a list in code.
