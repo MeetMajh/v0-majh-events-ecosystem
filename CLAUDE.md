@@ -257,6 +257,22 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (role "studio", owner only) and uses the phone's track as its camera ("Phone camera" in the Camera list), so going
   live, recording and clips are unchanged. If the phone stops, the Studio falls back to the computer's camera.
 
+## Help/FAQ and phone-first use (migration 184)
+
+- **FAQ:** `public.help_articles` (topic, question, answer, order, published). Read at `/help` (search, topics, `/help#<slug>`
+  links); edited at `/dashboard/admin/help` by holders of the `manage_help` capability (platform owners/admins by
+  default). Answers are plain text: lines "1. " become steps, `[label](/path)` becomes a link; `<HelpAnswer>` never renders
+  HTML. When a feature changes, change its answer too.
+- **Phones and tablets:** no mobile browser can capture the screen (getDisplayMedia is missing on iOS Safari and Android
+  browsers), so never show a screen-share button there (`canShareScreen()`). A game on the phone is streamed through a
+  screen-broadcast app to the person's own RTMP stream (`<PhoneGameStream>`: makes the key if needed, copy server + key);
+  a paper game or face goes through the Studio camera; a phone can also be the computer's camera (181).
+- `/go` (the bottom bar's + button): back to your match, Play, Stream, Post, install the app, help. The manifest allows
+  any orientation and has shortcuts (Find a match, Play a friend, Go live, My tournament). `useWakeLock` keeps the screen on
+  while live in the Studio and in a match room; match video has "Pop out" (Picture-in-Picture) for the opponent.
+- The Capacitor config in the repo is unfinished (no android/ios projects; `webDir: out` doesn't exist). Capturing other
+  apps' screens from MAJH itself needs that native app (ReplayKit / MediaProjection) and is not built.
+
 ## Plans and plan requests (migrations 152-154, D-024)
 
 - Plans are rows in `public.pricing_plans` (Community / Club / Pro League / Enterprise); never a list in code.

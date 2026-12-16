@@ -10,7 +10,7 @@ import { useNotificationCount } from "@/hooks/use-notifications"
 const tabs = [
   { href: "/esports", icon: Home, label: "Home" },
   { href: "/clips", icon: Play, label: "Clips" },
-  { href: "/create", icon: PlusSquare, label: "Create", highlight: true },
+  { href: "/go", icon: PlusSquare, label: "Go", highlight: true },
   { href: "/esports/tournaments", icon: Trophy, label: "Tourneys" },
   { href: "/profile", icon: User, label: "Profile" },
 ]

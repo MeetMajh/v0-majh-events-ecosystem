@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { TournamentRoomPanel } from "@/components/play/tournament-room-panel"
 import { MatchVideo } from "@/components/play/match-video"
 import { FriendInvite } from "@/components/play/friend-invite"
+import { useWakeLock } from "@/lib/use-wake-lock"
 import { reasonText, recordText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
 
 /*
@@ -30,6 +31,8 @@ const HOW_TO: Record<MatchRoom["game"]["join_method"], (seat1: string) => string
 export function RoomClient({ roomId }: { roomId: string }) {
   const supabase = useMemo(() => createClient(), [])
   const [room, setRoom] = useState<MatchRoom | null>(null)
+  // phones and tablets keep the screen on during the ready check and the match
+  useWakeLock(room?.status === "ready_check" || room?.status === "playing")
   const [denied, setDenied] = useState(false)
   const [messages, setMessages] = useState<RoomMessage[]>([])
   const [text, setText] = useState("")

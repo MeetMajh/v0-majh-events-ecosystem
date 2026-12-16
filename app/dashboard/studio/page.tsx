@@ -78,6 +78,8 @@ import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
 import { cameraConstraints, canShareScreen, useMediaDevices } from "@/lib/streaming/use-media-devices"
 import { recorderMimeType, uploadVideo } from "@/lib/media/upload-video"
 import { usePhoneCamera } from "@/lib/streaming/use-phone-camera"
+import { useWakeLock } from "@/lib/use-wake-lock"
+import { PhoneGameStream } from "@/components/mobile/phone-game-stream"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -134,6 +136,8 @@ function MajhStudioContent() {
   // UI state
   const [isSettingUp, setIsSettingUp] = useState(false)
   const [isLive, setIsLive] = useState(false)
+  // a phone or tablet keeps its screen on while live
+  useWakeLock(isLive)
   const [isMicEnabled, setIsMicEnabled] = useState(true)
   const [isCameraEnabled, setIsCameraEnabled] = useState(true)
   const [streamSource, setStreamSource] = useState<StreamSource>("both")
@@ -146,6 +150,7 @@ function MajhStudioContent() {
   // a phone as a camera: scan a code, the phone's camera shows up as "Phone camera" (/api/studio/phone)
   const phone = usePhoneCamera()
   const isPhoneTrack = (t: MediaStreamTrack) => t === phone.phoneTrack || t === phone.phoneAudio
+  const [showGameStream, setShowGameStream] = useState(false)
   useEffect(() => {
     const ok = canShareScreen()
     setScreenShareOk(ok)
@@ -991,6 +996,18 @@ function MajhStudioContent() {
                     </div>
                   )}
                 </div>
+                {!screenShareOk && (
+                  <div className="mt-4 rounded-lg border p-3">
+                    <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setShowGameStream((v) => !v)}>
+                      <span>
+                        <span className="block text-sm font-medium">Stream a game you&apos;re playing on this device</span>
+                        <span className="block text-xs text-muted-foreground">This browser can&apos;t record the screen; a screen-broadcast app sends it to MAJH instead.</span>
+                      </span>
+                      <span className="text-xs font-medium text-primary">{showGameStream ? "Hide" : "Show me"}</span>
+                    </button>
+                    {showGameStream && <div className="mt-3"><PhoneGameStream /></div>}
+                  </div>
+                )}
                 {recording && (
                   <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
                     <span className="text-sm font-medium">

@@ -1,13 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Track } from "livekit-client"
 import {
   LiveKitRoom, MediaDeviceMenu, RoomAudioRenderer, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
   type TrackReference, type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react"
 import "@livekit/components-styles"
-import { Loader2, Video } from "lucide-react"
+import { Loader2, PictureInPicture2, Video } from "lucide-react"
+import { canShareScreen } from "@/lib/streaming/use-media-devices"
 import { Button } from "@/components/ui/button"
 
 /*
@@ -88,7 +89,9 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
   const participants = useParticipants()
   const { localParticipant } = useLocalParticipant()
   const [ready, setReady] = useState(false)
+  const [screenOk, setScreenOk] = useState(true)
   useEffect(() => { if (localParticipant) setReady(true) }, [localParticipant])
+  useEffect(() => { setScreenOk(canShareScreen()) }, [])
   if (!ready) return <div className="flex aspect-video items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-white/60" /></div>
 
   // players who can publish (staff watch hidden and never appear); you first
@@ -104,7 +107,7 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
           const screen = screens.find((t) => t.participant.identity === p.identity)
           const cam = cams.find((t) => t.participant.identity === p.identity)
           return (
-            <div key={p.identity} className="relative aspect-video overflow-hidden rounded-md bg-neutral-900">
+            <PanelBox key={p.identity} popOut={!p.isLocal && !!(screen || cam)}>
               {screen ? <Feed track={screen} fit="contain" /> : cam ? <Feed track={cam} fit="cover" /> : (
                 <div className="flex h-full items-center justify-center text-sm text-white/50">
                   {p.isLocal ? "Turn on your camera or share your game screen" : "Camera off"}
@@ -118,7 +121,7 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
               <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
                 {p.isLocal ? "You" : p.name || "Opponent"}
               </span>
-            </div>
+            </PanelBox>
           )
         })}
         {people.length === 0 && <div className="flex aspect-video items-center justify-center text-sm text-white/50">Nobody is in the room yet.</div>}
@@ -130,8 +133,45 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
           <TrackToggle source={Track.Source.Camera} initialState={false}>Camera</TrackToggle>
           {/* front/back camera on phones and tablets; USB and wireless webcams the device sees */}
           <MediaDeviceMenu kind="videoinput" title="Choose camera" />
-          <TrackToggle source={Track.Source.ScreenShare} initialState={false}>Share game screen</TrackToggle>
+          {screenOk ? (
+            <TrackToggle source={Track.Source.ScreenShare} initialState={false}>Share game screen</TrackToggle>
+          ) : (
+            <span className="text-xs text-white/60">
+              Phones and tablets can&apos;t share their screen from a browser: point your camera at your game or board.
+            </span>
+          )}
         </div>
+      )}
+    </div>
+  )
+}
+
+/*
+  A player's panel. On the opponent's panel, "Pop out" floats their video over other apps (Picture-in-Picture), so a
+  player on a phone or tablet can switch to the game app and still see the other player. iPhone/iPad Safari and
+  Android Chrome both support it; where it isn't available the button isn't shown.
+*/
+function PanelBox({ popOut, children }: { popOut: boolean; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [pipOk, setPipOk] = useState(false)
+  useEffect(() => { setPipOk(typeof document !== "undefined" && "pictureInPictureEnabled" in document && document.pictureInPictureEnabled) }, [])
+  async function pop() {
+    const v = box.current?.querySelector("video")
+    if (!v) return
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture()
+      else await v.requestPictureInPicture()
+    } catch {
+      /* the browser refused (e.g. the video isn't playing yet) */
+    }
+  }
+  return (
+    <div ref={box} className="relative aspect-video overflow-hidden rounded-md bg-neutral-900">
+      {children}
+      {popOut && pipOk && (
+        <button type="button" onClick={pop} className="absolute right-2 top-2 flex items-center gap-1 rounded bg-black/60 px-2 py-0.5 text-xs text-white">
+          <PictureInPicture2 className="h-3.5 w-3.5" /> Pop out
+        </button>
       )}
     </div>
   )

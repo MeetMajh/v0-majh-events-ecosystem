@@ -23,6 +23,7 @@ const FOOTER_LINKS = [
   {
     title: "Company",
     links: [
+      { label: "Help & FAQ", href: "/help" },
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
       { label: "Privacy", href: "/privacy" },
