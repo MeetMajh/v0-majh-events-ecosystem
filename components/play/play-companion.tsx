@@ -146,7 +146,9 @@ export function PlayCompanion() {
         : room
           ? "ended"
           : "idle"
-  const needsReady = phase === "ready_check" && !me?.ready
+  const isFriend = room?.kind === "friend"
+  // a friends room has no ready clock and nothing to answer until the friend has arrived
+  const needsReady = phase === "ready_check" && !me?.ready && (!isFriend || (room?.players.length ?? 0) >= 2)
   const needsReport = phase === "playing" && !me?.reported
   const playingFor = room?.started_at ? (Date.now() - Date.parse(room.started_at)) / 1000 : 0
   const remindAfter = (room?.format_key ?? "").match(/bo3|ft3/) ? 35 * 60 : 12 * 60
@@ -164,9 +166,11 @@ export function PlayCompanion() {
     let alert: string | null = null
     let steady = false
     if (needsReady) {
-      alert = "⚔ MATCH FOUND: READY UP"
-      once(`beep:${room?.id}`, 2500, () => beep(880))
-      if (document.hidden) once(`ready:${room?.id}`, 60_000, () => notify("Match found: ready up!", `${room?.game.name}: you have 30 seconds.`, `ready:${room?.id}`))
+      alert = isFriend ? "⚔ YOUR FRIEND IS HERE: READY UP" : "⚔ MATCH FOUND: READY UP"
+      once(`beep:${room?.id}`, isFriend ? 15000 : 2500, () => beep(880))
+      if (document.hidden) once(`ready:${room?.id}`, 60_000, () => isFriend
+        ? notify(`${opp?.display_name ?? "Your friend"} joined your room`, "Turn your camera on and press Ready.", `ready:${room?.id}`)
+        : notify("Match found: ready up!", `${room?.game.name}: you have 30 seconds.`, `ready:${room?.id}`))
       once(`vibrate:${room?.id}`, 5000, () => {
         try {
           navigator.vibrate?.(200)
@@ -270,7 +274,9 @@ export function PlayCompanion() {
       )}
       {phase === "ready_check" && (
         <>
-          <p className="font-semibold">Match found! {secondsLeft}s</p>
+          <p className="font-semibold">
+            {isFriend ? ((room?.players.length ?? 0) < 2 ? "Waiting for your friend…" : "Your friend is here") : `Match found! ${secondsLeft}s`}
+          </p>
           <Button onClick={() => room && act("room_ready", { p_room: room.id })} disabled={me?.ready}>
             {me?.ready ? "Waiting for opponent…" : "Ready"}
           </Button>
@@ -278,12 +284,12 @@ export function PlayCompanion() {
       )}
       {phase === "playing" && (
         <>
-          <div className="flex items-center gap-2">
+          {!isFriend && <div className="flex items-center gap-2">
             <span className="truncate font-mono">{opp?.handle}</span>
             <Button size="sm" variant="outline" onClick={copyOpp}>
               {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </Button>
-          </div>
+          </div>}
           <p className="text-xs text-muted-foreground">
             {me?.reported ? `You reported ${me.report}.` : opp?.reported ? "Your opponent reported. Your turn:" : "Done? Report:"}
           </p>
