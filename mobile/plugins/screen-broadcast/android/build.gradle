@@ -19,6 +19,8 @@ android {
 
 dependencies {
     implementation project(':capacitor-android')
+    // ActivityResult for the MediaProjection permission (Capacitor keeps androidx.activity internal)
+    implementation "androidx.activity:activity:${rootProject.ext.has('androidxActivityVersion') ? rootProject.ext.androidxActivityVersion : '1.10.1'}"
     implementation "io.livekit:livekit-android:2.32.0"
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0"
 }
