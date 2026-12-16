@@ -81,7 +81,8 @@ import { usePhoneCamera } from "@/lib/streaming/use-phone-camera"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { PhoneGameStream } from "@/components/mobile/phone-game-stream"
 import { NativeScreenShare } from "@/components/mobile/native-screen-share"
-import { nativeScreen } from "@/lib/native-screen"
+import { nativeScreen, usePipMode } from "@/lib/native-screen"
+import { StudioChatFeed } from "@/components/streaming/studio-chat-feed"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -151,6 +152,8 @@ function MajhStudioContent() {
   const [screenShareOk, setScreenShareOk] = useState(true)
   // inside the MAJH app (iPhone, iPad, Android) the whole screen can be shared natively
   const [nativeApp, setNativeApp] = useState(false)
+  // the MAJH app floating over a game while live: a compact view (live, viewers, chat)
+  const pip = usePipMode()
   useEffect(() => { setNativeApp(!!nativeScreen()) }, [])
   // a phone as a camera: scan a code, the phone's camera shows up as "Phone camera" (/api/studio/phone)
   const phone = usePhoneCamera()
@@ -674,6 +677,18 @@ function MajhStudioContent() {
   // ────────────────���──────��─────────────────────────────────────────────────────
 
   const hasAnyStream = screenStream || cameraStream
+
+  if (pip && isLive && session) {
+    return (
+      <div className="fixed inset-0 z-[200] space-y-2 overflow-hidden bg-background p-2 text-xs">
+        <div className="flex items-center gap-2">
+          <Badge variant="destructive" className="animate-pulse"><CircleDot className="mr-1 h-3 w-3" />LIVE</Badge>
+          <StudioViewerBadge sessionId={session.id} />
+        </div>
+        <StudioChatFeed sessionId={session.id} compact />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -1219,6 +1234,13 @@ function MajhStudioContent() {
                 </div>
               </CardContent>
             </Card>
+
+            {isLive && session && (
+              <Card>
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Viewer chat</CardTitle></CardHeader>
+                <CardContent><StudioChatFeed sessionId={session.id} /></CardContent>
+              </Card>
+            )}
 
             {/* Quick Actions */}
             {isLive && (

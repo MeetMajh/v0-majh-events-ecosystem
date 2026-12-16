@@ -21,6 +21,7 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private var room: Room?
     private var observer: BroadcastObserver?
+    private var heartbeat: Timer?
 
     override public func load() {
         let observer = BroadcastObserver { [weak self] isBroadcasting in
@@ -49,6 +50,8 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
                 self.room = room
                 try await room.connect(url: url, token: token)
                 _ = try await room.localParticipant.setScreenShare(enabled: true)
+                // a Studio stream: keep it live from here while the Studio page is behind the game
+                self.startHeartbeat(call.getString("heartbeatUrl"), token: token)
                 call.resolve(["sharing": true])
             } catch {
                 await self.leave()
@@ -78,7 +81,23 @@ public class ScreenBroadcastPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @MainActor
+    private func startHeartbeat(_ url: String?, token: String) {
+        heartbeat?.invalidate()
+        guard let url, let target = URL(string: url) else { return }
+        let beat = {
+            var req = URLRequest(url: target)
+            req.httpMethod = "POST"
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            URLSession.shared.dataTask(with: req).resume()
+        }
+        beat()
+        heartbeat = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in beat() }
+    }
+
+    @MainActor
     private func leave() async {
+        heartbeat?.invalidate()
+        heartbeat = nil
         if let room = room {
             await room.disconnect()
         }

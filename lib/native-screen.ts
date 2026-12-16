@@ -13,7 +13,8 @@ import { useCallback, useEffect, useState } from "react"
 export type AppProblem = { kind: "load_error" | "http_error" | "renderer_gone"; url: string; code: number; detail: string; at: number }
 type Listener = { remove: () => Promise<void> }
 type ScreenBroadcast = {
-  start(o: { url: string; token: string }): Promise<{ sharing: boolean }>
+  start(o: { url: string; token: string; heartbeatUrl?: string }): Promise<{ sharing: boolean }>
+  floatNow?(): Promise<{ floating: boolean }>
   stop(): Promise<{ sharing: boolean }>
   status(): Promise<{ sharing: boolean; platform?: string }>
   lastProblem?(): Promise<{ problem?: AppProblem }>
@@ -55,7 +56,9 @@ export function useNativeScreenShare(roomName: string | null) {
       })
       const pass = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(pass.error ?? "Couldn't get a pass to share your screen here.")
-      await plugin.start({ url: pass.url, token: pass.token })
+      // a Studio stream is kept live by the app itself while the Studio page is behind the game
+      const heartbeatUrl = roomName.startsWith("majh-") ? `${window.location.origin}/api/studio/screen-heartbeat` : undefined
+      await plugin.start({ url: pass.url, token: pass.token, heartbeatUrl })
       setSharing(true)
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -71,5 +74,25 @@ export function useNativeScreenShare(roomName: string | null) {
     setSharing(false)
   }, [])
 
-  return { available, sharing, busy, error, start, stop }
+  const floatNow = useCallback(async () => {
+    await nativeScreen()?.floatNow?.().catch(() => undefined)
+  }, [])
+
+  return { available, sharing, busy, error, start, stop, floatNow }
+}
+
+/*
+  True while the MAJH app is floating over another app (Android picture-in-picture while sharing the screen): the
+  page is then a small window, and the room and Studio show a compact view (who's here, the latest chat).
+*/
+export function usePipMode() {
+  const [pip, setPip] = useState(false)
+  useEffect(() => {
+    if (!nativeScreen()) return
+    const check = () => setPip(window.innerWidth <= 320 && window.innerHeight <= 640)
+    check()
+    window.addEventListener("resize", check)
+    return () => window.removeEventListener("resize", check)
+  }, [])
+  return pip
 }

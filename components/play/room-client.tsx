@@ -12,6 +12,7 @@ import { TournamentRoomPanel } from "@/components/play/tournament-room-panel"
 import { MatchVideo } from "@/components/play/match-video"
 import { FriendInvite } from "@/components/play/friend-invite"
 import { useWakeLock } from "@/lib/use-wake-lock"
+import { usePipMode } from "@/lib/native-screen"
 import { reasonText, recordText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
 
 /*
@@ -34,6 +35,8 @@ export function RoomClient({ roomId }: { roomId: string }) {
   // phones and tablets keep the screen on during the ready check and the match
   useWakeLock(room?.status === "ready_check" || room?.status === "playing")
   const [denied, setDenied] = useState(false)
+  // the MAJH app floating over a game: a compact view of the room
+  const pip = usePipMode()
   const [messages, setMessages] = useState<RoomMessage[]>([])
   const [text, setText] = useState("")
   const [busy, setBusy] = useState(false)
@@ -161,6 +164,24 @@ export function RoomClient({ roomId }: { roomId: string }) {
   const othersHere = othersIn.filter((p) => here.has(p.user_id))
   const rematchOffers = others.filter((p) => p.rematch && !p.left)
   const names = (id: string | null) => (id === null ? "MAJH" : room.players.find((p) => p.user_id === id)?.display_name ?? "Player")
+
+  if (pip) {
+    return (
+      <div className="fixed inset-0 z-[200] space-y-2 overflow-hidden bg-background p-2 text-xs">
+        <p className="font-semibold">{room.game.name} · {room.status === "playing" ? "playing" : room.status.replace("_", " ")}</p>
+        <p className="text-muted-foreground">
+          {others.map((p) => `${p.display_name}: ${p.left ? "left" : here.has(p.user_id) ? "here" : "away"}`).join(" · ")}
+        </p>
+        <div className="space-y-1">
+          {messages.slice(-5).map((m) => (
+            <p key={m.id} className={cn("break-words", m.user_id === null && "italic text-muted-foreground")}>
+              {m.user_id !== null && <span className="font-medium">{names(m.user_id)}: </span>}{m.body}
+            </p>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   async function copyOpp() {
     if (!opp?.handle) return

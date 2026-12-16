@@ -286,6 +286,12 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   match video puts it in its owner's panel and mutes its sound for the owner. CI `mobile` builds an Android debug APK
   and an iOS simulator build. Not in the stores yet: that needs the founder's Apple/Google accounts and signing keys.
   FAQ `majh-app` says so; change it when the app ships.
+- **Playing while live (in our stack, no RTMP app):** while the screen is shared, the plugin keeps a Studio stream alive itself
+  (`POST /api/studio/screen-heartbeat` every 30 s with its LiveKit screen pass, verified with our LiveKit secret, so the 3-minute
+  sweep doesn't end the stream while the Studio page is behind the game). Android floats MAJH over the game
+  (picture-in-picture: `MainActivity.onUserLeaveHint` while sharing, or "Float MAJH over my game"); in that small window the
+  room and Studio render a compact view (`usePipMode()`: who's here and the latest chat; LIVE, viewers and viewer chat).
+  iOS keeps the publishing app alive with background mode `audio`. The host sees viewer chat in the Studio (`<StudioChatFeed>`).
 
 ## Plans and plan requests (migrations 152-154, D-024)
 

@@ -19,11 +19,20 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
+import android.app.PictureInPictureParams
+import android.os.Build
+import android.util.Rational
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Shares the whole screen (any app, games included) into a MAJH LiveKit room.
@@ -36,10 +45,27 @@ import kotlinx.coroutines.launch
  */
 @CapacitorPlugin(name = "ScreenBroadcast")
 class ScreenBroadcastPlugin : Plugin() {
+    companion object {
+        /** true while this phone's screen is being shared; MainActivity floats MAJH over the game while it is */
+        @JvmStatic @Volatile var sharing: Boolean = false
+
+        /** MAJH as a small window over the game (Android picture-in-picture), showing the room's compact view */
+        @JvmStatic fun floatOver(activity: Activity): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+            return try {
+                activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16)).build())
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var room: Room? = null
     private var pendingUrl: String? = null
     private var pendingToken: String? = null
+    private var pendingHeartbeat: String? = null
+    private var heartbeat: Job? = null
 
     /*
       What went wrong in the page, for the person and for us: a page that failed to load, an HTTP error on a whole
@@ -99,6 +125,8 @@ class ScreenBroadcastPlugin : Plugin() {
         }
         pendingUrl = url
         pendingToken = token
+        // a Studio stream: keep it live from here while the Studio page is behind the game
+        pendingHeartbeat = call.getString("heartbeatUrl")
         val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(call, manager.createScreenCaptureIntent(), "onCapturePermission")
     }
@@ -128,6 +156,8 @@ class ScreenBroadcastPlugin : Plugin() {
                         }
                     }),
                 )
+                sharing = true
+                startHeartbeat(pendingHeartbeat, token)
                 emit(true, null)
                 call.resolve(JSObject().put("sharing", true))
             } catch (e: Exception) {
@@ -146,6 +176,33 @@ class ScreenBroadcastPlugin : Plugin() {
         }
     }
 
+    /** float MAJH over other apps now (the app also does this by itself when you leave it while sharing) */
+    @PluginMethod
+    fun floatNow(call: PluginCall) {
+        activity.runOnUiThread { call.resolve(JSObject().put("floating", floatOver(activity))) }
+    }
+
+    private fun startHeartbeat(url: String?, token: String) {
+        heartbeat?.cancel()
+        if (url.isNullOrBlank()) return
+        heartbeat = scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                try {
+                    val c = URL(url).openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.setRequestProperty("Authorization", "Bearer $token")
+                    c.connectTimeout = 10_000
+                    c.readTimeout = 10_000
+                    c.responseCode
+                    c.disconnect()
+                } catch (_: Throwable) {
+                    // no network for a moment: the next beat tries again; the stream ends only after 3 silent minutes
+                }
+                delay(30_000)
+            }
+        }
+    }
+
     @PluginMethod
     fun status(call: PluginCall) {
         call.resolve(JSObject().put("sharing", room != null).put("platform", "android"))
@@ -158,6 +215,9 @@ class ScreenBroadcastPlugin : Plugin() {
     }
 
     private fun leave() {
+        sharing = false
+        heartbeat?.cancel()
+        heartbeat = null
         room?.let {
             it.disconnect()
             it.release()
