@@ -1,0 +1,11 @@
+{
+  "name": "@majh/screen-broadcast",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Share the whole phone/tablet screen (games included) into a MAJH LiveKit room: Android MediaProjection, iOS Broadcast Upload Extension",
+  "main": "index.js",
+  "capacitor": {
+    "android": { "src": "android" },
+    "ios": { "src": "ios" }
+  }
+}

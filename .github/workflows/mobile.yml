@@ -1,0 +1,89 @@
+# The MAJH app (mobile/): the majhevents.com website in a native shell, plus native screen sharing
+# (mobile/plugins/screen-broadcast: Android MediaProjection, iOS ReplayKit Broadcast Upload Extension, both into LiveKit).
+#
+# Every push that touches the app builds:
+#   * Android: a debug APK (artifact "majh-android-debug"), installable on any Android phone or tablet
+#     with "Install unknown apps" allowed. Store builds (signed AAB) need the founder's upload key (mobile/README.md).
+#   * iOS: an unsigned simulator build, proving the app, the plugin and the broadcast extension compile.
+#     Device and App Store builds need the founder's Apple Developer team (mobile/README.md).
+
+name: mobile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Build debug APK
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: majh-android-debug
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+
+  ios:
+    # LiveKit's Swift SDK needs Swift tools 6.2 (Xcode 26)
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npx cap sync ios
+      - name: Add the screen broadcast extension to the Xcode project
+        run: |
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby scripts/ios-add-broadcast-extension.rb
+      - name: Build for the simulator (unsigned)
+        working-directory: mobile/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -n 80

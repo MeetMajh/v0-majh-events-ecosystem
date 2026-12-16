@@ -270,8 +270,13 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - `/go` (the bottom bar's + button): back to your match, Play, Stream, Post, install the app, help. The manifest allows
   any orientation and has shortcuts (Find a match, Play a friend, Go live, My tournament). `useWakeLock` keeps the screen on
   while live in the Studio and in a match room; match video has "Pop out" (Picture-in-Picture) for the opponent.
-- The Capacitor config in the repo is unfinished (no android/ios projects; `webDir: out` doesn't exist). Capturing other
-  apps' screens from MAJH itself needs that native app (ReplayKit / MediaProjection) and is not built.
+- **The MAJH app (`mobile/`, see `mobile/README.md`):** Capacitor 8 shell loading majhevents.com, with the native plugin
+  `ScreenBroadcast` (Android MediaProjection, iOS Broadcast Upload Extension, both into LiveKit). The website shows
+  "Share my screen" only inside the app (`lib/native-screen.ts`, `<NativeScreenShare>`); the pass is
+  `/api/livekit/token` with `device: "screen"` (identity `<user>#screen`, screen tracks only, same `livekit_grant`);
+  match video puts it in its owner's panel and mutes its sound for the owner. CI `mobile` builds an Android debug APK
+  and an iOS simulator build. Not in the stores yet: that needs the founder's Apple/Google accounts and signing keys.
+  FAQ `majh-app` says so; change it when the app ships.
 
 ## Plans and plan requests (migrations 152-154, D-024)
 

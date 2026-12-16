@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: REASONS.sign_in_required }, { status: 401 })
 
-  const { roomName } = (await request.json().catch(() => ({}))) as { roomName?: string }
+  const { roomName, device } = (await request.json().catch(() => ({}))) as { roomName?: string; device?: string }
   if (!roomName || typeof roomName !== "string" || roomName.length > 120) {
     return NextResponse.json({ error: "Room name required" }, { status: 400 })
   }
@@ -39,6 +39,24 @@ export async function POST(request: NextRequest) {
   const grant = data as { ok: boolean; reason?: string; kind?: string; can_publish?: boolean; can_subscribe?: boolean; hidden?: boolean; name?: string } | null
   if (error || !grant?.ok) {
     return NextResponse.json({ error: REASONS[grant?.reason ?? ""] ?? error?.message ?? "Not allowed", reason: grant?.reason }, { status: 403 })
+  }
+
+  /*
+    device "screen": the MAJH app's native screen share (mobile/plugins/screen-broadcast). It joins as a second,
+    screen-only participant of the same person (`<user id>#screen`), so the web page stays connected as itself and the
+    room shows the screen in that person's panel. Only someone allowed to publish in this room gets one.
+  */
+  if (device === "screen") {
+    if (!grant.can_publish) {
+      return NextResponse.json({ error: "Only a player in this room, or the stream's host, can share a screen here.", reason: "not_publisher" }, { status: 403 })
+    }
+    const screen = new AccessToken(apiKey, apiSecret, { identity: `${user.id}#screen`, name: `${grant.name ?? "Player"} (screen)`, ttl: "6h" })
+    screen.addGrant({
+      room: roomName, roomJoin: true, canPublish: true,
+      canPublishSources: [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
+      canPublishData: false, canSubscribe: false,
+    })
+    return NextResponse.json({ token: await screen.toJwt(), url, kind: "screen" })
   }
 
   const token = new AccessToken(apiKey, apiSecret, { identity: user.id, name: grant.name ?? "Player", ttl: "6h" })

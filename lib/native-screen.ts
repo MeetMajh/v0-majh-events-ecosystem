@@ -1,0 +1,73 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+
+/*
+  The MAJH app's native screen sharing (mobile/plugins/screen-broadcast), reached through the Capacitor bridge the
+  app injects into majhevents.com. In a normal browser `nativeScreen()` is null and nothing here shows.
+
+  start(roomName): asks /api/livekit/token for a screen-only pass for that room (device "screen"; only someone who may
+  publish there gets one), then the app asks the system (Android "Start recording or casting?", iOS "Start Broadcast")
+  and shares the whole screen, games included, as the person's screen participant.
+*/
+type Listener = { remove: () => Promise<void> }
+type ScreenBroadcast = {
+  start(o: { url: string; token: string }): Promise<{ sharing: boolean }>
+  stop(): Promise<{ sharing: boolean }>
+  status(): Promise<{ sharing: boolean; platform?: string }>
+  addListener(event: "stateChange", cb: (e: { sharing: boolean; reason?: string }) => void): Promise<Listener>
+}
+
+export function nativeScreen(): ScreenBroadcast | null {
+  if (typeof window === "undefined") return null
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor
+  if (!cap?.isNativePlatform?.()) return null
+  return (cap.Plugins?.ScreenBroadcast as ScreenBroadcast | undefined) ?? null
+}
+
+export function useNativeScreenShare(roomName: string | null) {
+  const [available, setAvailable] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const plugin = nativeScreen()
+    if (!plugin) return
+    setAvailable(true)
+    let sub: Listener | null = null
+    void plugin.status().then((s) => setSharing(!!s.sharing)).catch(() => undefined)
+    void plugin.addListener("stateChange", (e) => setSharing(!!e.sharing)).then((l) => { sub = l })
+    return () => { void sub?.remove() }
+  }, [])
+
+  const start = useCallback(async () => {
+    const plugin = nativeScreen()
+    if (!plugin || !roomName) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch("/api/livekit/token", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomName, device: "screen" }),
+      })
+      const pass = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(pass.error ?? "Couldn't get a pass to share your screen here.")
+      await plugin.start({ url: pass.url, token: pass.token })
+      setSharing(true)
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      // the person pressed Cancel on the system sheet: not an error worth showing
+      if (!/cancel|wasn't allowed/i.test(msg)) setError(msg)
+    } finally {
+      setBusy(false)
+    }
+  }, [roomName])
+
+  const stop = useCallback(async () => {
+    await nativeScreen()?.stop().catch(() => undefined)
+    setSharing(false)
+  }, [])
+
+  return { available, sharing, busy, error, start, stop }
+}

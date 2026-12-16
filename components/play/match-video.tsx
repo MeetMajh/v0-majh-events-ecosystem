@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Track } from "livekit-client"
+import { Track, type RemoteParticipant } from "livekit-client"
 import {
   LiveKitRoom, MediaDeviceMenu, RoomAudioRenderer, TrackToggle, VideoTrack, useLocalParticipant, useParticipants, useTracks,
   type TrackReference, type TrackReferenceOrPlaceholder,
@@ -9,6 +9,8 @@ import {
 import "@livekit/components-styles"
 import { Loader2, PictureInPicture2, Video } from "lucide-react"
 import { canShareScreen } from "@/lib/streaming/use-media-devices"
+import { nativeScreen } from "@/lib/native-screen"
+import { NativeScreenShare } from "@/components/mobile/native-screen-share"
 import { Button } from "@/components/ui/button"
 
 /*
@@ -66,7 +68,7 @@ export function MatchVideo({ roomId, watchOnly = false }: { roomId: string; watc
         onError={(e) => setError(e.message)}
         style={{ height: "auto" }}
       >
-        <MatchStage canPublish={!watchOnly && grant.kind === "player"} />
+        <MatchStage canPublish={!watchOnly && grant.kind === "player"} roomName={`match-${roomId}`} />
         <RoomAudioRenderer />
       </LiveKitRoom>
       {error && <p className="p-2 text-sm text-destructive">{error}</p>}
@@ -83,7 +85,12 @@ function Feed({ track, fit, className }: { track?: TrackReferenceOrPlaceholder; 
   Broadcast-style layout: each player gets a 16:9 panel. Their game screen fills it (never cropped); their camera
   sits small in the corner. With no game screen, the camera fills the panel. One panel per player, side by side.
 */
-function MatchStage({ canPublish }: { canPublish: boolean }) {
+function baseIdentity(identity: string) {
+  return identity.split("#")[0]
+}
+
+function MatchStage({ canPublish, roomName }: { canPublish: boolean; roomName: string }) {
+  const [native, setNative] = useState(false)
   const screens = useTracks([{ source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false })
   const cams = useTracks([{ source: Track.Source.Camera, withPlaceholder: false }], { onlySubscribed: false })
   const participants = useParticipants()
@@ -91,12 +98,21 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
   const [ready, setReady] = useState(false)
   const [screenOk, setScreenOk] = useState(true)
   useEffect(() => { if (localParticipant) setReady(true) }, [localParticipant])
-  useEffect(() => { setScreenOk(canShareScreen()) }, [])
+  useEffect(() => { setScreenOk(canShareScreen()); setNative(!!nativeScreen()) }, [])
+  // your own phone's screen (the MAJH app joins it as `<you>#screen`): never play its sound back to you
+  useEffect(() => {
+    for (const p of participants) {
+      if (!p.isLocal && baseIdentity(p.identity) === localParticipant?.identity && p.identity !== localParticipant?.identity) {
+        ;(p as RemoteParticipant).setVolume(0, Track.Source.ScreenShareAudio)
+      }
+    }
+  }, [participants, localParticipant])
   if (!ready) return <div className="flex aspect-video items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-white/60" /></div>
 
   // players who can publish (staff watch hidden and never appear); you first
+  // a screen shared from the MAJH app arrives as a second participant `<user>#screen`: it joins its owner's panel
   const people = participants
-    .filter((p) => p.permissions?.canPublish !== false)
+    .filter((p) => p.permissions?.canPublish !== false && !p.identity.includes("#"))
     .sort((a, b) => (a.isLocal === b.isLocal ? a.identity.localeCompare(b.identity) : a.isLocal ? -1 : 1))
     .slice(0, 2)
 
@@ -105,6 +121,7 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
       <div className={`grid gap-1 p-1 ${people.length > 1 ? "sm:grid-cols-2" : ""}`}>
         {people.map((p) => {
           const screen = screens.find((t) => t.participant.identity === p.identity)
+            ?? screens.find((t) => baseIdentity(t.participant.identity) === p.identity)
           const cam = cams.find((t) => t.participant.identity === p.identity)
           return (
             <PanelBox key={p.identity} popOut={!p.isLocal && !!(screen || cam)}>
@@ -135,9 +152,12 @@ function MatchStage({ canPublish }: { canPublish: boolean }) {
           <MediaDeviceMenu kind="videoinput" title="Choose camera" />
           {screenOk ? (
             <TrackToggle source={Track.Source.ScreenShare} initialState={false}>Share game screen</TrackToggle>
+          ) : native ? (
+            <NativeScreenShare roomName={roomName} compact />
           ) : (
             <span className="text-xs text-white/60">
-              Phones and tablets can&apos;t share their screen from a browser: point your camera at your game or board.
+              A phone or tablet browser can&apos;t share its screen: point your camera at your game, or use the MAJH app
+              (<a href="/help#majh-app" className="underline">how</a>) to share it.
             </span>
           )}
         </div>

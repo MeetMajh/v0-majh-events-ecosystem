@@ -80,6 +80,8 @@ import { recorderMimeType, uploadVideo } from "@/lib/media/upload-video"
 import { usePhoneCamera } from "@/lib/streaming/use-phone-camera"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { PhoneGameStream } from "@/components/mobile/phone-game-stream"
+import { NativeScreenShare } from "@/components/mobile/native-screen-share"
+import { nativeScreen } from "@/lib/native-screen"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -147,6 +149,9 @@ function MajhStudioContent() {
   const [micId, setMicId] = useState<string | null>(null)
   const [facing, setFacing] = useState<"front" | "back">("front")
   const [screenShareOk, setScreenShareOk] = useState(true)
+  // inside the MAJH app (iPhone, iPad, Android) the whole screen can be shared natively
+  const [nativeApp, setNativeApp] = useState(false)
+  useEffect(() => { setNativeApp(!!nativeScreen()) }, [])
   // a phone as a camera: scan a code, the phone's camera shows up as "Phone camera" (/api/studio/phone)
   const phone = usePhoneCamera()
   const isPhoneTrack = (t: MediaStreamTrack) => t === phone.phoneTrack || t === phone.phoneAudio
@@ -996,7 +1001,17 @@ function MajhStudioContent() {
                     </div>
                   )}
                 </div>
-                {!screenShareOk && (
+                {!screenShareOk && nativeApp && (
+                  <div className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                    <p className="text-sm font-medium">Share this phone&apos;s screen</p>
+                    {isLive && session?.livekit_room_name ? (
+                      <div className="mt-2"><NativeScreenShare roomName={session.livekit_room_name} /></div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">Go live first, then share your screen: your game appears on your stream and in its recording.</p>
+                    )}
+                  </div>
+                )}
+                {!screenShareOk && !nativeApp && (
                   <div className="mt-4 rounded-lg border p-3">
                     <button type="button" className="flex w-full items-center justify-between text-left" onClick={() => setShowGameStream((v) => !v)}>
                       <span>

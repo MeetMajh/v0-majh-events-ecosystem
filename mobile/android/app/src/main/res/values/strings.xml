@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MAJH EVENTS</string>
+    <string name="title_activity_main">MAJH EVENTS</string>
+    <string name="package_name">com.majhevents.app</string>
+    <string name="custom_url_scheme">com.majhevents.app</string>
+</resources>
