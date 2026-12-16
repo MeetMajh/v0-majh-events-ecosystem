@@ -39,7 +39,7 @@ export function RoomClient({ roomId }: { roomId: string }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const [confirmBlock, setConfirmBlock] = useState(false)
+  const [blockTarget, setBlockTarget] = useState<string | null>(null)
   const [, tick] = useState(0)
   const chatEnd = useRef<HTMLDivElement>(null)
 
@@ -142,7 +142,13 @@ export function RoomClient({ roomId }: { roomId: string }) {
   if (!room) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
 
   const me = room.players.find((p) => p.user_id === room.me)
-  const opp = room.players.find((p) => p.user_id !== room.me)
+  const others = room.players.filter((p) => p.user_id !== room.me)
+  const opp = others[0]
+  const pod = (room.max_players ?? 2) > 2 || room.players.length > 2
+  const maxPlayers = room.max_players ?? 2
+  const isHost = me?.seat === 1
+  const allReady = room.players.length >= 2 && room.players.every((p) => p.ready)
+  const nameList = (ps: typeof others) => ps.map((p) => p.display_name).join(", ")
   const seat1 = room.players.find((p) => p.seat === 1)
   const secondsLeft = room.ready_deadline ? Math.max(0, Math.ceil((Date.parse(room.ready_deadline) - Date.now()) / 1000)) : 0
   const ended = ["completed", "disputed", "ended", "cancelled"].includes(room.status)
@@ -151,6 +157,9 @@ export function RoomClient({ roomId }: { roomId: string }) {
     && !!room.ended_at && Date.now() - Date.parse(room.ended_at) < 3 * 3600_000
   const chatOpen = !ended || lounge
   const oppHere = !!opp && !opp.left && here.has(opp.user_id)
+  const othersIn = others.filter((p) => !p.left)
+  const othersHere = othersIn.filter((p) => here.has(p.user_id))
+  const rematchOffers = others.filter((p) => p.rematch && !p.left)
   const names = (id: string | null) => (id === null ? "MAJH" : room.players.find((p) => p.user_id === id)?.display_name ?? "Player")
 
   async function copyOpp() {
@@ -205,8 +214,8 @@ export function RoomClient({ roomId }: { roomId: string }) {
           ))}
         </div>
 
-        {room.kind === "friend" && room.status === "ready_check" && room.players.length < 2 && room.invite_code && (
-          <FriendInvite code={room.invite_code} gameName={room.game.name} />
+        {room.kind === "friend" && room.status === "ready_check" && room.players.length < maxPlayers && room.invite_code && (
+          <FriendInvite code={room.invite_code} gameName={room.game.name} seatsLeft={maxPlayers - room.players.length} />
         )}
 
         {room.kind === "friend" && (room.status === "ready_check" || room.status === "playing" || lounge) && (
@@ -235,15 +244,24 @@ export function RoomClient({ roomId }: { roomId: string }) {
           <div className="space-y-3 rounded-lg border border-primary/50 p-5">
             <p className="text-lg font-semibold">
               {room.players.length < 2
-                ? "Waiting for your friend to open the link…"
-                : me?.ready
-                  ? `Waiting for ${opp?.display_name ?? "your friend"} to press Ready…`
-                  : "Turn your camera on, point it at your play area, then press Ready."}
+                ? pod ? "Waiting for your friends to open the link…" : "Waiting for your friend to open the link…"
+                : !me?.ready
+                  ? "Turn your camera on, point it at your play area, then press Ready."
+                  : !allReady
+                    ? `Waiting for ${nameList(others.filter((p) => !p.ready))} to press Ready…`
+                    : isHost
+                      ? `Everyone here is ready (${room.players.length} of ${maxPlayers}). Start now, or wait for more players.`
+                      : `Everyone here is ready. Waiting for the host to start, or for more players.`}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button size="lg" onClick={() => act("room_ready", { p_room: roomId })} disabled={busy || me?.ready}>
                 {me?.ready ? "You're ready" : "Ready"}
               </Button>
+              {isHost && allReady && room.players.length < maxPlayers && (
+                <Button size="lg" variant="secondary" onClick={() => act("room_start", { p_room: roomId })} disabled={busy}>
+                  Start with {room.players.length} players
+                </Button>
+              )}
               <Button variant="outline" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
                 Close room
               </Button>
@@ -275,7 +293,11 @@ export function RoomClient({ roomId }: { roomId: string }) {
             {room.game.handle_help && <p className="text-xs text-muted-foreground">{room.game.handle_help}</p>}
             </>}
             {room.kind !== "tournament" && <div className="space-y-2">
-              <p className="text-sm font-medium">{me?.reported ? `You reported: ${me.report}. Waiting for your opponent.` : "When you're done, report the result:"}</p>
+              <p className="text-sm font-medium">
+                {me?.reported
+                  ? `You reported: ${me.report}. Waiting for ${pod ? "the others" : "your opponent"}.`
+                  : pod ? "When the game is over, report your own result (one winner; everyone else reports a loss):" : "When you're done, report the result:"}
+              </p>
               <div className="flex flex-wrap gap-2">
                 {(["win", "loss", "draw"] as const).map((r) => (
                   <Button key={r} variant={me?.report === r ? "default" : "outline"} onClick={() => act("room_report", { p_room: roomId, p_result: r })} disabled={busy}>
@@ -307,35 +329,36 @@ export function RoomClient({ roomId }: { roomId: string }) {
                         ? "This room was closed before the match started."
                     : "This match ended without a result."}
             </p>
-            {opp?.rematch && !me?.rematch && room.started_at && !room.rematch_room_id && (
-              <p className="text-sm">{opp.display_name} wants a rematch.</p>
+            {rematchOffers.length > 0 && !me?.rematch && room.started_at && !room.rematch_room_id && (
+              <p className="text-sm">{nameList(rematchOffers)} {rematchOffers.length > 1 ? "want" : "wants"} a rematch.</p>
             )}
-            {opp && room.started_at && !room.rematch_room_id && (
+            {others.length > 0 && room.started_at && !room.rematch_room_id && (
               <p className="text-sm text-muted-foreground">
-                {opp.left
-                  ? `${opp.display_name} has left the room.`
-                  : oppHere
-                    ? `${opp.display_name} is still here${lounge ? ": keep talking, rematch, or leave when you're done." : "."}`
-                    : `${opp.display_name} isn't looking at this room right now.`}
-                {me?.rematch && !opp.left && " Your rematch offer is waiting for them."}
+                {othersIn.length === 0
+                  ? `${nameList(others)} ${others.length > 1 ? "have" : "has"} left the room.`
+                  : othersHere.length > 0
+                    ? `${nameList(othersHere)} ${othersHere.length > 1 ? "are" : "is"} still here${lounge ? ": keep talking, rematch, or leave when you're done." : "."}`
+                    : `${nameList(othersIn)} ${othersIn.length > 1 ? "aren't" : "isn't"} looking at this room right now.`}
+                {pod && othersIn.length > 0 && othersIn.length < others.length && ` (${nameList(others.filter((p) => p.left))} left; a rematch is for everyone still here.)`}
+                {me?.rematch && othersIn.length > 0 && " Your rematch offer is waiting for them."}
               </p>
             )}
             <div className="flex flex-wrap gap-2">
               {room.started_at && !room.rematch_room_id && (
                 <Button
-                  variant={opp?.rematch ? "default" : "outline"}
+                  variant={rematchOffers.length > 0 ? "default" : "outline"}
                   onClick={() => act("room_rematch", { p_room: roomId })}
-                  disabled={busy || me?.rematch || opp?.left || me?.left}
+                  disabled={busy || me?.rematch || othersIn.length === 0 || me?.left}
                 >
-                  {me?.rematch ? "Rematch offered: waiting…" : opp?.rematch ? "Accept rematch" : "Rematch"}
+                  {me?.rematch ? "Rematch offered: waiting…" : rematchOffers.length > 0 ? "Accept rematch" : "Rematch"}
                 </Button>
               )}
               {room.kind === "friend" ? (
-                <Button asChild variant={opp?.rematch ? "outline" : "default"}>
+                <Button asChild variant={rematchOffers.length > 0 ? "outline" : "default"}>
                   <Link href="/play/friend">New friends room</Link>
                 </Button>
               ) : (
-                <Button asChild variant={opp?.rematch ? "outline" : "default"}>
+                <Button asChild variant={rematchOffers.length > 0 ? "outline" : "default"}>
                   <Link href={`/play/${room.game.slug}`}>Queue again</Link>
                 </Button>
               )}
@@ -359,19 +382,19 @@ export function RoomClient({ roomId }: { roomId: string }) {
               <LogOut className="mr-1 h-4 w-4" /> Leave room (ends chat and video for you)
             </Button>
           )}
-          {opp &&
-            (confirmBlock ? (
-              <span className="flex flex-wrap items-center gap-2 text-sm">
-                Block {opp.display_name} and report to moderators?
+          {others.map((o) =>
+            blockTarget === o.user_id ? (
+              <span key={o.user_id} className="flex flex-wrap items-center gap-2 text-sm">
+                Block {o.display_name} and report to moderators?
                 {(["harassment", "hate_speech", "spam", "other"] as const).map((reason) => (
                   <Button
                     key={reason}
                     size="sm"
                     variant="outline"
                     onClick={async () => {
-                      await act("player_block", { p_user: opp.user_id, p_report_reason: reason, p_message: null, p_room: roomId })
-                      setConfirmBlock(false)
-                      setNote(`${opp.display_name} is blocked and reported. You won't be matched again.`)
+                      await act("player_block", { p_user: o.user_id, p_report_reason: reason, p_message: null, p_room: roomId })
+                      setBlockTarget(null)
+                      setNote(`${o.display_name} is blocked and reported. You won't be matched again.`)
                     }}
                   >
                     {reason.replace("_", " ")}
@@ -381,17 +404,18 @@ export function RoomClient({ roomId }: { roomId: string }) {
                   size="sm"
                   variant="ghost"
                   onClick={async () => {
-                    await act("player_block", { p_user: opp.user_id, p_report_reason: null, p_message: null, p_room: roomId })
-                    setConfirmBlock(false)
-                    setNote(`${opp.display_name} is blocked. You won't be matched again.`)
+                    await act("player_block", { p_user: o.user_id, p_report_reason: null, p_message: null, p_room: roomId })
+                    setBlockTarget(null)
+                    setNote(`${o.display_name} is blocked. You won't be matched again.`)
                   }}
                 >
                   Just block
                 </Button>
+                <Button size="sm" variant="ghost" onClick={() => setBlockTarget(null)}>Cancel</Button>
               </span>
             ) : (
-              <Button variant="ghost" size="sm" onClick={() => setConfirmBlock(true)}>
-                <ShieldBan className="mr-1 h-4 w-4" /> Block or report
+              <Button key={o.user_id} variant="ghost" size="sm" onClick={() => setBlockTarget(o.user_id)}>
+                <ShieldBan className="mr-1 h-4 w-4" /> Block or report{others.length > 1 ? ` ${o.display_name}` : ""}
                 <Flag className="ml-1 h-3.5 w-3.5" />
               </Button>
             ))}
@@ -413,7 +437,7 @@ export function RoomClient({ roomId }: { roomId: string }) {
           <Input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={chatOpen ? "Message your opponent" : "This room is closed"}
+            placeholder={chatOpen ? (pod ? "Message the table" : "Message your opponent") : "This room is closed"}
             maxLength={500}
             disabled={!chatOpen}
           />

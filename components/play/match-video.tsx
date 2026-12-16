@@ -116,11 +116,12 @@ function MatchStage({ canPublish, roomName }: { canPublish: boolean; roomName: s
   const people = participants
     .filter((p) => p.permissions?.canPublish !== false && !p.identity.includes("#"))
     .sort((a, b) => (a.isLocal === b.isLocal ? a.identity.localeCompare(b.identity) : a.isLocal ? -1 : 1))
-    .slice(0, 2)
+    .slice(0, 4)
 
   return (
     <div>
-      <div className={`grid gap-1 p-1 ${people.length > 1 ? "sm:grid-cols-2" : ""}`}>
+      {/* 1v1: side by side; a pod of 3-4: two by two (also on phones, so everyone stays on one screen) */}
+      <div className={`grid gap-1 p-1 ${people.length > 2 ? "grid-cols-2" : people.length > 1 ? "sm:grid-cols-2" : ""}`}>
         {people.map((p) => {
           const screen = screens.find((t) => t.participant.identity === p.identity)
             ?? screens.find((t) => baseIdentity(t.participant.identity) === p.identity)

@@ -6,7 +6,7 @@ import { reasonText } from "@/lib/play/types"
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Join a friend's room" }
 
-type Invite = { ok: boolean; reason?: string; host_name?: string; host_avatar?: string | null; game?: string | null; state?: string; room_id?: string | null }
+type Invite = { ok: boolean; reason?: string; host_name?: string; host_avatar?: string | null; game?: string | null; state?: string; room_id?: string | null; players_in?: number; max_players?: number }
 
 /* /play/join/<code>: a friend's invite (migration 175). Shows who invited you and to what, then joins with one click. */
 export default async function JoinFriendRoom(props: { params: Promise<{ code: string }> }) {
@@ -38,7 +38,8 @@ export default async function JoinFriendRoom(props: { params: Promise<{ code: st
       <div className="space-y-2">
         <h1 className="text-3xl font-bold">{inv.host_name} invited you to play{inv.game ? ` ${inv.game}` : ""}</h1>
         <p className="text-muted-foreground">
-          A private friends room on MAJH: you both turn on your cameras, play, chat and report the result here. Casual and unranked.
+          A private friends room on MAJH{inv.max_players && inv.max_players > 2 ? ` for up to ${inv.max_players} players (${inv.players_in ?? 1} in so far)` : ""}:
+          everyone turns on their camera, plays, chats and reports the result here. Casual and unranked.
         </p>
       </div>
       <FriendRoomJoin code={code} signedIn={!!user} roomId={inv.state === "yours" ? inv.room_id ?? null : null} />

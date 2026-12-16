@@ -52,6 +52,8 @@ export type MatchRoom = {
   format_key: string
   /** friend rooms (migration 175): the invite code, shown to the two players */
   invite_code?: string | null
+  /** friends rooms: 2, 3 or 4 seats (migration 186) */
+  max_players?: number
   format_label: string | null
   ready_deadline: string | null
   /** tournament rooms: when the no-show rule awards the match (D-038) */
@@ -119,7 +121,17 @@ export function reasonText(reason?: string | null, extra?: { handle_label?: stri
     case "not_found":
       return "That invite link doesn't exist. Check it was copied in full."
     case "full":
-      return "Someone has already joined this room."
+      return "This room is already full."
+    case "not_host":
+      return "Only the player who made the room can start it early."
+    case "need_two":
+      return "At least two players are needed to start."
+    case "not_all_ready":
+      return "Everyone in the room has to press Ready first."
+    case "you_left":
+      return "You left this room, so you can't start a rematch from it."
+    case "bad_size":
+      return "A friends room is for 2, 3 or 4 players."
     case "expired":
       return "This invite has expired (links last 24 hours). Ask your friend for a new one."
     case "closed":

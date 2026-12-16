@@ -17,6 +17,7 @@ export function FriendRoomCreate({ games }: { games: { id: string; name: string 
   const router = useRouter()
   const [game, setGame] = useState(games[0]?.id ?? "")
   const [format, setFormat] = useState("")
+  const [size, setSize] = useState("2")
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ text: string; room?: string; birthday?: boolean } | null>(null)
   const [dob, setDob] = useState("")
@@ -24,7 +25,7 @@ export function FriendRoomCreate({ games }: { games: { id: string; name: string 
   async function create() {
     setBusy(true)
     setError(null)
-    const { data, error: e } = await supabase.rpc("friend_room_create", { p_game: game, p_format: format.trim() || null })
+    const { data, error: e } = await supabase.rpc("friend_room_create", { p_game: game, p_format: format.trim() || null, p_players: Number(size) })
     const r = data as { ok: boolean; reason?: string; room_id?: string } | null
     if (e || !r?.ok) {
       setError({
@@ -61,6 +62,18 @@ export function FriendRoomCreate({ games }: { games: { id: string; name: string 
       <div className="space-y-1">
         <Label htmlFor="format">Format (optional)</Label>
         <Input id="format" value={format} onChange={(e) => setFormat(e.target.value)} maxLength={40} placeholder="e.g. Commander, Standard, Pauper" />
+      </div>
+      <div className="space-y-1">
+        <Label>Players</Label>
+        <Select value={size} onValueChange={setSize}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="2">2 players (1v1)</SelectItem>
+            <SelectItem value="3">3 players</SelectItem>
+            <SelectItem value="4">4 players (e.g. a Commander pod)</SelectItem>
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">Everyone joins with the same link. You can start early once everyone who came is ready.</p>
       </div>
       <Button size="lg" onClick={create} disabled={!game || busy}>
         {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Video className="mr-2 h-4 w-4" />}

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
 /* The invite link for a friends room (migration 175): copy it or send it with the phone's share sheet. */
-export function FriendInvite({ code, gameName }: { code: string; gameName: string }) {
+export function FriendInvite({ code, gameName, seatsLeft = 1 }: { code: string; gameName: string; seatsLeft?: number }) {
   const [url, setUrl] = useState(`/play/join/${code}`)
   const [copied, setCopied] = useState(false)
   const [canShare, setCanShare] = useState(false)
@@ -24,7 +24,7 @@ export function FriendInvite({ code, gameName }: { code: string; gameName: strin
 
   return (
     <div className="space-y-3 rounded-lg border border-dashed border-primary/60 bg-primary/5 p-5">
-      <p className="font-semibold">Send this link to your friend</p>
+      <p className="font-semibold">{seatsLeft > 1 ? `Send this link to your friends (${seatsLeft} seats left)` : "Send this link to your friend"}</p>
       <div className="flex flex-wrap gap-2">
         <Input readOnly value={url} className="min-w-0 flex-1 font-mono text-sm" onFocus={(e) => e.currentTarget.select()} />
         <Button variant="outline" onClick={copy}>
@@ -42,7 +42,8 @@ export function FriendInvite({ code, gameName }: { code: string; gameName: strin
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        One friend can join with this link. It works for 24 hours; this page updates the moment they arrive.
+        {seatsLeft > 1 ? `Up to ${seatsLeft} more players can join with this link.` : "One more player can join with this link."} It works
+        for 24 hours; this page updates the moment someone arrives.
       </p>
     </div>
   )

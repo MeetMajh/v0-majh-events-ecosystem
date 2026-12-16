@@ -188,6 +188,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   admits the players of any match room; tournament staff still watch hidden), ready check waits for the friend,
   leaving before it starts closes it, the sweep closes rooms whose invite expired, a rematch stays a friend room.
   `room_invites` has no policies: only these functions touch it.
+- **Pods of 3-4 (migration 186):** `match_rooms.max_players` (2-4, picked on `/play/friend`). The link seats players until full;
+  the game starts when full and all ready, or the host (seat 1) presses Start (`room_start`, 2+ all ready). Each player
+  reports their own result (`core.room_settle`: one win + rest loss = winner, all draw = draw, else disputed); in a pod,
+  leaving mid-game counts as a loss and play goes on. Rematch takes everyone still in the room (seats rotate).
+  `my_spar_history` counts a pod once. Match video is 2x2 for pods.
+- **After the result (migration 185):** the room stays together (chat; video in friends rooms) until each player leaves,
+  up to 3 h; leaving is announced; "Here now / Away / Left" is Realtime presence on `presence:match-room:<id>`; a rematch
+  needs the others still in the room. The companion follows a rematch once (path-driven; the old every-render follow looped).
+- Match video: `<StartAudio>` unlocks phone sound; Rotate/Mirror per panel change only your own view (localStorage).
 
 ## Tournaments: referee, round gate, staff, reviews (migrations 142-148, D-038/D-039/D-040)
 
