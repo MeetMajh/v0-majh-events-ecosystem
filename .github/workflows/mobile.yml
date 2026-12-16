@@ -106,7 +106,7 @@ jobs:
       - name: No upload key yet
         if: env.HAS_KEY != 'true'
         working-directory: ${{ github.workspace }}
-        run: echo "No upload key in the repo secrets yet: see mobile/README.md (Google Play upload key)."
+        run: echo "No upload key in the repo secrets yet - see mobile/README.md, Google Play upload key."
 
   ios:
     # LiveKit's Swift SDK needs Swift tools 6.2 (Xcode 26)
