@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
 import { useDropzone } from "react-dropzone"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -32,7 +32,13 @@ export default function MediaUploadPage() {
   const [files, setFiles] = useState<UploadFile[]>([])
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
-  const [category, setCategory] = useState("highlight")
+  // what the video is: decides where it's listed (replays and broadcasts on /live/vods, clips on /clips)
+  const [kind, setKind] = useState<"vod" | "full_match" | "clip" | "highlight" | "tutorial" | "video">("clip")
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("type")
+    if (t && ["vod", "full_match", "clip", "highlight", "tutorial", "video"].includes(t)) setKind(t as typeof kind)
+  }, [])
+  const category = kind === "full_match" ? "tournament" : kind === "vod" ? "stream" : kind
   const [visibility, setVisibility] = useState("public")
   const [isUploading, setIsUploading] = useState(false)
   const [scheduledDate, setScheduledDate] = useState("")
@@ -83,14 +89,11 @@ export default function MediaUploadPage() {
       if (uploadFile.file.type.startsWith("video/")) {
         // Videos: straight to Mux, then "processing" until Mux has made it playable
         const scheduledAt = scheduledDate && scheduledTime ? new Date(`${scheduledDate}T${scheduledTime}`).toISOString() : null
-        const typeFor: Record<string, "highlight" | "tutorial" | "full_match" | "clip" | "video"> = {
-          highlight: "highlight", tutorial: "tutorial", tournament: "full_match", funny: "clip", other: "video",
-        }
         const r = await uploadVideo(uploadFile.file, {
           title: title || uploadFile.file.name,
           description,
           category,
-          media_type: typeFor[category] ?? "video",
+          media_type: kind,
           visibility: visibility as "public" | "unlisted" | "private",
           scheduled_live_at: scheduledAt,
         }, (pct) => setFiles(prev => {
@@ -343,19 +346,23 @@ export default function MediaUploadPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="category">Category</Label>
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select category" />
+                <Label htmlFor="kind">What is it?</Label>
+                <Select value={kind} onValueChange={(v) => setKind(v as typeof kind)}>
+                  <SelectTrigger id="kind">
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="highlight">Highlight</SelectItem>
-                    <SelectItem value="tournament">Tournament</SelectItem>
+                    <SelectItem value="vod">VOD: a full stream or session recording</SelectItem>
+                    <SelectItem value="full_match">Tournament broadcast or full match</SelectItem>
+                    <SelectItem value="clip">Clip: a short moment</SelectItem>
+                    <SelectItem value="highlight">Highlight reel</SelectItem>
                     <SelectItem value="tutorial">Tutorial</SelectItem>
-                    <SelectItem value="funny">Funny Moment</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
+                    <SelectItem value="video">Other video</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">
+                  VODs and broadcasts are listed under Replays (/live/vods); clips and highlights in the Clips feed (/clips).
+                </p>
               </div>
 
               <div className="space-y-2">

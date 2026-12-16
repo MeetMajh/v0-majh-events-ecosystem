@@ -40,6 +40,7 @@ import {
 import { createMedia } from "@/lib/media-actions"
 import { extractVideoId, generateThumbnailUrl, type MediaType, type SourceType } from "@/lib/media-utils"
 import { createClient } from "@/lib/supabase/client"
+import { uploadVideo } from "@/lib/media/upload-video"
 import Image from "next/image"
 
 interface MediaUploadFormProps {
@@ -48,6 +49,9 @@ interface MediaUploadFormProps {
   defaultGameId?: string
   defaultTournamentId?: string
   defaultMatchId?: string
+  /** what the dialog starts on (VOD, clip...) and how it starts (paste a link or upload a file) */
+  defaultMediaType?: MediaType
+  defaultMethod?: "url" | "upload"
 }
 
 interface Game {
@@ -61,6 +65,8 @@ export function MediaUploadForm({
   defaultGameId,
   defaultTournamentId,
   defaultMatchId,
+  defaultMediaType,
+  defaultMethod,
 }: MediaUploadFormProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -69,11 +75,11 @@ export function MediaUploadForm({
   const [success, setSuccess] = useState(false)
   
   // Form state
-  const [uploadMethod, setUploadMethod] = useState<"url" | "upload">("url")
+  const [uploadMethod, setUploadMethod] = useState<"url" | "upload">(defaultMethod ?? "url")
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [videoUrl, setVideoUrl] = useState("")
-  const [mediaType, setMediaType] = useState<MediaType>("clip")
+  const [mediaType, setMediaType] = useState<MediaType>(defaultMediaType ?? "clip")
   const [gameId, setGameId] = useState(defaultGameId || "")
   const [tournamentId] = useState(defaultTournamentId || "")
   const [matchId] = useState(defaultMatchId || "")
@@ -135,57 +141,25 @@ export function MediaUploadForm({
       let finalVideoUrl = videoUrl
       let storagePath: string | undefined
       
-      // Handle file upload - directly to Supabase Storage from client
+      // A video file goes straight to Mux (any size); its page shows "processing" until Mux is done
       if (uploadMethod === "upload" && file) {
-        setUploadProgress(10)
-        
-        const supabase = createClient()
-        const { data: { user } } = await supabase.auth.getUser()
-        
-        if (!user) {
-          setError("Must be logged in to upload")
-          setLoading(false)
-          return
-        }
-        
-        // Generate unique file path
-        const fileExt = file.name.split(".").pop()?.toLowerCase() || "mp4"
-        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`
-        const filePath = `${user.id}/${fileName}`
-        
-        setUploadProgress(20)
-        
-        // Upload directly to Supabase Storage (bypasses Next.js body limit)
-        const { error: uploadError } = await supabase.storage
-          .from("player-media")
-          .upload(filePath, file, {
-            cacheControl: "3600",
-            upsert: false,
-          })
-        
-        if (uploadError) {
-          console.error("[v0] Storage upload error:", uploadError)
-          if (uploadError.message.includes("not found") || uploadError.message.includes("Bucket")) {
-            setError("Storage not configured. Please contact support.")
-          } else {
-            setError(`Upload failed: ${uploadError.message}`)
-          }
-          setLoading(false)
-          return
-        }
-        
-        setUploadProgress(40)
-        
-        // Get public URL
-        const { data: urlData } = supabase.storage
-          .from("player-media")
-          .getPublicUrl(filePath)
-        
-        finalVideoUrl = urlData.publicUrl
-        storagePath = filePath
-        setUploadProgress(50)
+        const r = await uploadVideo(file, {
+          title,
+          description: description || undefined,
+          media_type: mediaType as "clip" | "highlight" | "vod" | "full_match" | "tutorial" | "video",
+          visibility,
+          game_id: gameId || null,
+        }, (pct) => setUploadProgress(Math.max(5, Math.round(pct * 0.95))))
+        setUploadProgress(100)
+        setSuccess(true)
+        setTimeout(() => {
+          setOpen(false)
+          onSuccess?.(r.mediaId)
+          router.push(r.mediaUrl)
+        }, 1200)
+        return
       }
-      
+
       setUploadProgress(70)
       
       const result = await createMedia({
@@ -230,7 +204,7 @@ export function MediaUploadForm({
     setTitle("")
     setDescription("")
     setVideoUrl("")
-    setMediaType("clip")
+    setMediaType(defaultMediaType ?? "clip")
     setGameId(defaultGameId || "")
     setVisibility("public")
     setError(null)
@@ -405,7 +379,7 @@ export function MediaUploadForm({
                         <Upload className="mb-4 h-12 w-12 text-muted-foreground" />
                         <p className="font-medium">Drop your video here or click to browse</p>
                         <p className="text-sm text-muted-foreground mt-1">
-                          MP4, WebM, MOV up to 100MB
+                          MP4, WebM, MOV up to 5 GB
                         </p>
                       </label>
                     )}

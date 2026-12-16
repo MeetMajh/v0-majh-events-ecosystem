@@ -95,7 +95,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { label: "Profile", href: "/dashboard/profile", icon: User },
   { label: "MAJH Studio", href: "/dashboard/studio", icon: Tv },
   { label: "Go Live (OBS)", href: "/dashboard/stream", icon: Radio },
-  { label: "My Recordings", href: "/dashboard/recordings", icon: Video },
+  { label: "VODs and clips", href: "/dashboard/media/library", icon: Video },
   { label: "Points & Rewards", href: "/dashboard/rewards", icon: Gift },
   { label: "My Orders", href: "/dashboard/orders", icon: UtensilsCrossed },
   { label: "Esports", href: "/esports", icon: Gamepad2 },

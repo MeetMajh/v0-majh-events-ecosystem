@@ -123,6 +123,9 @@ export default function VODsPage() {
                 {filteredVODs.length} {filteredVODs.length === 1 ? 'recording' : 'recordings'} available
               </p>
             </div>
+            <Link href="/dashboard/media/library" className="ml-auto rounded-lg border border-primary/50 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/10">
+              Add a VOD
+            </Link>
           </div>
 
           {/* Search and Filter */}
