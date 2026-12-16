@@ -54,6 +54,60 @@ jobs:
           path: mobile/android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
+  android-release:
+    # A signed app bundle (AAB) for Google Play, made only when the founder's upload key is in the repo's secrets.
+    # Download the artifact "majh-android-release" and upload it in Play Console (Testing > Internal testing).
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    if: github.event_name != 'pull_request'
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+        if: env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v5
+        if: env.HAS_KEY == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        if: env.HAS_KEY == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - if: env.HAS_KEY == 'true'
+        run: npm ci && npx cap sync android
+      - name: Build signed release bundle
+        if: env.HAS_KEY == 'true'
+        working-directory: mobile/android
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          MAJH_VERSION_CODE: ${{ github.run_number }}
+          MAJH_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          export ANDROID_UPLOAD_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          echo "$ANDROID_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$ANDROID_UPLOAD_KEYSTORE_FILE"
+          ./gradlew --no-daemon bundleRelease
+          rm -f "$ANDROID_UPLOAD_KEYSTORE_FILE"
+      - uses: actions/upload-artifact@v5
+        if: env.HAS_KEY == 'true'
+        with:
+          name: majh-android-release
+          path: mobile/android/app/build/outputs/bundle/release/*.aab
+          retention-days: 30
+      - name: No upload key yet
+        if: env.HAS_KEY != 'true'
+        working-directory: ${{ github.workspace }}
+        run: echo "No upload key in the repo secrets yet: see mobile/README.md (Google Play upload key)."
+
   ios:
     # LiveKit's Swift SDK needs Swift tools 6.2 (Xcode 26)
     runs-on: macos-26

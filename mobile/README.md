@@ -39,8 +39,17 @@ npx cap open ios
 - **Apple Developer Program** (USD 99/year) in MAJH's name; then in Xcode set the team on the App and
   BroadcastExtension targets, and register the app group `group.com.majhevents.app` and bundle ids
   `com.majhevents.app` and `com.majhevents.app.broadcast`.
-- **Google Play Console** (USD 25 once); create the upload key and keep it outside the repo (GitHub secrets for CI
-  signing, never committed).
+- **Google Play Console** (USD 25 once), then the **upload key** (MAJH's own; never committed):
+  1. On a computer with Java (or Android Studio's `jbr/bin`):
+     `keytool -genkeypair -v -keystore majh-upload.jks -alias majh-upload -keyalg RSA -keysize 2048 -validity 10000`
+     (it asks for a password and a name; keep the file and the password somewhere safe, e.g. a password manager).
+  2. `base64 -i majh-upload.jks | pbcopy` (Mac) or `base64 -w0 majh-upload.jks` (Linux) and add GitHub repository
+     secrets (Settings > Secrets and variables > Actions): `ANDROID_UPLOAD_KEYSTORE_BASE64` (that text),
+     `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS` (`majh-upload`), `ANDROID_UPLOAD_KEY_PASSWORD`
+     (same password unless a different one was given for the key).
+  3. Run the `mobile` workflow (Actions > mobile > Run workflow). The artifact `majh-android-release` is the signed
+     `.aab` to upload in Play Console (Test and release > Testing > Internal testing). Play App Signing keeps the app
+     signing key; the package `com.majhevents.app` is registered with the first upload.
 - **Push**: Firebase project for Android (`google-services.json`) and an APNs key for iOS, added by the founder.
 - Store listings: screenshots, description, privacy answers (camera, microphone, screen recording only when the
   player starts it), age rating 13+ (the queue's rule).

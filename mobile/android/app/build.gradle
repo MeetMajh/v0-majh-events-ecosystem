@@ -7,8 +7,9 @@ android {
         applicationId "com.majhevents.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI sets these from the build number (every Play upload needs a higher versionCode)
+        versionCode((System.getenv("MAJH_VERSION_CODE") ?: "1") as int)
+        versionName(System.getenv("MAJH_VERSION_NAME") ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +17,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    /*
+      Upload key for Google Play. It is MAJH's own key, created by the founder and kept out of the repo: CI receives it
+      through GitHub secrets (ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS,
+      ANDROID_UPLOAD_KEY_PASSWORD) and writes the keystore to a temporary file. Google Play re-signs with the app signing
+      key it holds (Play App Signing). Without the secrets, release builds are simply unsigned.
+    */
+    signingConfigs {
+        upload {
+            def ks = System.getenv("ANDROID_UPLOAD_KEYSTORE_FILE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("ANDROID_UPLOAD_KEYSTORE_FILE")) signingConfig signingConfigs.upload
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
