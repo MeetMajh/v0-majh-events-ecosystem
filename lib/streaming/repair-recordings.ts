@@ -155,5 +155,21 @@ export async function settleStuckUploads(): Promise<{ settled: string[]; waiting
     }
     want.delete(id)
   }
+  // not an asset yet: did the upload itself finish? (a browser upload that never completed times out at Mux)
+  if (want.size) {
+    const uploads = await withTimeout(mux.video.uploads.list({ limit: 100 }))
+    for (const u of uploads.data ?? []) {
+      const pt = u.new_asset_settings?.passthrough
+      const id = pt?.startsWith(MEDIA_PASSTHROUGH) ? pt.slice(MEDIA_PASSTHROUGH.length) : null
+      if (!id || !want.has(id)) continue
+      if (u.status === "timed_out" || u.status === "cancelled" || u.status === "errored") {
+        await markMediaFailed(id, u.status === "errored"
+          ? "The upload failed at Mux. Upload the file again."
+          : "The upload didn't finish (the page was closed or the connection dropped before the whole file was sent). Upload it again.")
+        settled.push(id)
+        want.delete(id)
+      }
+    }
+  }
   return { settled, waiting: [...want] }
 }
