@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { checkStreamSources } from "@/lib/streaming/source-check"
-import { fillMissingVideoLengths, repairStudioRecordings, stopOrphanRecordings } from "@/lib/streaming/repair-recordings"
+import { fillMissingVideoLengths, repairStudioRecordings, settleStuckUploads, stopOrphanRecordings } from "@/lib/streaming/repair-recordings"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -19,7 +19,8 @@ export async function GET(request: Request) {
     const recordings = await repairStudioRecordings().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }))
     const orphans = await stopOrphanRecordings().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }))
     const lengths = await fillMissingVideoLengths().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }))
-    return NextResponse.json({ ...sources, recordings, orphans, lengths })
+    const uploads = await settleStuckUploads().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }))
+    return NextResponse.json({ ...sources, recordings, orphans, lengths, uploads })
   } catch (err) {
     console.error("[stream-sources-check]", err)
     return NextResponse.json({ error: "Check failed" }, { status: 500 })

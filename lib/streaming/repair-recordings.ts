@@ -1,7 +1,7 @@
 import "server-only"
 import { createAdminClient } from "@/lib/supabase/server"
 import { deleteMuxLiveStream, mux } from "@/lib/mux"
-import { publishStreamReplay } from "@/lib/media/library"
+import { MEDIA_PASSTHROUGH, markMediaFailed, markMediaReady, publishStreamReplay } from "@/lib/media/library"
 import { EgressClient } from "livekit-server-sdk"
 
 const withTimeout = <T,>(p: Promise<T>, ms = 8000) =>
@@ -128,4 +128,32 @@ export async function fillMissingVideoLengths(limit = 25): Promise<{ filled: str
     }
   }
   return { filled, skipped }
+}
+
+/*
+  Uploads stuck at "processing": the video reached Mux but its "asset ready" webhook never came. Every Mux asset MAJH makes
+  carries passthrough "media:<player_media id>", so the newest assets are matched to waiting rows and marked ready (or
+  failed). Rows waiting under 10 minutes are left to the webhook.
+*/
+export async function settleStuckUploads(): Promise<{ settled: string[]; waiting: string[] }> {
+  const admin = createAdminClient()
+  const cutoff = new Date(Date.now() - 10 * 60_000).toISOString()
+  const { data: rows } = await admin.from("player_media").select("id").eq("moderation_status", "processing").lt("created_at", cutoff).limit(50)
+  if (!rows?.length) return { settled: [], waiting: [] }
+  const want = new Set(rows.map((r) => r.id as string))
+  const settled: string[] = []
+  const page = await withTimeout(mux.video.assets.list({ limit: 100 }))
+  for (const a of page.data ?? []) {
+    const id = a.passthrough?.startsWith(MEDIA_PASSTHROUGH) ? a.passthrough.slice(MEDIA_PASSTHROUGH.length) : null
+    if (!id || !want.has(id)) continue
+    if (a.status === "ready") {
+      const pb = a.playback_ids?.find((p) => p.policy === "public")?.id ?? a.playback_ids?.[0]?.id
+      if (pb && (await markMediaReady(id, pb, a.duration ?? null, a.id))) settled.push(id)
+    } else if (a.status === "errored") {
+      await markMediaFailed(id, a.errors?.messages?.join("; ") || "Mux could not process this video.")
+      settled.push(id)
+    }
+    want.delete(id)
+  }
+  return { settled, waiting: [...want] }
 }

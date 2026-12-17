@@ -173,7 +173,7 @@ export default async function VideoStoragePage(props: { searchParams: Promise<{ 
             </CardContent>
           </Card>
           <p className="text-xs text-muted-foreground">
-            Estimates use Mux&apos;s list rates ({usd(r.rates.usd_per_min)} per stored minute a month; {Math.round(r.rates.infrequent_discount * 100)}% off after 30
+            Estimates use Mux&apos;s list rates (${Number(r.rates.usd_per_min).toFixed(4)} per stored minute a month; {Math.round(r.rates.infrequent_discount * 100)}% off after 30
             days without a play, {Math.round(r.rates.cold_discount * 100)}% off after 90). Plays are counted from 17 December 2026.
           </p>
         </>
