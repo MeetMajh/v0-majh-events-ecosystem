@@ -147,7 +147,9 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   the database sweep (pg_cron, every minute) ends a studio stream silent for 3 minutes and drops stale viewers.
 - **Recording studio streams (migration 136):** on go-live `/api/studio/session` calls `startStudioRecording`
   (`lib/streaming/recording.ts`): only while `feature_running('tstream_egress')`, a one-off Mux live stream plus
-  LiveKit room-composite egress to it; `recording_status` starting -> recording -> processing -> ready (or failed/off,
+  LiveKit web egress of our own page `/overlay/studio/stream/<session>?key=` (key = HMAC of the session with the LiveKit
+  secret, `lib/streaming/recorder-key.ts`; the token route gives it a hidden watch-only pass; room-composite egress failed
+  with "Start signal not received" and is no longer used); admins inspect with `/api/studio/streaming-check?room=` / `?egress=`; `recording_status` starting -> recording -> processing -> ready (or failed/off,
   with `recording_note`). The Mux webhook matches `stream_sessions.mux_stream_id`, stores `mux_vod_playback_id`
   and deletes the one-off Mux stream; `/watch/<id>` then plays the replay. Recording never blocks going live.
 - **Admin-added sources are checked, not trusted:** `/api/cron/stream-sources-check` (every 10 min,

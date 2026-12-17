@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
         const startResult = await startStreamSession(sessionId)
         if ((startResult as { error?: string })?.error) return NextResponse.json(startResult)
         // Record it (LiveKit egress -> Mux) when the switchboard runs recording. Never blocks going live.
-        const recording = await startStudioRecording(sessionId)
+        const recording = await startStudioRecording(sessionId, new URL(request.url).origin)
         return NextResponse.json({ ...startResult, recording })
 
       case "heartbeat": {

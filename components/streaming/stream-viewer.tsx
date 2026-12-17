@@ -17,7 +17,9 @@ import { AlertTriangle, CircleDot, Volume2, VolumeX } from "lucide-react"
 
 type Status = "connecting" | "playing" | "waiting" | "reconnecting" | "error"
 
-export function StreamViewer({ sessionId }: { sessionId: string }) {
+export function StreamViewer({ sessionId, recorderKey }: { sessionId: string; recorderKey?: string }) {
+  // recorder: the page LiveKit records (web egress). Sound on, no buttons, no captions.
+  const recorder = !!recorderKey
   const screenRef = useRef<HTMLVideoElement>(null)
   const cameraRef = useRef<HTMLVideoElement>(null)
   const audioBox = useRef<HTMLDivElement>(null)
@@ -28,7 +30,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
   const [hasCamera, setHasCamera] = useState(false)
   const [soundOn, setSoundOn] = useState(false)
   const [isOwner, setIsOwner] = useState(false)
-  const soundOnRef = useRef(false)
+  const soundOnRef = useRef(!!recorderKey)
 
   useEffect(() => {
     let cancelled = false
@@ -83,7 +85,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
         const res = await fetch("/api/studio/token", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId, role: "viewer" }),
+          body: JSON.stringify({ sessionId, role: "viewer", recorderKey }),
         })
         const body = await res.json().catch(() => ({}))
         if (!res.ok || !body.token || !body.wsUrl) throw new Error(body.error || "Could not open the stream")
@@ -114,7 +116,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
       roomRef.current = null
       if (room.state !== ConnectionState.Disconnected) void room.disconnect()
     }
-  }, [sessionId])
+  }, [sessionId, recorderKey])
 
   const cameraIsMain = hasCamera && !hasScreen
 
@@ -142,7 +144,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
       />
       <div ref={audioBox} className="hidden" />
 
-      {status === "playing" &&
+      {status === "playing" && !recorder &&
         (isOwner ? (
           <div className="absolute bottom-4 left-4 z-20 flex items-center gap-2 rounded-md bg-black/70 px-3 py-1.5 text-xs text-white">
             <VolumeX className="h-4 w-4" />
@@ -168,7 +170,7 @@ export function StreamViewer({ sessionId }: { sessionId: string }) {
           </Button>
         ))}
 
-      {status !== "playing" && (
+      {status !== "playing" && !recorder && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-center text-white">
           {status === "error" ? (
             <div className="px-6">

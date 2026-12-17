@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { randomUUID } from "crypto"
-import { createClient } from "@/lib/supabase/server"
+import { AccessToken } from "livekit-server-sdk"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { isRecorderKey } from "@/lib/streaming/recorder-key"
 import { generateLiveKitToken } from "@/lib/majh-studio-actions"
 import { featureRunning, notRunningMessage } from "@/lib/switches"
 
@@ -19,7 +21,7 @@ import { featureRunning, notRunningMessage } from "@/lib/switches"
 type Role = "publisher" | "viewer"
 
 export async function POST(request: NextRequest) {
-  let body: { sessionId?: string; role?: Role }
+  let body: { sessionId?: string; role?: Role; recorderKey?: string }
   try {
     body = await request.json()
   } catch {
@@ -29,6 +31,20 @@ export async function POST(request: NextRequest) {
   const role: Role = body.role === "publisher" ? "publisher" : "viewer"
   if (!sessionId) {
     return NextResponse.json({ error: "sessionId is required" }, { status: 400 })
+  }
+
+  // LiveKit's recorder (web egress of /overlay/studio/stream/<id>): hidden, watch-only, this one stream only
+  if (body.recorderKey) {
+    if (!isRecorderKey(sessionId, body.recorderKey)) return NextResponse.json({ error: "Not allowed" }, { status: 403 })
+    const { data: s } = await createAdminClient()
+      .from("stream_sessions").select("livekit_room_name, status").eq("id", sessionId).maybeSingle()
+    if (!s?.livekit_room_name || s.status !== "live") return NextResponse.json({ error: "This stream is not live" }, { status: 409 })
+    const wsUrl = (process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").trim()
+    const at = new AccessToken((process.env.LIVEKIT_API_KEY ?? "").trim(), (process.env.LIVEKIT_API_SECRET ?? "").trim(), {
+      identity: `recorder:${sessionId.slice(0, 8)}:${randomUUID().slice(0, 6)}`, name: "Recorder", ttl: "12h",
+    })
+    at.addGrant({ room: s.livekit_room_name, roomJoin: true, canPublish: false, canPublishData: false, canSubscribe: true, hidden: true, recorder: true })
+    return NextResponse.json({ token: await at.toJwt(), wsUrl, roomName: s.livekit_room_name, isOwner: false, recorder: true })
   }
 
   const supabase = await createClient()

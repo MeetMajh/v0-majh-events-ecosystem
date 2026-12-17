@@ -3,14 +3,17 @@ import { EgressClient, EncodingOptionsPreset, StreamOutput, StreamProtocol } fro
 import { createAdminClient } from "@/lib/supabase/server"
 import { createMuxLiveStream } from "@/lib/mux"
 import { featureRunning, notRunningMessage } from "@/lib/switches"
+import { recorderKey } from "@/lib/streaming/recorder-key"
 
 /*
   Recording studio streams (migration 136).
 
   When a studio session goes live:
     1. a Mux live stream is created for it (its own, one-off),
-    2. LiveKit's room-composite egress renders the room (screen + camera + sound) and pushes it to
-       that Mux stream over RTMPS,
+    2. LiveKit's web egress opens our own recording page, /overlay/studio/stream/<session>?key=<recorder key>
+       (the stream as viewers see it: screen, camera in the corner, sound), and pushes it to that Mux stream.
+       (Room-composite egress used LiveKit's template page, which failed with "Start signal not received" when
+       the room had no video yet at go-live, e.g. a phone; our page needs no start signal. Fixed 2026-12-16.)
     3. Mux records it; when the stream ends the Mux webhook stores the recording's playback ID on the
        session (mux_vod_playback_id, recording_status 'ready') and deletes the one-off Mux stream.
 
@@ -34,7 +37,7 @@ async function note(sessionId: string, fields: Record<string, unknown>) {
     .eq("id", sessionId)
 }
 
-export async function startStudioRecording(sessionId: string): Promise<{ recording: boolean; reason?: string }> {
+export async function startStudioRecording(sessionId: string, origin: string): Promise<{ recording: boolean; reason?: string }> {
   const admin = createAdminClient()
   const { data: session } = await admin
     .from("stream_sessions")
@@ -62,9 +65,10 @@ export async function startStudioRecording(sessionId: string): Promise<{ recordi
       protocol: StreamProtocol.RTMP,
       urls: [`${mux.rtmpUrl}/${mux.streamKey}`],
     })
-    const egress = await egressClient().startRoomCompositeEgress(session.livekit_room_name, output, {
-      layout: "speaker",
+    const page = `${origin}/overlay/studio/stream/${sessionId}?key=${recorderKey(sessionId)}`
+    const egress = await egressClient().startWebEgress(page, output, {
       encodingOptions: EncodingOptionsPreset.H264_1080P_30,
+      awaitStartSignal: false,
     })
     await note(sessionId, { livekit_egress_id: egress.egressId, recording_status: "recording" })
     return { recording: true }
