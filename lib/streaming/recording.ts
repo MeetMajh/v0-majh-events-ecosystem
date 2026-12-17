@@ -57,7 +57,16 @@ export async function startStudioRecording(sessionId: string, origin: string): P
     return { recording: false, reason }
   }
 
-  if (!waitingBefore) await note(sessionId, { recording_status: "starting", recording_note: null })
+  // one recorder per stream: claim the start atomically, so a double-tapped Go Live (or two heartbeats at once)
+  // can't start two recordings. Two orphaned recordings from one Go Live kept running for hours on 2026-12-17.
+  const { data: claimed } = await admin
+    .from("stream_sessions")
+    .update({ recording_status: "starting", ...(waitingBefore ? {} : { recording_note: null }), updated_at: new Date().toISOString() })
+    .eq("id", sessionId)
+    .is("livekit_egress_id", null)
+    .or("recording_status.is.null,recording_status.in.(waiting,failed,off)")
+    .select("id")
+  if (!claimed?.length) return { recording: true }
   let muxStreamId: string | null = null
   try {
     const mux = await createMuxLiveStream()

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { EgressClient, RoomServiceClient } from "livekit-server-sdk"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { mux } from "@/lib/mux"
-import { repairStudioRecordings } from "@/lib/streaming/repair-recordings"
+import { repairStudioRecordings, stopOrphanRecordings } from "@/lib/streaming/repair-recordings"
 
 export const dynamic = "force-dynamic"
 
@@ -16,6 +16,7 @@ export const dynamic = "force-dynamic"
     GET   ?egress=<egress id>: LiveKit's own record of a recording (status, error, what reached each output).
     GET   ?room=<LiveKit room>: who is in that room right now and what each one sends (track source, size, muted),
           e.g. to see whether a phone's screen (`<user>#screen`) is really arriving in a Studio stream.
+    POST  { action: "stop_orphans" } stops recordings no live stream or production owns (also every 10 min by cron).
     POST  { action: "repair_replays" } fills in missing replays for ended OBS streams and Studio recordings from Mux.
 
   Reports host names, key prefixes and ids only; never a secret or a stream key.
@@ -168,6 +169,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Platform admins only" }, { status: 403 })
   const body = await request.json().catch(() => ({}))
+  if (body?.action === "stop_orphans") return NextResponse.json(await stopOrphanRecordings())
   if (body?.action !== "repair_replays") return NextResponse.json({ error: "Unknown action" }, { status: 400 })
 
   const admin = createAdminClient()
