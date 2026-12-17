@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import { EgressClient, RoomServiceClient } from "livekit-server-sdk"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
-import { deleteMuxLiveStream, mux } from "@/lib/mux"
-import { publishStreamReplay } from "@/lib/media/library"
+import { mux } from "@/lib/mux"
+import { repairStudioRecordings } from "@/lib/streaming/repair-recordings"
 
 export const dynamic = "force-dynamic"
 
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic"
     GET   LiveKit (browser studio): address format, reachable, key/secret from the same project.
           Mux (OBS): API token works, webhook secret set, and every OBS stream's Mux live stream:
           does it still exist, is it idle/active, does it have a replay.
+    GET   ?egress=active: every recording/broadcast LiveKit is running right now (they count against the plan's limit).
     GET   ?egress=<egress id>: LiveKit's own record of a recording (status, error, what reached each output).
     GET   ?room=<LiveKit room>: who is in that room right now and what each one sends (track source, size, muted),
           e.g. to see whether a phone's screen (`<user>#screen`) is really arriving in a Studio stream.
@@ -128,7 +129,8 @@ export async function GET(request: Request) {
   if (egress) {
     const host = (() => { try { return new URL((process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").trim()).host } catch { return "" } })()
     try {
-      const list = await withTimeout(new EgressClient(`https://${host}`, (process.env.LIVEKIT_API_KEY ?? "").trim(), (process.env.LIVEKIT_API_SECRET ?? "").trim()).listEgress({ egressId: egress }))
+      const list = await withTimeout(new EgressClient(`https://${host}`, (process.env.LIVEKIT_API_KEY ?? "").trim(), (process.env.LIVEKIT_API_SECRET ?? "").trim())
+        .listEgress(egress === "active" ? { active: true } : { egressId: egress }))
       return NextResponse.json({
         egress: list.map((e) => ({ id: e.egressId, status: e.status, error: e.error, errorCode: e.errorCode, room: e.roomName,
           startedAt: Number(e.startedAt), endedAt: Number(e.endedAt),
@@ -208,40 +210,8 @@ export async function POST(request: Request) {
     }
   }
 
-  // Studio recordings (LiveKit egress -> a one-off Mux stream) whose "asset ready" webhook never arrived
-  const { data: studios } = await admin
-    .from("stream_sessions")
-    .select("id, mux_stream_id")
-    .eq("status", "ended")
-    .in("recording_status", ["recording", "processing", "starting"])
-    .is("mux_vod_playback_id", null)
-    .not("mux_stream_id", "is", null)
-    .limit(25)
-  for (const r of studios ?? []) {
-    try {
-      const ls = await withTimeout(mux.video.liveStreams.retrieve(r.mux_stream_id as string))
-      const assetId = ls.recent_asset_ids?.[ls.recent_asset_ids.length - 1]
-      if (!assetId) {
-        await admin.from("stream_sessions").update({ recording_status: "failed", recording_note: "Mux received no video for this recording", updated_at: new Date().toISOString() }).eq("id", r.id)
-        skipped.push({ id: r.id, reason: "studio: Mux received no video" })
-        continue
-      }
-      const asset = await withTimeout(mux.video.assets.retrieve(assetId))
-      const pb = asset.playback_ids?.find((p) => p.policy === "public")?.id ?? asset.playback_ids?.[0]?.id
-      if (asset.status !== "ready" || !pb) {
-        skipped.push({ id: r.id, reason: `studio: recording is ${asset.status}` })
-        continue
-      }
-      await admin.from("stream_sessions").update({
-        mux_asset_id: assetId, mux_vod_playback_id: pb, thumbnail_url: `https://image.mux.com/${pb}/thumbnail.jpg`,
-        recording_status: "ready", recording_note: null, updated_at: new Date().toISOString(),
-      }).eq("id", r.id)
-      await deleteMuxLiveStream(r.mux_stream_id as string).catch(() => undefined)
-      await publishStreamReplay("studio", r.id)
-      repaired.push(r.id)
-    } catch (err) {
-      skipped.push({ id: r.id, reason: `studio: ${err instanceof Error ? err.message : String(err)}` })
-    }
-  }
+  const studio = await repairStudioRecordings()
+  repaired.push(...studio.repaired)
+  skipped.push(...studio.skipped)
   return NextResponse.json({ repaired, skipped })
 }

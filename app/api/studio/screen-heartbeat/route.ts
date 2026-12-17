@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { TokenVerifier } from "livekit-server-sdk"
 import { createAdminClient } from "@/lib/supabase/server"
+import { retryWaitingRecording } from "@/lib/streaming/recording"
 
 /*
   Keeps a MAJH Studio stream live while its host plays a game with the MAJH app's screen share running.
@@ -48,5 +49,6 @@ export async function POST(request: NextRequest) {
     console.error("[studio/screen-heartbeat]", error)
     return NextResponse.json({ error: "Heartbeat failed" }, { status: 500 })
   }
+  if (alive === true) await retryWaitingRecording(session.id, new URL(request.url).origin)
   return NextResponse.json({ live: alive === true })
 }

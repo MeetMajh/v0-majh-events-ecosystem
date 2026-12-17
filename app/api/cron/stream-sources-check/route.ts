@@ -1,16 +1,22 @@
 import { NextResponse } from "next/server"
 import { requireCronAuth } from "@/lib/cron-auth"
 import { checkStreamSources } from "@/lib/streaming/source-check"
+import { repairStudioRecordings } from "@/lib/streaming/repair-recordings"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-/** Every 10 minutes (vercel.json): sets stream_sources.is_live from YouTube, Twitch and Mux. */
+/**
+ * Every 10 minutes (vercel.json): sets stream_sources.is_live from YouTube, Twitch and Mux, and files any Studio
+ * recording whose Mux webhook never arrived (so every replay reaches the media library without anyone asking).
+ */
 export async function GET(request: Request) {
   const authError = requireCronAuth(request)
   if (authError) return authError
   try {
-    return NextResponse.json(await checkStreamSources())
+    const sources = await checkStreamSources()
+    const recordings = await repairStudioRecordings().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }))
+    return NextResponse.json({ ...sources, recordings })
   } catch (err) {
     console.error("[stream-sources-check]", err)
     return NextResponse.json({ error: "Check failed" }, { status: 500 })

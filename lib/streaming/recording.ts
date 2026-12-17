@@ -1,7 +1,7 @@
 import "server-only"
 import { EgressClient, EncodingOptionsPreset, StreamOutput, StreamProtocol } from "livekit-server-sdk"
 import { createAdminClient } from "@/lib/supabase/server"
-import { createMuxLiveStream } from "@/lib/mux"
+import { createMuxLiveStream, deleteMuxLiveStream } from "@/lib/mux"
 import { featureRunning, notRunningMessage } from "@/lib/switches"
 import { recorderKey } from "@/lib/streaming/recorder-key"
 
@@ -48,6 +48,7 @@ export async function startStudioRecording(sessionId: string, origin: string): P
     return { recording: false, reason: "not live" }
   }
   if (session.livekit_egress_id) return { recording: true }
+  const waitingBefore = (await admin.from("stream_sessions").select("recording_status").eq("id", sessionId).maybeSingle()).data?.recording_status === "waiting"
 
   const running = await featureRunning("tstream_egress", { db: admin })
   if (!running.running) {
@@ -56,9 +57,11 @@ export async function startStudioRecording(sessionId: string, origin: string): P
     return { recording: false, reason }
   }
 
-  await note(sessionId, { recording_status: "starting", recording_note: null })
+  if (!waitingBefore) await note(sessionId, { recording_status: "starting", recording_note: null })
+  let muxStreamId: string | null = null
   try {
     const mux = await createMuxLiveStream()
+    muxStreamId = mux.muxStreamId
     await note(sessionId, { mux_stream_id: mux.muxStreamId, mux_playback_id: mux.playbackId ?? null })
 
     const output = new StreamOutput({
@@ -70,13 +73,23 @@ export async function startStudioRecording(sessionId: string, origin: string): P
       encodingOptions: EncodingOptionsPreset.H264_1080P_30,
       awaitStartSignal: false,
     })
-    await note(sessionId, { livekit_egress_id: egress.egressId, recording_status: "recording" })
+    await note(sessionId, {
+      livekit_egress_id: egress.egressId, recording_status: "recording",
+      recording_note: waitingBefore ? "Recording started late: the recorder was busy when you went live." : null,
+    })
     return { recording: true }
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err)
+    const raw = err instanceof Error ? err.message : String(err)
+    if (muxStreamId) await deleteMuxLiveStream(muxStreamId).catch(() => undefined)
+    // LiveKit's plan allows a fixed number of recordings at once: wait for a free one (every heartbeat retries)
+    if (/concurrent|limit/i.test(raw)) {
+      const reason = "Every recorder is busy with other streams right now. Your stream is live; recording starts by itself as soon as one is free."
+      await note(sessionId, { recording_status: "waiting", recording_note: reason, mux_stream_id: null, mux_playback_id: null })
+      return { recording: false, reason }
+    }
     console.error("[recording] could not start", sessionId, err)
-    await note(sessionId, { recording_status: "failed", recording_note: reason.slice(0, 300) })
-    return { recording: false, reason }
+    await note(sessionId, { recording_status: "failed", recording_note: raw.slice(0, 300) })
+    return { recording: false, reason: raw }
   }
 }
 
@@ -87,6 +100,10 @@ export async function stopStudioRecording(sessionId: string): Promise<void> {
     .select("livekit_egress_id, recording_status")
     .eq("id", sessionId)
     .maybeSingle()
+  if (session?.recording_status === "waiting") {
+    await note(sessionId, { recording_status: "failed", recording_note: "Not recorded: no recorder came free during the stream." })
+    return
+  }
   if (!session?.livekit_egress_id) return
   try {
     await egressClient().stopEgress(session.livekit_egress_id)
@@ -97,4 +114,13 @@ export async function stopStudioRecording(sessionId: string): Promise<void> {
   if (session.recording_status === "recording" || session.recording_status === "starting") {
     await note(sessionId, { recording_status: "processing" })
   }
+}
+
+/*
+  Called on every heartbeat of a live Studio stream (the Studio tab, or the MAJH app while it shares the phone's screen):
+  a recording that is waiting for a free recorder is tried again.
+*/
+export async function retryWaitingRecording(sessionId: string, origin: string): Promise<void> {
+  const { data } = await createAdminClient().from("stream_sessions").select("recording_status, status").eq("id", sessionId).maybeSingle()
+  if (data?.status === "live" && data.recording_status === "waiting") await startStudioRecording(sessionId, origin)
 }

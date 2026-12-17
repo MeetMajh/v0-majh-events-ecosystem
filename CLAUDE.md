@@ -149,7 +149,9 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (`lib/streaming/recording.ts`): only while `feature_running('tstream_egress')`, a one-off Mux live stream plus
   LiveKit web egress of our own page `/overlay/studio/stream/<session>?key=` (key = HMAC of the session with the LiveKit
   secret, `lib/streaming/recorder-key.ts`; the token route gives it a hidden watch-only pass; room-composite egress failed
-  with "Start signal not received" and is no longer used); admins inspect with `/api/studio/streaming-check?room=` / `?egress=`; `recording_status` starting -> recording -> processing -> ready (or failed/off,
+  with "Start signal not received" and is no longer used); admins inspect with `/api/studio/streaming-check?room=` / `?egress=`;
+  when LiveKit's concurrent-recording limit is hit the recording is `waiting` (migration 187) and every heartbeat retries it;
+  `/api/cron/stream-sources-check` files missed replays every 10 min (`repairStudioRecordings`); `recording_status` starting -> recording -> processing -> ready (or failed/off,
   with `recording_note`). The Mux webhook matches `stream_sessions.mux_stream_id`, stores `mux_vod_playback_id`
   and deletes the one-off Mux stream; `/watch/<id>` then plays the replay. Recording never blocks going live.
 - **Admin-added sources are checked, not trusted:** `/api/cron/stream-sources-check` (every 10 min,

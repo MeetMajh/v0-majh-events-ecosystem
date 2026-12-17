@@ -6,7 +6,7 @@ import {
   startStreamSession,
   endStreamSession,
 } from "@/lib/majh-studio-actions"
-import { startStudioRecording, stopStudioRecording } from "@/lib/streaming/recording"
+import { retryWaitingRecording, startStudioRecording, stopStudioRecording } from "@/lib/streaming/recording"
 
 export async function GET() {
   const result = await getMyStreamSession()
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
           console.error("[studio/session] heartbeat failed", error)
           return NextResponse.json({ error: "Heartbeat failed" }, { status: 500 })
         }
+        if (alive === true) await retryWaitingRecording(sessionId, new URL(request.url).origin)
         return NextResponse.json({ live: alive === true })
       }
 
