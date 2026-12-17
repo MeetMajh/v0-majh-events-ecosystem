@@ -63,6 +63,8 @@ export async function engageMedia(
   action: MediaAction,
   opts: { body?: string; parentId?: string; channel?: string } = {},
 ): Promise<MediaState> {
+  // a play keeps the video "recently played" for the storage report and the retention rules (migration 189)
+  if (action === "view") void createClient().rpc("media_played", { p_media: mediaId }).then(() => undefined, () => undefined)
   const { data, error } = await createClient().rpc("media_engage", {
     p_media: mediaId,
     p_action: action,

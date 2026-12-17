@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { AddByLink } from "@/components/media/add-by-link"
+import { myBusinesses } from "@/lib/business"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "VODs and clips" }
@@ -79,6 +80,10 @@ export default async function MediaLibraryPage() {
   ])
   const mine = (rows: Row[] | null) => (rows ?? []).filter((r) => isMod === true || one(r.media)?.player_id === user.id)
 
+  // owners and admins of a business (and platform admins) can open the storage report
+  const { data: platformAdmin } = await supabase.rpc("is_platform_admin")
+  const canSeeStorage = platformAdmin === true || (await myBusinesses(supabase)).some((b) => ["owner", "admin"].includes(b.role))
+
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
       <div>
@@ -88,6 +93,12 @@ export default async function MediaLibraryPage() {
           likes, comments and shares. Replays and broadcasts are listed publicly on{" "}
           <Link href="/live/vods" className="text-primary underline">Replays</Link>, clips on{" "}
           <Link href="/clips" className="text-primary underline">Clips</Link>.
+          {canSeeStorage && (
+            <>
+              {" "}What your business stores and what it costs a month:{" "}
+              <Link href="/dashboard/media/storage" className="text-primary underline">Video storage</Link>.
+            </>
+          )}
         </p>
       </div>
 

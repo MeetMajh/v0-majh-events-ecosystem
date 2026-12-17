@@ -275,6 +275,18 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (role "studio", owner only) and uses the phone's track as its camera ("Phone camera" in the Camera list), so going
   live, recording and clips are unchanged. If the phone stops, the Studio falls back to the computer's camera.
 
+## Video storage and retention (migration 189, plan: "Video retention and archive plan" doc)
+
+- Phase 2 (measure): `player_media.tenant_id` (core tenant; set on insert by `core.media_set_tenant`: tournament's business,
+  else the owner's one business, else home), `last_played_at` (bumped by `media_played`, called with every `view`),
+  `storage_tier` (hot until the archive lane exists), `pinned`. `/dashboard/media/storage` reads
+  `public.media_storage_report(business | null)` (business owners/admins their own; platform admins any or all): stored minutes x
+  `core.platform_config.mux_storage_usd_per_min`, less `mux_infrequent_discount` (30 days unplayed) / `mux_cold_discount` (90).
+  Lengths Mux never gave are filled every 10 min (`fillMissingVideoLengths`).
+- Founder decisions (2026-12-17): hot 90 days, archived 180; deletion after two notices 14 days apart; "keep archived" extends
+  180 days the first time, 90 the second, then a prompt every 90 days; "Keep forever" only from the third time. Archive bucket:
+  Cloudflare R2. Hot-minute allowances: Enterprise most, Pro League liberal, Community fixed, Club = 1.5 x Community (numbers TBD).
+
 ## Help/FAQ and phone-first use (migration 184)
 
 - **FAQ:** `public.help_articles` (topic, question, answer, order, published). Read at `/help` (search, topics, `/help#<slug>`

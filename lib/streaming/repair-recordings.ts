@@ -91,3 +91,41 @@ export async function stopOrphanRecordings(): Promise<{ stopped: string[] }> {
   }
   return { stopped }
 }
+
+/*
+  Videos on Mux whose length MAJH doesn't know yet (uploaded before lengths were saved, or the webhook missed): ask Mux
+  for each asset's duration, so the storage report (media_storage_report, migration 189) counts every stored minute.
+  The asset is found from storage_path ("mux:<asset id>") or, failing that, from the playback id in video_url.
+*/
+export async function fillMissingVideoLengths(limit = 25): Promise<{ filled: string[]; skipped: Array<{ id: string; reason: string }> }> {
+  const admin = createAdminClient()
+  const filled: string[] = []
+  const skipped: Array<{ id: string; reason: string }> = []
+  const { data: rows } = await admin
+    .from("player_media")
+    .select("id, storage_path, video_url, url")
+    .is("duration_seconds", null)
+    .or("source_type.eq.mux,storage_path.like.mux:%")
+    .neq("moderation_status", "processing")
+    .limit(limit)
+  for (const r of rows ?? []) {
+    try {
+      let assetId = typeof r.storage_path === "string" && r.storage_path.startsWith("mux:") ? r.storage_path.slice(4) : null
+      if (!assetId) {
+        const pb = /stream\.mux\.com\/([A-Za-z0-9]+)/.exec(`${r.video_url ?? ""} ${r.url ?? ""}`)?.[1]
+        if (pb) {
+          const ref = await withTimeout(mux.video.playbackIds.retrieve(pb))
+          if (ref.object?.type === "asset") assetId = ref.object.id
+        }
+      }
+      if (!assetId) { skipped.push({ id: r.id, reason: "no Mux asset on record" }); continue }
+      const asset = await withTimeout(mux.video.assets.retrieve(assetId))
+      if (asset.duration == null) { skipped.push({ id: r.id, reason: `asset is ${asset.status}` }); continue }
+      await admin.from("player_media").update({ duration_seconds: Math.round(asset.duration), storage_path: `mux:${assetId}` }).eq("id", r.id)
+      filled.push(r.id)
+    } catch (err) {
+      skipped.push({ id: r.id, reason: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  return { filled, skipped }
+}

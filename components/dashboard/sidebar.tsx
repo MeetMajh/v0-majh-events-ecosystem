@@ -199,6 +199,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "TO Requests", href: "/dashboard/admin/organizers", icon: UserCheck },
       { label: "News Articles", href: "/dashboard/admin/news", icon: Newspaper },
       { label: "Help and FAQ", href: "/dashboard/admin/help", icon: LifeBuoy },
+      { label: "Video storage", href: "/dashboard/media/storage", icon: Video },
       { label: "Menu Items", href: "/dashboard/admin/menu", icon: Package },
       { label: "Inventory", href: "/dashboard/admin/inventory", icon: Warehouse },
       { label: "Orders", href: "/dashboard/admin/orders", icon: ClipboardList },
