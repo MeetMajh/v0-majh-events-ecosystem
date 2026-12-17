@@ -91,7 +91,11 @@ export async function startVideoUpload(ownerId: string, v: NewVideo, corsOrigin:
     const upload = await mux.video.uploads.create({
       cors_origin: corsOrigin,
       timeout: 3600,
-      new_asset_settings: { playback_policies: ["public"], passthrough: `${MEDIA_PASSTHROUGH}${m.id}` },
+      // basic quality: free input, storage at the lowest rate; 1080p is the most anyone watches here
+      new_asset_settings: {
+        playback_policies: ["public"], passthrough: `${MEDIA_PASSTHROUGH}${m.id}`,
+        video_quality: "basic", max_resolution_tier: "1080p",
+      },
     })
     return { mediaId: m.id as string, uploadUrl: upload.url as string }
   } catch (e) {
@@ -145,6 +149,8 @@ export async function createLiveClip(clipperId: string, sessionId: string, title
       inputs: [{ url: `mux://assets/${active}`, start_time: start, end_time: elapsed }],
       playback_policies: ["public"],
       passthrough: `${MEDIA_PASSTHROUGH}${m.id}`,
+      video_quality: "basic",
+      max_resolution_tier: "1080p",
     })
   } catch (e) {
     await admin.from("player_media").delete().eq("id", m.id)

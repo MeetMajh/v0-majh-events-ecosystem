@@ -38,6 +38,13 @@ export async function uploadVideo(file: Blob, meta: VideoMeta, onProgress?: (per
   return { mediaId: start.mediaId, mediaUrl: start.mediaUrl }
 }
 
+/*
+  Recording size: browsers record at whatever bitrate they like (an hour came to 732 MB on 2026-12-17). These keep a
+  1080p game or camera recording sharp at about 1.1 GB per hour of VP9 at most, usually far less, and audio at 128 kbps.
+  Mux re-encodes everything and bills by the minute, so a smaller file only means a faster, cheaper upload for the person.
+*/
+export const RECORDER_OPTIONS = { videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 128_000 }
+
 /** The best recording format this browser can make (Safari records MP4, Chrome and Firefox WebM). */
 export function recorderMimeType(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined

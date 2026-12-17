@@ -151,7 +151,12 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   secret, `lib/streaming/recorder-key.ts`; the token route gives it a hidden watch-only pass; room-composite egress failed
   with "Start signal not received" and is no longer used); admins inspect with `/api/studio/streaming-check?room=` / `?egress=`;
   when LiveKit's concurrent-recording limit is hit the recording is `waiting` (migration 187) and every heartbeat retries it;
-  `/api/cron/stream-sources-check` files missed replays every 10 min (`repairStudioRecordings`); `recording_status` starting -> recording -> processing -> ready (or failed/off,
+  `/api/cron/stream-sources-check` files missed replays every 10 min (`repairStudioRecordings`);
+  **Cost guards (2026-12-17):** "Still streaming?" (`<StillThereGuard>`: no viewers, no chat, no touch for
+  `studio_idle_minutes`, then `studio_idle_grace_seconds` to answer, else the stream ends; platform defaults in
+  `core.platform_config`, a business overrides in `core.tenants.settings`, read with `studio_guard_settings()`, migration 188);
+  browser recordings capped by `RECORDER_OPTIONS` and trimmable ("Keep the first ...") before upload; every Mux asset we
+  create is `video_quality: basic`, `max_resolution_tier: 1080p` (live streams must stay plus). `recording_status` starting -> recording -> processing -> ready (or failed/off,
   with `recording_note`). The Mux webhook matches `stream_sessions.mux_stream_id`, stores `mux_vod_playback_id`
   and deletes the one-off Mux stream; `/watch/<id>` then plays the replay. Recording never blocks going live.
 - **Admin-added sources are checked, not trusted:** `/api/cron/stream-sources-check` (every 10 min,

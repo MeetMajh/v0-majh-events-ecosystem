@@ -76,7 +76,7 @@ import { cn } from "@/lib/utils"
 import type { StreamSession, StreamLayout } from "@/lib/majh-studio-actions"
 import { useStudioPublisher } from "@/lib/streaming/use-studio-publisher"
 import { cameraConstraints, canShareScreen, useMediaDevices } from "@/lib/streaming/use-media-devices"
-import { recorderMimeType, uploadVideo } from "@/lib/media/upload-video"
+import { RECORDER_OPTIONS, recorderMimeType, uploadVideo } from "@/lib/media/upload-video"
 import { usePhoneCamera } from "@/lib/streaming/use-phone-camera"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { PhoneGameStream } from "@/components/mobile/phone-game-stream"
@@ -84,6 +84,7 @@ import { NativeScreenShare } from "@/components/mobile/native-screen-share"
 import { nativeScreen, usePipMode } from "@/lib/native-screen"
 import { StudioChatFeed } from "@/components/streaming/studio-chat-feed"
 import { StreamViewer } from "@/components/streaming/stream-viewer"
+import { StillThereGuard } from "@/components/streaming/still-there-guard"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -115,6 +116,13 @@ function StudioErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   )
 }
 
+function fmtClock(total: number) {
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const sec = String(total % 60).padStart(2, "0")
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`
+}
+
 function MajhStudioContent() {
   // Refs
   const screenVideoRef = useRef<HTMLVideoElement>(null)
@@ -132,7 +140,9 @@ function MajhStudioContent() {
   const recordedChunksRef = useRef<Blob[]>([])
   const [isRecording, setIsRecording] = useState(false)
   // the last local recording: saved into the media library (or downloaded) when the creator chooses
-  const [recording, setRecording] = useState<{ blob: Blob; url: string; ext: string } | null>(null)
+  // chunks: one per second (MediaRecorder timeslice 1000), so "keep the first N seconds" is exact to a second
+  const [recording, setRecording] = useState<{ blob: Blob; url: string; ext: string; chunks: Blob[]; type: string } | null>(null)
+  const [keepSeconds, setKeepSeconds] = useState(0)
   const [saving, setSaving] = useState<number | null>(null)
   const [savedUrl, setSavedUrl] = useState<string | null>(null)
   const [clipping, setClipping] = useState(false)
@@ -402,7 +412,7 @@ function MajhStudioContent() {
     try {
       recordedChunksRef.current = []
       const mimeType = recorderMimeType()
-      const mediaRecorder = new MediaRecorder(streamToRecord, mimeType ? { mimeType } : undefined)
+      const mediaRecorder = new MediaRecorder(streamToRecord, { ...RECORDER_OPTIONS, ...(mimeType ? { mimeType } : {}) })
       
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
@@ -415,8 +425,9 @@ function MajhStudioContent() {
         const blob = new Blob(recordedChunksRef.current, { type: type.split(";")[0] })
         setRecording((old) => {
           if (old) URL.revokeObjectURL(old.url)
-          return { blob, url: URL.createObjectURL(blob), ext: type.includes("mp4") ? "mp4" : "webm" }
+          return { blob, url: URL.createObjectURL(blob), ext: type.includes("mp4") ? "mp4" : "webm", chunks: [...recordedChunksRef.current], type: type.split(";")[0] }
         })
+        setKeepSeconds(recordedChunksRef.current.length)
         setSavedUrl(null)
         toast.success("Recording stopped. Save it to your media or download it below.")
       }
@@ -438,11 +449,18 @@ function MajhStudioContent() {
     }
   }
 
+  // the recording cut to its first keepSeconds (trim the end, e.g. after falling asleep on stream)
+  const keptRecording = (): Blob => {
+    if (!recording) return new Blob()
+    if (keepSeconds >= recording.chunks.length) return recording.blob
+    return new Blob(recording.chunks.slice(0, Math.max(1, keepSeconds)), { type: recording.type })
+  }
+
   const saveRecording = async () => {
     if (!recording) return
     setSaving(0)
     try {
-      const r = await uploadVideo(recording.blob, {
+      const r = await uploadVideo(keptRecording(), {
         title: title.trim() || `Studio recording ${new Date().toLocaleDateString()}`,
         description,
         media_type: "video",
@@ -462,7 +480,8 @@ function MajhStudioContent() {
   const downloadRecording = () => {
     if (!recording) return
     const a = document.createElement("a")
-    a.href = recording.url
+    const kept = keptRecording()
+    a.href = kept === recording.blob ? recording.url : URL.createObjectURL(kept)
     a.download = `majh-recording-${Date.now()}.${recording.ext}`
     document.body.appendChild(a)
     a.click()
@@ -688,6 +707,7 @@ function MajhStudioContent() {
           <StudioViewerBadge sessionId={session.id} />
         </div>
         <StudioChatFeed sessionId={session.id} compact />
+        <StillThereGuard sessionId={session.id} onEnd={endLive} />
       </div>
     )
   }
@@ -695,6 +715,7 @@ function MajhStudioContent() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
+      {isLive && session && <StillThereGuard sessionId={session.id} onEnd={endLive} />}
       <div className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
         <div className="container mx-auto flex flex-wrap items-center justify-between gap-2 px-2 py-3 sm:px-4">
           <div className="flex items-center gap-4">
@@ -1054,8 +1075,26 @@ function MajhStudioContent() {
                 {recording && (
                   <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
                     <span className="text-sm font-medium">
-                      Your recording ({(recording.blob.size / (1024 * 1024)).toFixed(1)} MB)
+                      Your recording ({(keptRecording().size / (1024 * 1024)).toFixed(1)} MB)
                     </span>
+                    {recording.chunks.length > 10 && !savedUrl && (
+                      <div className="w-full space-y-1">
+                        <Label htmlFor="keep-seconds" className="text-xs">
+                          Keep the first {fmtClock(keepSeconds)} of {fmtClock(recording.chunks.length)}
+                          {keepSeconds < recording.chunks.length && " (the rest is cut)"}
+                        </Label>
+                        <input
+                          id="keep-seconds"
+                          type="range"
+                          min={1}
+                          max={recording.chunks.length}
+                          value={keepSeconds}
+                          onChange={(e) => setKeepSeconds(Number(e.target.value))}
+                          className="w-full accent-primary"
+                        />
+                        <p className="text-xs text-muted-foreground">Cut the end off (a long break, or you fell asleep live) before saving or downloading: only what you keep is uploaded.</p>
+                      </div>
+                    )}
                     {savedUrl ? (
                       <Link href={savedUrl} className="text-sm font-medium text-primary underline">Saved: open it</Link>
                     ) : (
