@@ -1,5 +1,6 @@
 package com.majhevents.app;
 
+import android.content.res.Configuration;
 import com.getcapacitor.BridgeActivity;
 import com.majhevents.screenbroadcast.ScreenBroadcastPlugin;
 
@@ -12,5 +13,12 @@ public class MainActivity extends BridgeActivity {
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
         if (ScreenBroadcastPlugin.getSharing()) ScreenBroadcastPlugin.floatOver(this);
+    }
+
+    // the page switches to its compact view (who's here, chat) while MAJH is the small window
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPip, newConfig);
+        ScreenBroadcastPlugin.pipChanged(inPip);
     }
 }

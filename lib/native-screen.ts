@@ -20,6 +20,7 @@ type ScreenBroadcast = {
   lastProblem?(): Promise<{ problem?: AppProblem }>
   // the raw bridge object (window.Capacitor.Plugins) returns the handle itself, not a promise: accept both
   addListener(event: "stateChange", cb: (e: { sharing: boolean; reason?: string }) => void): Promise<Listener> | Listener
+  addListener(event: "pipChange", cb: (e: { pip: boolean }) => void): Promise<Listener> | Listener
 }
 
 export function nativeScreen(): ScreenBroadcast | null {
@@ -99,11 +100,26 @@ export function useNativeScreenShare(roomName: string | null) {
 export function usePipMode() {
   const [pip, setPip] = useState(false)
   useEffect(() => {
-    if (!nativeScreen()) return
-    const check = () => setPip(window.innerWidth <= 320 && window.innerHeight <= 640)
+    const plugin = nativeScreen()
+    if (!plugin) return
+    let told = false
+    let sub: Listener | null = null
+    let gone = false
+    // app 12+: Android says exactly when MAJH becomes the small window
+    try {
+      Promise.resolve(plugin.addListener("pipChange", (e) => { told = true; setPip(!!e?.pip) }))
+        .then((l) => { if (gone) void l?.remove?.(); else sub = l })
+        .catch(() => undefined)
+    } catch { /* older app */ }
+    // older apps: guess from the window size (a picture-in-picture window is small in both directions)
+    const check = () => { if (!told) setPip(window.innerWidth <= 340 && window.innerHeight <= 640) }
     check()
     window.addEventListener("resize", check)
-    return () => window.removeEventListener("resize", check)
+    return () => {
+      gone = true
+      window.removeEventListener("resize", check)
+      try { void sub?.remove?.() } catch { /* already gone */ }
+    }
   }, [])
   return pip
 }

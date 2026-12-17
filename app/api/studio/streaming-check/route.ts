@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server"
 import { RoomServiceClient } from "livekit-server-sdk"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
-import { mux } from "@/lib/mux"
+import { deleteMuxLiveStream, mux } from "@/lib/mux"
+import { publishStreamReplay } from "@/lib/media/library"
 
 export const dynamic = "force-dynamic"
 
@@ -11,7 +12,9 @@ export const dynamic = "force-dynamic"
     GET   LiveKit (browser studio): address format, reachable, key/secret from the same project.
           Mux (OBS): API token works, webhook secret set, and every OBS stream's Mux live stream:
           does it still exist, is it idle/active, does it have a replay.
-    POST  { action: "repair_replays" } fills in missing replays for ended OBS streams from Mux.
+    GET   ?room=<LiveKit room>: who is in that room right now and what each one sends (track source, size, muted),
+          e.g. to see whether a phone's screen (`<user>#screen`) is really arriving in a Studio stream.
+    POST  { action: "repair_replays" } fills in missing replays for ended OBS streams and Studio recordings from Mux.
 
   Reports host names, key prefixes and ids only; never a secret or a stream key.
 */
@@ -116,8 +119,30 @@ async function checkMux() {
   return { ok: problems.length === 0, token_works: tokenWorks, webhook_secret_set: webhookSecret, streams, problems }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Platform admins only" }, { status: 403 })
+  const room = new URL(request.url).searchParams.get("room")
+  if (room) {
+    const host = (() => { try { return new URL((process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").trim()).host } catch { return "" } })()
+    const key = (process.env.LIVEKIT_API_KEY ?? "").trim()
+    const secret = (process.env.LIVEKIT_API_SECRET ?? "").trim()
+    if (!host || !key || !secret) return NextResponse.json({ error: "LiveKit is not configured" }, { status: 503 })
+    try {
+      const people = await withTimeout(new RoomServiceClient(`https://${host}`, key, secret).listParticipants(room))
+      return NextResponse.json({
+        room,
+        participants: people.map((p) => ({
+          identity: p.identity,
+          joinedAt: Number(p.joinedAt),
+          canPublish: p.permission?.canPublish ?? null,
+          hidden: p.permission?.hidden ?? null,
+          tracks: p.tracks.map((t) => ({ source: t.source, type: t.type, muted: t.muted, width: t.width, height: t.height, simulcast: t.simulcast, mime: t.mimeType })),
+        })),
+      })
+    } catch (err) {
+      return NextResponse.json({ room, error: err instanceof Error ? err.message : String(err) }, { status: 502 })
+    }
+  }
   const [livekit, muxStatus] = await Promise.all([checkLiveKit(), checkMux()])
   return NextResponse.json({ ok: livekit.ok && muxStatus.ok, livekit, mux: muxStatus })
 }
@@ -164,6 +189,42 @@ export async function POST(request: Request) {
       repaired.push(r.id)
     } catch (err) {
       skipped.push({ id: r.id, reason: err instanceof Error ? err.message : String(err) })
+    }
+  }
+
+  // Studio recordings (LiveKit egress -> a one-off Mux stream) whose "asset ready" webhook never arrived
+  const { data: studios } = await admin
+    .from("stream_sessions")
+    .select("id, mux_stream_id")
+    .eq("status", "ended")
+    .in("recording_status", ["recording", "processing", "starting"])
+    .is("mux_vod_playback_id", null)
+    .not("mux_stream_id", "is", null)
+    .limit(25)
+  for (const r of studios ?? []) {
+    try {
+      const ls = await withTimeout(mux.video.liveStreams.retrieve(r.mux_stream_id as string))
+      const assetId = ls.recent_asset_ids?.[ls.recent_asset_ids.length - 1]
+      if (!assetId) {
+        await admin.from("stream_sessions").update({ recording_status: "failed", recording_note: "Mux received no video for this recording", updated_at: new Date().toISOString() }).eq("id", r.id)
+        skipped.push({ id: r.id, reason: "studio: Mux received no video" })
+        continue
+      }
+      const asset = await withTimeout(mux.video.assets.retrieve(assetId))
+      const pb = asset.playback_ids?.find((p) => p.policy === "public")?.id ?? asset.playback_ids?.[0]?.id
+      if (asset.status !== "ready" || !pb) {
+        skipped.push({ id: r.id, reason: `studio: recording is ${asset.status}` })
+        continue
+      }
+      await admin.from("stream_sessions").update({
+        mux_asset_id: assetId, mux_vod_playback_id: pb, thumbnail_url: `https://image.mux.com/${pb}/thumbnail.jpg`,
+        recording_status: "ready", recording_note: null, updated_at: new Date().toISOString(),
+      }).eq("id", r.id)
+      await deleteMuxLiveStream(r.mux_stream_id as string).catch(() => undefined)
+      await publishStreamReplay("studio", r.id)
+      repaired.push(r.id)
+    } catch (err) {
+      skipped.push({ id: r.id, reason: `studio: ${err instanceof Error ? err.message : String(err)}` })
     }
   }
   return NextResponse.json({ repaired, skipped })

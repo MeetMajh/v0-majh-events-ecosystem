@@ -17,6 +17,11 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import io.livekit.android.LiveKit
+import io.livekit.android.RoomOptions
+import io.livekit.android.room.participant.VideoTrackPublishDefaults
+import io.livekit.android.room.track.LocalVideoTrackOptions
+import io.livekit.android.room.track.VideoCaptureParameter
+import io.livekit.android.room.track.VideoEncoding
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.screencapture.ScreenCaptureParams
 import android.app.PictureInPictureParams
@@ -49,6 +54,13 @@ class ScreenBroadcastPlugin : Plugin() {
         /** true while this phone's screen is being shared; MainActivity floats MAJH over the game while it is */
         @JvmStatic @Volatile var sharing: Boolean = false
 
+        @Volatile private var current: ScreenBroadcastPlugin? = null
+
+        /** MainActivity tells the page when MAJH becomes (or stops being) the small window over another app */
+        @JvmStatic fun pipChanged(inPip: Boolean) {
+            current?.notifyListeners("pipChange", JSObject().put("pip", inPip))
+        }
+
         /** MAJH as a small window over the game (Android picture-in-picture), showing the room's compact view */
         @JvmStatic fun floatOver(activity: Activity): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
@@ -74,6 +86,7 @@ class ScreenBroadcastPlugin : Plugin() {
       of leaving Android's blank "This page couldn't load".
     */
     override fun load() {
+        current = this
         bridge.setWebViewClient(object : BridgeWebViewClient(bridge) {
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) record("load_error", request.url.toString(), error.errorCode, error.description?.toString())
@@ -144,7 +157,21 @@ class ScreenBroadcastPlugin : Plugin() {
         scope.launch {
             try {
                 leave()
-                val r = LiveKit.create(context.applicationContext)
+                // phone screens are wide and full of small text: send 1080p at a steady 30 fps, one quality layer,
+                // so every viewer (and the recording) gets the sharp picture rather than a small simulcast layer
+                val r = LiveKit.create(
+                    context.applicationContext,
+                    RoomOptions(
+                        screenShareTrackCaptureDefaults = LocalVideoTrackOptions(
+                            isScreencast = true,
+                            captureParams = VideoCaptureParameter(1920, 1080, 30),
+                        ),
+                        screenShareTrackPublishDefaults = VideoTrackPublishDefaults(
+                            videoEncoding = VideoEncoding(3_500_000, 30),
+                            simulcast = false,
+                        ),
+                    ),
+                )
                 room = r
                 r.connect(url, token)
                 r.localParticipant.setScreenShareEnabled(

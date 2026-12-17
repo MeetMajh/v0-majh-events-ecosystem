@@ -83,6 +83,7 @@ import { PhoneGameStream } from "@/components/mobile/phone-game-stream"
 import { NativeScreenShare } from "@/components/mobile/native-screen-share"
 import { nativeScreen, usePipMode } from "@/lib/native-screen"
 import { StudioChatFeed } from "@/components/streaming/studio-chat-feed"
+import { StreamViewer } from "@/components/streaming/stream-viewer"
 import { useStreamEngagement } from "@/lib/streaming/use-engagement"
 import { watchUrl } from "@/lib/streaming/kinds"
 
@@ -154,6 +155,7 @@ function MajhStudioContent() {
   const [nativeApp, setNativeApp] = useState(false)
   // the MAJH app floating over a game while live: a compact view (live, viewers, chat)
   const pip = usePipMode()
+  const [viewerPreview, setViewerPreview] = useState(false)
   useEffect(() => { setNativeApp(!!nativeScreen()) }, [])
   // a phone as a camera: scan a code, the phone's camera shows up as "Phone camera" (/api/studio/phone)
   const phone = usePhoneCamera()
@@ -1020,7 +1022,18 @@ function MajhStudioContent() {
                   <div className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-3">
                     <p className="text-sm font-medium">Share this phone&apos;s screen</p>
                     {isLive && session?.livekit_room_name ? (
-                      <div className="mt-2"><NativeScreenShare roomName={session.livekit_room_name} /></div>
+                      <div className="mt-2 space-y-2">
+                        <NativeScreenShare roomName={session.livekit_room_name} />
+                        {/* the Studio's own preview shows this phone's camera; this shows the stream as viewers get it */}
+                        <Button size="sm" variant="outline" onClick={() => setViewerPreview((v) => !v)}>
+                          {viewerPreview ? "Hide what viewers see" : "Show what viewers see"}
+                        </Button>
+                        {viewerPreview && (
+                          <div className="overflow-hidden rounded-md border">
+                            <StreamViewer sessionId={session.id} />
+                          </div>
+                        )}
+                      </div>
                     ) : (
                       <p className="text-xs text-muted-foreground">Go live first, then share your screen: your game appears on your stream and in its recording.</p>
                     )}
