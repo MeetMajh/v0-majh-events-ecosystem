@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { RoomServiceClient } from "livekit-server-sdk"
+import { EgressClient, RoomServiceClient } from "livekit-server-sdk"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { deleteMuxLiveStream, mux } from "@/lib/mux"
 import { publishStreamReplay } from "@/lib/media/library"
@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic"
     GET   LiveKit (browser studio): address format, reachable, key/secret from the same project.
           Mux (OBS): API token works, webhook secret set, and every OBS stream's Mux live stream:
           does it still exist, is it idle/active, does it have a replay.
+    GET   ?egress=<egress id>: LiveKit's own record of a recording (status, error, what reached each output).
     GET   ?room=<LiveKit room>: who is in that room right now and what each one sends (track source, size, muted),
           e.g. to see whether a phone's screen (`<user>#screen`) is really arriving in a Studio stream.
     POST  { action: "repair_replays" } fills in missing replays for ended OBS streams and Studio recordings from Mux.
@@ -121,7 +122,22 @@ async function checkMux() {
 
 export async function GET(request: Request) {
   if (!(await requireAdmin())) return NextResponse.json({ error: "Platform admins only" }, { status: 403 })
-  const room = new URL(request.url).searchParams.get("room")
+  const params = new URL(request.url).searchParams
+  const room = params.get("room")
+  const egress = params.get("egress")
+  if (egress) {
+    const host = (() => { try { return new URL((process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").trim()).host } catch { return "" } })()
+    try {
+      const list = await withTimeout(new EgressClient(`https://${host}`, (process.env.LIVEKIT_API_KEY ?? "").trim(), (process.env.LIVEKIT_API_SECRET ?? "").trim()).listEgress({ egressId: egress }))
+      return NextResponse.json({
+        egress: list.map((e) => ({ id: e.egressId, status: e.status, error: e.error, errorCode: e.errorCode, room: e.roomName,
+          startedAt: Number(e.startedAt), endedAt: Number(e.endedAt),
+          streams: e.streamResults?.map((r) => ({ status: r.status, error: r.error, duration: Number(r.duration) })) })),
+      })
+    } catch (err) {
+      return NextResponse.json({ egress, error: err instanceof Error ? err.message : String(err) }, { status: 502 })
+    }
+  }
   if (room) {
     const host = (() => { try { return new URL((process.env.NEXT_PUBLIC_LIVEKIT_URL ?? "").trim()).host } catch { return "" } })()
     const key = (process.env.LIVEKIT_API_KEY ?? "").trim()
