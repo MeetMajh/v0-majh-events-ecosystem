@@ -58,7 +58,7 @@ export default async function ScannerSelectPage() {
   // Get stats for each event
   const eventsWithStats = await Promise.all(
     (events || []).map(async (event) => {
-      const { data: stats } = await supabase.rpc("get_event_stats", { p_event_id: event.id })
+      const { data: stats } = await supabase.rpc("event_stats", { p_event: event.id })
       return { ...event, stats }
     })
   )

@@ -51,7 +51,8 @@ export async function GET(
     }
 
     // Get event stats
-    const { data: stats } = await supabase.rpc("get_event_stats", { p_event_id: eventId })
+    // the key's creator must be able to scan this event; revenue only if they run it (migration 193)
+    const { data: stats } = await supabase.rpc("event_stats", { p_event: eventId })
 
     return apiSuccess({
       ...event,

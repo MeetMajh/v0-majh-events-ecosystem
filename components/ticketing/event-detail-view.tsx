@@ -260,6 +260,9 @@ export function EventDetailView({
               Edit
             </Link>
           </Button>
+          <Button variant="outline" asChild>
+            <Link href={`/dashboard/ticketing/${event.id}/access`}>Passes and staff</Link>
+          </Button>
           {event.status === "published" && (
             <Button variant="outline" asChild>
               <Link href={`/dashboard/ticketing/${event.id}/check-in`}>

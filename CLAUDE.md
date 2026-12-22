@@ -435,3 +435,24 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   trigger and synonym edits (`guardian_skill_set`, `guardian_synonym_set`, reason required, logged), and the test sentences
   (`core.guardian_corpus`) run through the live matcher on every load. Conversation text kept `guardian_retention_days` (90), then
   only counts; under-18 messages are never stored.
+
+## Event access: the Stag's first department (migration 193)
+
+- Built on the existing ticketing tables. Pass rules are columns on `ticket_types` (`pass_kind`, `credential_role`, `zones`,
+  `valid_dates`, `reentry`, `min_age`, `waiver_required`); zones on `events.zones`. Waivers: `event_waivers` (versioned) +
+  `event_waiver_signatures` (minors need a guardian); sign with `event_waiver_sign`, publish with `event_waiver_publish`.
+- Who may scan / run: `core.can_scan_event` / `core.can_run_event` (business members, event creator, `event_staff` via `event_staff_set`).
+- **The gate is `event_scan` only** (idempotent by `client_ref`); offline: `event_gate_manifest` (sha256 of codes, never codes) +
+  `event_scan_batch`. UI: `components/ticketing/check-in-scanner.tsx` (scanner gun, camera via BarcodeDetector, ticket number;
+  offline queue in localStorage). Setup: `/dashboard/ticketing/<event>/access`. Attendees: `/dashboard/tickets` (`my_event_tickets`).
+- Numbers: `event_stats` (revenue only for runners). The old `check_in_ticket`, `scan_ticket_qr`, `transfer_ticket`,
+  `process_ticket_refund`, `refund_ticket_order`, `get_event_stats`, `get_tenant_ticketing_summary`, `ledger_ticket_sale` are
+  service-role only (they trusted the browser); API refunds go through `ticket_order_refund` (owners/admins).
+
+## Eight Guardians and the capability registry (migrations 194-195)
+
+- `core.guardians` now has the Stag (live), Badger, Owl, Octopus (hidden until their first skills are built). Every skill row has
+  `status` (live | designed), `maturity` (1 designed .. 6 commercial) and `spec` (purpose, inputs, output, authority, rules,
+  depends_on, interfaces). Designed skills are complete and switched off (`guardian_skills_designed_off`): build from the spec,
+  then flip to live. Public list: `/capabilities` (`guardian_catalog()`); admin: designed specs on `/dashboard/admin/guardians`.
+- The Lion's "What can I do here?" lists every enabled Guardian from the rows (no list in code).

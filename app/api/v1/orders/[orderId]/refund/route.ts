@@ -73,7 +73,7 @@ export async function POST(
     }
 
     // Process ledger refund
-    const { data: refundResult, error: refundError } = await supabase.rpc("refund_ticket_order", {
+    const { data: refundResult, error: refundError } = await supabase.rpc("ticket_order_refund", {
       p_order_id: orderId,
       p_refund_amount_cents: refundAmount,
       p_reason: reason || null,

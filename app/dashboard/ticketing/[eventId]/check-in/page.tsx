@@ -1,63 +1,33 @@
+import { redirect } from "next/navigation"
 import { AccessNotice } from "@/components/access-notice"
-import { createClient } from "@/lib/supabase/server"
-import { redirect, notFound } from "next/navigation"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { CheckInScanner } from "@/components/ticketing/check-in-scanner"
 
-export async function generateMetadata({ params }: { params: Promise<{ eventId: string }> }) {
-  const { eventId } = await params
-  const supabase = await createClient()
-  
-  const { data: event } = await supabase
-    .from("events")
-    .select("name")
-    .eq("id", eventId)
-    .single()
+export const dynamic = "force-dynamic"
+export const metadata = { title: "Gate | MAJH Ticketing" }
 
-  return {
-    title: event ? `Check-In: ${event.name}` : "Check-In | MAJH Ticketing",
-  }
-}
-
+/*
+  The gate for one event (migration 193). Open to the business's members and to the event's own staff (event_staff: gate,
+  volunteer, security, manager), decided by public.event_stats, which refuses anyone else.
+*/
 export default async function CheckInPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = await params
   const supabase = await createClient()
-
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect("/auth/login")
-
-  // Get user's tenant
-  const { data: membership } = await supabase
-    .from("tenant_memberships")
-    .select("tenant_id, role")
-    .eq("user_id", user.id)
-    .single()
-
-  if (!membership) {
-    return <AccessNotice title="Ticketing needs a business" reason="Ticketed events belong to a business, and your account isn't a member of one. Ask a business owner to invite you." backHref="/dashboard" />
+  if (!user) redirect(`/auth/login?next=/dashboard/ticketing/${eventId}/check-in`)
+  const { data: stats } = await supabase.rpc("event_stats", { p_event: eventId })
+  if (!(stats as { ok?: boolean } | null)?.ok) {
+    return (
+      <div className="p-6">
+        <AccessNotice title="Gate" reason="You're not on the staff for this event. The event's managers add gate staff under Passes and staff." backHref="/dashboard/ticketing" backLabel="Back to ticketing" />
+      </div>
+    )
   }
-
-  // Get event
-  const { data: event, error } = await supabase
-    .from("events")
-    .select("id, name, starts_at, status")
-    .eq("id", eventId)
-    .eq("tenant_id", membership.tenant_id)
-    .single()
-
-  if (error || !event) {
-    return <AccessNotice title="Event not found" reason="This event was deleted, or it belongs to a business you're not a member of." backHref="/dashboard/ticketing" backLabel="Back to ticketing" />
-  }
-
-  // Get event stats
-  const { data: stats } = await supabase.rpc("get_event_stats", { p_event_id: eventId })
-
+  const { data: event } = await createAdminClient().from("events").select("id, name, starts_at, status, zones").eq("id", eventId).maybeSingle()
+  if (!event) return <div className="p-6"><AccessNotice title="Event not found" reason="This event was deleted." backHref="/dashboard/ticketing" backLabel="Back to ticketing" /></div>
   return (
-    <div className="container max-w-4xl py-8">
-      <CheckInScanner
-        event={event}
-        stats={stats}
-        userId={user.id}
-      />
+    <div className="container max-w-3xl py-6">
+      <CheckInScanner event={event} stats={stats} />
     </div>
   )
 }

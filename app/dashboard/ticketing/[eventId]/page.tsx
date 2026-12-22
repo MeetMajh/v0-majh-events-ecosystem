@@ -1,6 +1,6 @@
 import { AccessNotice } from "@/components/access-notice"
 import { one } from "@/lib/supabase/one"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { activeBusiness } from "@/lib/business"
 import { redirect, notFound } from "next/navigation"
 import { EventDetailView } from "@/components/ticketing/event-detail-view"
@@ -68,7 +68,12 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
   }
 
   // Get event stats
-  const { data: stats } = await supabase.rpc("get_event_stats", { p_event_id: eventId })
+  // event_stats decides who may see the numbers; revenue and orders only for those who run the event (migration 193)
+  const { data: gate } = await supabase.rpc("event_stats", { p_event: eventId })
+  const g = gate as { ok?: boolean; revenue_cents?: number | null } | null
+  const { data: stats } = g?.ok && g.revenue_cents !== null && g.revenue_cents !== undefined
+    ? await createAdminClient().rpc("get_event_stats", { p_event_id: eventId })
+    : { data: g?.ok ? gate : null }
 
   // Get recent orders
   const { data: recentOrders } = await supabase

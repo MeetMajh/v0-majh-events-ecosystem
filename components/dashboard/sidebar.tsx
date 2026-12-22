@@ -98,6 +98,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { label: "VODs and clips", href: "/dashboard/media/library", icon: Video },
   { label: "Help and FAQ", href: "/help", icon: LifeBuoy },
   { label: "My support cases", href: "/dashboard/support", icon: LifeBuoy },
+  { label: "My tickets", href: "/dashboard/tickets", icon: Ticket },
   { label: "Points & Rewards", href: "/dashboard/rewards", icon: Gift },
   { label: "My Orders", href: "/dashboard/orders", icon: UtensilsCrossed },
   { label: "Esports", href: "/esports", icon: Gamepad2 },

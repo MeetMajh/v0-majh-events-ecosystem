@@ -38,7 +38,7 @@ type Rows = {
   deployment: { id: string; tenant_id: string; confident_score: number; weak_score: number; staff_hours: { tz: string; open: string; close: string } | null }
   skills: SkillRow[]
   synonyms: Record<string, string>
-  guardians: Record<string, { name: string; greeting: string }>
+  guardians: Record<string, { name: string; greeting: string; sort?: number }>
 }
 type Ctx = {
   admin: SupabaseClient
@@ -190,7 +190,9 @@ async function startSkill(ctx: Ctx, key: string, text: string, score?: number): 
 async function menu(ctx: Ctx, sk: SkillRow, score?: number): Promise<Reply> {
   const target = sk.key === "lion.tour" ? null : sk.target
   if (!target) {
-    const options: Option[] = ["tigress", "unicorn", "fish"].filter((g) => ctx.rows.guardians[g]).map((g) => ({
+    // every Guardian switched on for this deployment, in its own order (rows, not a list in code)
+    const order = Object.entries(ctx.rows.guardians).filter(([g]) => g !== "lion").sort((a, b) => (a[1].sort ?? 99) - (b[1].sort ?? 99)).map(([g]) => g)
+    const options: Option[] = order.filter((g) => skillByKey(ctx, `lion.meet_${g}`)).map((g) => ({
       label: ctx.rows.guardians[g].name, value: `skill:lion.meet_${g}`,
       hint: skillByKey(ctx, `lion.meet_${g}`)?.description,
     }))

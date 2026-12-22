@@ -19,7 +19,8 @@ export const metadata = { title: "Guardians" }
 */
 type Overview = {
   ok: boolean
-  skills: Array<SkillRow & { enabled: boolean; uses: number; done: number; failed: number; thumbs_up: number; thumbs_down: number; version: number }>
+  skills: Array<SkillRow & { enabled: boolean; uses: number; done: number; failed: number; thumbs_up: number; thumbs_down: number; version: number;
+    status: "live" | "designed"; maturity: number; spec: Record<string, unknown> }>
   synonyms: Array<{ term: string; canonical: string }>
   unmatched: Array<{ message: string; times: number; last_at: string }>
   outcomes: Record<string, number>
@@ -108,7 +109,7 @@ export default async function GuardiansAdminPage() {
               <tr><th className="py-1">Skill</th><th>Does</th><th>Uses</th><th>Done</th><th>Failed</th><th>👍/👎</th><th>v</th><th></th></tr>
             </thead>
             <tbody>
-              {o.skills.map((s) => (
+              {o.skills.filter((s) => s.status === "live").map((s) => (
                 <tr key={s.key} className={`border-t align-top ${s.enabled ? "" : "opacity-50"}`}>
                   <td className="py-2"><p className="font-medium">{s.title}</p><p className="text-xs text-muted-foreground">{s.key}{s.enabled ? "" : " (off)"}</p></td>
                   <td className="text-xs">{s.kind}{s.target ? `: ${s.target}` : ""}<br />{s.authority}{s.requires_sign_in ? ", signed in" : ""}</td>
@@ -118,6 +119,21 @@ export default async function GuardiansAdminPage() {
               ))}
             </tbody>
           </table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Designed skills ({o.skills.filter((s) => s.status === "designed").length})</CardTitle>
+          <CardDescription>Written up and switched off. When a partner needs one, build its functions from the spec, then switch it to live. Public list: <Link className="underline" href="/capabilities">/capabilities</Link>.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          {o.skills.filter((s) => s.status === "designed").map((s) => (
+            <details key={s.key} className="border-t pt-2">
+              <summary className="cursor-pointer"><span className="font-medium">{s.title}</span> <span className="text-xs text-muted-foreground">{s.key} · {s.kind} {s.target ?? ""} · {s.authority}</span></summary>
+              <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{JSON.stringify(s.spec, null, 2)}</pre>
+            </details>
+          ))}
         </CardContent>
       </Card>
 
