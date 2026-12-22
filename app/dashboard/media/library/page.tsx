@@ -99,6 +99,8 @@ export default async function MediaLibraryPage() {
               <Link href="/dashboard/media/storage" className="text-primary underline">Video storage</Link>.
             </>
           )}
+          {" "}How long your own videos are kept, and pins:{" "}
+          <Link href="/dashboard/media/storage?mine=1" className="text-primary underline">My video storage</Link>.
         </p>
       </div>
 

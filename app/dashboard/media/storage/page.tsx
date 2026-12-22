@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FillLengthsButton } from "@/components/media/fill-lengths-button"
+import { RetentionSection, type RetentionStatus } from "@/components/media/retention-section"
 
 export const dynamic = "force-dynamic"
 export const metadata = { title: "Video storage" }
@@ -36,7 +37,7 @@ const HEAT: Record<Heat, string> = { recent: "Played in the last 30 days", infre
 const usd = (n: number) => `$${Number(n).toFixed(2)}`
 const hours = (m: number) => (m >= 60 ? `${(m / 60).toFixed(1)} h` : `${Math.round(m)} min`)
 
-export default async function VideoStoragePage(props: { searchParams: Promise<{ business?: string }> }) {
+export default async function VideoStoragePage(props: { searchParams: Promise<{ business?: string; mine?: string }> }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login?next=/dashboard/media/storage")
@@ -45,23 +46,40 @@ export default async function VideoStoragePage(props: { searchParams: Promise<{ 
   const { data: admin } = await supabase.rpc("is_platform_admin")
   const isPlatform = admin === true
   const managed = businesses.filter((b) => isPlatform || ["owner", "admin"].includes(b.role))
-  if (!isPlatform && managed.length === 0) {
+  const { business, mine } = await props.searchParams
+
+  // your own videos (no business, or ?mine=1): the personal allowance, what happens next, pin buttons
+  if (mine === "1" || (!isPlatform && managed.length === 0)) {
+    const { data: own } = await supabase.rpc("media_retention_status", { p_business: null })
+    const s = own as RetentionStatus | null
     return (
-      <div className="p-6">
-        <AccessNotice
-          title="Video storage"
-          reason="This page shows a business's stored video and its cost, so it opens for the owners and admins of a business. Your own videos are in VODs and clips."
-          backHref="/dashboard/media/library"
-        />
+      <div className="mx-auto max-w-5xl space-y-6 p-3 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">My video storage</h1>
+            <p className="text-sm text-muted-foreground">
+              Your own recordings and uploads kept on Mux (not ones made for a business you belong to). Linked YouTube, Twitch and Kick
+              videos don&apos;t count.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {(isPlatform || managed.length > 0) && <Button asChild variant="outline"><Link href="/dashboard/media/storage">Business storage</Link></Button>}
+            <Button asChild variant="outline"><Link href="/dashboard/media/library">VODs and clips</Link></Button>
+          </div>
+        </div>
+        {s?.ok ? <RetentionSection s={s} isPlatform={isPlatform} /> : (
+          <AccessNotice title="My video storage" reason="Your storage summary isn't available right now. Try again in a minute." backHref="/dashboard/media/library" />
+        )}
       </div>
     )
   }
 
-  const { business } = await props.searchParams
   const pick = business === "all" && isPlatform ? null : managed.find((b) => b.tenantId === business)?.tenantId ?? (isPlatform ? null : managed[0].tenantId)
   const { data } = await supabase.rpc("media_storage_report", { p_business: pick })
   const r = data as Report | null
   const current = pick ? managed.find((b) => b.tenantId === pick)?.name ?? "This business" : "All businesses"
+  const { data: ret } = pick ? await supabase.rpc("media_retention_status", { p_business: pick }) : { data: null }
+  const retention = ret as RetentionStatus | null
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-3 sm:p-6">
@@ -73,7 +91,10 @@ export default async function VideoStoragePage(props: { searchParams: Promise<{ 
             lately. Linked YouTube, Twitch and Kick videos cost nothing to store.
           </p>
         </div>
-        <Button asChild variant="outline"><Link href="/dashboard/media/library">VODs and clips</Link></Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline"><Link href="/dashboard/media/storage?mine=1">My videos</Link></Button>
+          <Button asChild variant="outline"><Link href="/dashboard/media/library">VODs and clips</Link></Button>
+        </div>
       </div>
 
       {(isPlatform || managed.length > 1) && (
@@ -104,6 +125,10 @@ export default async function VideoStoragePage(props: { searchParams: Promise<{ 
                 {isPlatform && r.totals.unknown_length > 0 && <FillLengthsButton />}
               </CardContent></Card>
           </div>
+
+          {retention?.ok ? <RetentionSection s={retention} isPlatform={isPlatform} /> : !pick && (
+            <p className="text-sm text-muted-foreground">Pick a business above to see its allowance and what happens next.</p>
+          )}
 
           <Card>
             <CardHeader><CardTitle className="text-base">By when they were last played</CardTitle></CardHeader>

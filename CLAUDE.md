@@ -285,7 +285,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   Lengths Mux never gave are filled every 10 min (`fillMissingVideoLengths`).
 - Founder decisions (2026-12-17): hot 90 days, archived 180; deletion after two notices 14 days apart; "keep archived" extends
   180 days the first time, 90 the second, then a prompt every 90 days; "Keep forever" only from the third time. Archive bucket:
-  Cloudflare R2. Hot-minute allowances: Enterprise most, Pro League liberal, Community fixed, Club = 1.5 x Community (numbers TBD).
+  Cloudflare R2.
+- Phase 3 (rules, migration 190, founder 2026-12-21): rules are rows in `core.media_retention_rules` (one per plan slug, `person`
+  for people with no business, optional per-business contract rows), changed only with `retention_rule_set(plan, tenant, values,
+  reason)` by platform admins on `/dashboard/admin/media-retention`; every change is logged (`core.media_retention_rule_log`) and
+  the plan's feature line "N hours of MAJH-hosted video kept" follows. Allowances: Community 20 h, Club 30 h, Pro League 200 h,
+  Enterprise ~667 h (more by contract), personal 20 h; clips up to 120 s don't count. `media_retention_status(business | null)` =
+  allowance, used, over by, and each video's next step and date (null = your own personal videos: `/dashboard/media/storage?mine=1`).
+  `media_pin` (owner/business admin) keeps a hot video; `media_keep(media, forever)` answers a deletion prompt (archived only).
+  `archive_running` is false: nothing moves until phase 4 (R2 sweep) ships; never hardcode these numbers in pages.
 
 ## Help/FAQ and phone-first use (migration 184)
 
