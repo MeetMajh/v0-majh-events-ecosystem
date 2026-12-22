@@ -124,12 +124,17 @@ async function understand(ctx: Ctx, text: string): Promise<Reply> {
   const best = ranked[0]
   if (best && best.score >= confident_score) return startSkill(ctx, best.skill.key, text, best.score)
   if (best && best.score >= weak_score) {
+    // not sure: the closest skills, plus what the help pages say about the same words
     const top = ranked.slice(0, 3)
+    const { data } = await ctx.user.rpc("help_search", { p_q: text, p_limit: 2 })
+    const articles = (data ?? []) as Array<{ slug: string; question: string; answer: string }>
     return say(ctx, {
-      guardian: top[0].skill.guardian, kind: "options",
-      text: top.length === 1 ? `Did you mean "${top[0].skill.title}"?` : "Did you mean one of these?",
+      guardian: top[0].skill.guardian, kind: articles.length ? "articles" : "options",
+      text: articles.length ? "Here's what the help pages say, or pick what you want to do:"
+        : top.length === 1 ? `Did you mean "${top[0].skill.title}"?` : "Did you mean one of these?",
+      articles: articles.length ? articles : undefined,
       options: [...top.map((r) => ({ label: r.skill.title, value: `skill:${r.skill.key}`, hint: r.skill.description })),
-                { label: "None of these: search the help", value: "skill:lion.help" }],
+                { label: "Talk to a person", value: "skill:lion.talk_to_person" }],
     }, "proposed", null, best.score)
   }
   return helpAnswer(ctx, text)
