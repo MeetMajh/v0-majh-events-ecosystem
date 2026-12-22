@@ -293,7 +293,17 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   Enterprise ~667 h (more by contract), personal 20 h; clips up to 120 s don't count. `media_retention_status(business | null)` =
   allowance, used, over by, and each video's next step and date (null = your own personal videos: `/dashboard/media/storage?mine=1`).
   `media_pin` (owner/business admin) keeps a hot video; `media_keep(media, forever)` answers a deletion prompt (archived only).
-  `archive_running` is false: nothing moves until phase 4 (R2 sweep) ships; never hardcode these numbers in pages.
+  Never hardcode these numbers in pages.
+- Phase 4 (archive lane, migration 191): `core.media_retention_actions()` is the one answer for what is due (every business and
+  person). `/api/cron/media-archive` (hourly, `lib/media/archive.ts`) reads `media_archive_due()` and reports each step with
+  `media_archive_step()` (both service role; each step checks the row's state, so reruns are safe): hot -> archiving (Mux temporary
+  master access) -> archived (master streamed to R2 `archive/<id>.mp4` + poster `.jpg`, size checked, row switched to
+  `source_type 'r2'`, plays via `/api/media/<id>/play` (viewer's own RLS read, then a 6 h signed R2 link; `?download=1`), Mux asset
+  deleted last) -> notice_1 -> notice_2 (notifications, type `system`) -> deleted (R2 objects removed first; `media_state` says
+  `deleted_after_archive`). Failures go back to hot with `archive_note` (3 tries). Runs only while `feature_running('media_archive')`
+  (switchboard; off until the founder turns it on). R2 is signed by hand in `lib/storage/r2.ts` (SigV4, no SDK); keys only in Vercel
+  env `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`. Admins: "Check R2 keys" / "Run archive now" on the
+  storage page (`/api/admin/media-storage` actions `r2_check`, `archive_now`). Owners answer notices with Keep archived / Keep forever.
 
 ## Help/FAQ and phone-first use (migration 184)
 

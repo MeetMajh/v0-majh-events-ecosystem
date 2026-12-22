@@ -39,10 +39,17 @@
     {
       "path": "/api/discord/worker",
       "schedule": "*/9 * * * *"
+    },
+    {
+      "path": "/api/cron/media-archive",
+      "schedule": "17 * * * *"
     }
   ],
   "functions": {
     "app/api/discord/worker/route.ts": {
+      "maxDuration": 800
+    },
+    "app/api/cron/media-archive/route.ts": {
       "maxDuration": 800
     }
   }

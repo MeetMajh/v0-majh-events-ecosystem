@@ -2,6 +2,8 @@ import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { PinButton } from "@/components/media/pin-button"
+import { KeepButtons } from "@/components/media/keep-buttons"
+import { ArchiveControls } from "@/components/media/archive-controls"
 
 /*
   The allowance and "what happens next" for one business or one person (public.media_retention_status, migration 190).
@@ -20,9 +22,9 @@ export type RetentionStatus = {
   hot_minutes_used: number
   over_by_minutes: number
   videos: Array<{
-    id: string; title: string | null; media_type: string; minutes: number; tier: string; pinned: boolean; exempt: boolean
+    id: string; title: string | null; media_type: string; minutes: number; tier: string; pinned: boolean; exempt: boolean; archive_note: string | null
     last_active: string; keep_count: number; keep_forever: boolean
-    action: "archive_early" | "archive" | "notice_1" | "notice_2" | "delete" | null; action_at: string | null; forever_offered: boolean
+    action: "archive_early" | "archive" | "archiving" | "notice_1" | "notice_2" | "delete" | null; action_at: string | null; forever_offered: boolean
   }>
 }
 
@@ -30,6 +32,7 @@ const PLAN: Record<string, string> = { free: "Community", starter: "Club", pro: 
 const ACTION: Record<string, string> = {
   archive_early: "Over the allowance: moves to the archive first",
   archive: "Moves to the archive",
+  archiving: "Being copied to the archive",
   notice_1: "First deletion notice",
   notice_2: "Second deletion notice",
   delete: "Deleted unless kept",
@@ -59,13 +62,23 @@ export function RetentionSection({ s, isPlatform }: { s: RetentionStatus; isPlat
             {hrs(s.hot_minutes_used)} used of {hrs(s.rule.hot_minutes)}
             {s.over_by_minutes > 0 && <span className="text-destructive"> · over by {hrs(s.over_by_minutes)}: the oldest unpinned videos archive first</span>}
           </p>
-          {!s.archive_running && (
+          {s.archive_running ? (
+            <p className="rounded border border-dashed p-2 text-xs text-muted-foreground">
+              The archive is on: videos due move to the archive (Cloudflare R2) within the hour and keep playing from there. You get a
+              notification at each step, and two notices before anything is deleted.
+            </p>
+          ) : (
             <p className="rounded border border-dashed p-2 text-xs text-muted-foreground">
               Nothing moves yet: the archive (Cloudflare R2) isn&apos;t switched on. The dates below show what will happen once it is, and you&apos;ll
               get a notice before anything is deleted.
             </p>
           )}
-          {isPlatform && <p className="text-xs"><Link className="underline" href="/dashboard/admin/media-retention">Change the rules</Link></p>}
+          {isPlatform && (
+            <div className="space-y-2">
+              <p className="text-xs"><Link className="underline" href="/dashboard/admin/media-retention">Change the rules</Link></p>
+              <ArchiveControls running={s.archive_running} />
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -76,7 +89,7 @@ export function RetentionSection({ s, isPlatform }: { s: RetentionStatus; isPlat
         </CardHeader>
         <CardContent className="space-y-2">
           {due.length === 0 && <p className="text-sm text-muted-foreground">Nothing is due in the next 30 days.</p>}
-          {due.map((v) => <VideoRow key={v.id} v={v} />)}
+          {due.map((v) => <VideoRow key={v.id} v={v} rule={s.rule} />)}
         </CardContent>
       </Card>
 
@@ -84,14 +97,15 @@ export function RetentionSection({ s, isPlatform }: { s: RetentionStatus; isPlat
         <CardHeader><CardTitle className="text-base">Every kept video</CardTitle><CardDescription>Newest activity first.</CardDescription></CardHeader>
         <CardContent className="space-y-2">
           {s.videos.length === 0 && <p className="text-sm text-muted-foreground">No videos kept on Mux.</p>}
-          {s.videos.map((v) => <VideoRow key={v.id} v={v} />)}
+          {s.videos.map((v) => <VideoRow key={v.id} v={v} rule={s.rule} />)}
         </CardContent>
       </Card>
     </>
   )
 }
 
-function VideoRow({ v }: { v: RetentionStatus["videos"][number] }) {
+function VideoRow({ v, rule }: { v: RetentionStatus["videos"][number]; rule: RetentionStatus["rule"] }) {
+  const keepDays = v.keep_count === 0 ? rule.keep_first_days : v.keep_count === 1 ? rule.keep_second_days : rule.keep_later_days
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
       <div className="min-w-0">
@@ -99,11 +113,15 @@ function VideoRow({ v }: { v: RetentionStatus["videos"][number] }) {
         <p className="text-xs text-muted-foreground">
           {v.media_type.replace("_", " ")} · {hrs(v.minutes)} · last active {new Date(v.last_active).toLocaleDateString()}
           {v.exempt && " · short clip, doesn't count"}
-          {v.action && v.action_at && ` · ${ACTION[v.action]} ${new Date(v.action_at) <= new Date() ? "now" : `on ${new Date(v.action_at).toLocaleDateString()}`}`}
+          {v.action === "archiving" && ` · ${ACTION.archiving}`}
+          {v.action && v.action !== "archiving" && v.action_at && ` · ${ACTION[v.action]} ${new Date(v.action_at) <= new Date() ? "now" : `on ${new Date(v.action_at).toLocaleDateString()}`}`}
+          {v.keep_forever && " · kept forever"}
         </p>
+        {v.archive_note && <p className="text-xs text-amber-600">{v.archive_note}</p>}
       </div>
       <div className="flex items-center gap-2">
         {v.tier !== "hot" && <Badge variant="outline">{v.tier}</Badge>}
+        {v.tier === "archived" && !v.keep_forever && <KeepButtons mediaId={v.id} foreverOffered={v.forever_offered} keepDays={keepDays} />}
         {v.tier === "hot" && !v.exempt && <PinButton mediaId={v.id} pinned={v.pinned} />}
       </div>
     </div>

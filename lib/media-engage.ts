@@ -24,6 +24,7 @@ export const MEDIA_REASONS: Record<string, string> = {
   private: "Its owner has made this item private.",
   awaiting_review: "This item is waiting for moderator review. It becomes public once approved.",
   processing: "This video is still being processed. It will appear here in a minute or two.",
+  deleted_after_archive: "This video was archived and later deleted after its owner got two notices (MAJH's video retention rules).",
   not_available: "This item isn't available to you right now.",
   sign_in_required: "Sign in to do that.",
   comment_length: "Comments must be 1 to 1,000 characters.",
