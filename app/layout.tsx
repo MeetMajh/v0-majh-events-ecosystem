@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { ServiceWorkerRegistration } from '@/components/pwa/service-worker-registration'
 import { RealtimeProvider } from '@/components/providers/realtime-provider'
 import { AppProblemNotice } from '@/components/mobile/app-problem-notice'
+import { GuardianDock } from '@/components/guardians/guardian-dock'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] })
@@ -75,6 +76,7 @@ export default function RootLayout({
         </RealtimeProvider>
         <ServiceWorkerRegistration />
         <AppProblemNotice />
+        <GuardianDock />
         <Analytics />
       </body>
     </html>

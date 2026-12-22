@@ -414,3 +414,24 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   OAuth `/api/discord/oauth/start?mode=link|install`. Keys only in Vercel env: DISCORD_APPLICATION_ID, DISCORD_PUBLIC_KEY,
   DISCORD_BOT_TOKEN, DISCORD_CLIENT_SECRET (never in the repo).
 - **`can_manage_tournament` never returns NULL (173).** Still write `coalesce(..., false)` in new checks.
+
+## The Guardians (migration 192, founder decisions 2026-12-22)
+
+- **Deterministic, no language model.** The Lion, Tigress, Unicorn and Fish are rows: `core.guardians`, `core.guardian_skills`
+  (kind link/rpc/menu/case/help, authority, triggers, inputs, preview), `core.guardian_synonyms`, `core.guardian_deployments`
+  (key + allowed origins + business; the site is `pk_majh_site`), `core.guardian_escalation_tiers`. Never a list in code.
+- Engine: `lib/guardians/router.ts` (match: command/exact/regex/all/any, plural-s stemming, synonyms) and `lib/guardians/engine.ts`
+  (flow in progress -> answer; confident >= 80 -> skill; 20-80 -> "did you mean"; else `help_search`; else one-tap case).
+  `POST /api/guardians`. Skills run with the person's own session; `rpc` skills call `public.<target>` with `p_<input>` args and
+  return `{ok, text, actions}`; anything that isn't read/explain shows a confirmation card whose one-time token is kept server-side.
+  The service client only reads rows (`guardian_engine_rows`) and writes sessions/log (`guardian_session_*`, `guardian_log_add`).
+- UI: `<GuardianDock>` in `app/layout.tsx` (hidden on /overlay, /studio/camera, /auth and in picture-in-picture). Avatars in
+  `public/guardians/` (interim crops; KapMedia9's redraws replace them, same file names).
+- **Cases and escalation:** `guardian_case_open` -> reference `MJ-YYYY-NNNNN`; ladder staff -> moderator -> tournament coordinator ->
+  business manager -> platform owner (tiers with nobody in them are skipped; `core.guardian_sweep` every 5 min moves unclaimed cases
+  up). Member: `/dashboard/support`; staff: `/dashboard/support/desk` (`guardian_case_desk/reply/act`). Tournament judge calls
+  stay tournament tickets (`/dashboard/staff`).
+- **Learning is people deciding:** `/dashboard/admin/guardians` (platform admins): unanswered questions, per-skill uses/failures/thumbs,
+  trigger and synonym edits (`guardian_skill_set`, `guardian_synonym_set`, reason required, logged), and the test sentences
+  (`core.guardian_corpus`) run through the live matcher on every load. Conversation text kept `guardian_retention_days` (90), then
+  only counts; under-18 messages are never stored.
