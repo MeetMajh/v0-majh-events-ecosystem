@@ -2,7 +2,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { MyPlacementsReport, NewSponsorForm, type Sponsor } from "@/components/overlay/sponsor-desk"
+import { MyPlacementsReport, MyRevenueShare, NewSponsorForm, type Sponsor } from "@/components/overlay/sponsor-desk"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -37,6 +37,7 @@ export default async function SponsorsPage() {
               <p className="truncate font-medium">{s.name}</p>
               <p className="text-xs text-muted-foreground">{s.assets} assets · {s.live_placements} live on streams now</p>
             </div>
+            {s.sponsor_class === "house" && <Badge variant="secondary">House sponsor</Badge>}
             <Badge variant="outline" className="capitalize">{s.role}</Badge>
             {s.status === "suspended" && <Badge variant="destructive">Suspended</Badge>}
           </Link>
@@ -50,7 +51,9 @@ export default async function SponsorsPage() {
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Sponsors on your streams</h2>
-        <p className="text-sm text-muted-foreground">Every sponsor asset you placed on your boards or tournaments, with the same numbers the sponsor sees.</p>
+        <p className="text-sm text-muted-foreground">Every sponsor asset you placed on your boards or tournaments, with the same numbers the sponsor sees.
+          When a sponsor pays MAJH for placements on your streams, you get this share of what MAJH actually receives. It is locked into each placement when you make it.</p>
+        <MyRevenueShare />
         <MyPlacementsReport />
       </section>
     </div>

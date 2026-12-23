@@ -212,6 +212,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Video retention rules", href: "/dashboard/admin/media-retention", icon: Video },
       { label: "Guardians", href: "/dashboard/admin/guardians", icon: LifeBuoy },
       { label: "Sponsor review", href: "/dashboard/admin/sponsor-review", icon: BadgeDollarSign },
+      { label: "Revenue shares", href: "/dashboard/admin/revenue-shares", icon: BadgeDollarSign },
       { label: "Support desk", href: "/dashboard/support/desk", icon: LifeBuoy },
       { label: "Menu Items", href: "/dashboard/admin/menu", icon: Package },
       { label: "Inventory", href: "/dashboard/admin/inventory", icon: Warehouse },

@@ -17,9 +17,10 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   if (!/^[0-9a-f-]{36}$/i.test(boardId)) {
     return <div className="mx-auto max-w-2xl p-6"><AccessNotice title="Board not found" reason="That isn't a board link." backHref="/dashboard/boards" /></div>
   }
-  const [{ data }, { data: formats }] = await Promise.all([
+  const [{ data }, { data: formats }, { data: admin }] = await Promise.all([
     supabase.rpc("overlay_board_state", { p_board: boardId }),
     supabase.rpc("overlay_board_formats"),
+    supabase.rpc("is_platform_admin"),
   ])
   const board = data as BoardState | null
   if (!board?.found) {
@@ -36,7 +37,7 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   }
   return (
     <div className="mx-auto max-w-6xl p-3 sm:p-6">
-      <BoardController initial={board} formats={(formats as never[]) ?? []} origin={siteUrl()} />
+      <BoardController initial={board} formats={(formats as never[]) ?? []} origin={siteUrl()} isAdmin={admin === true} />
     </div>
   )
 }

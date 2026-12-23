@@ -510,7 +510,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   revenue on "MAJH checkout: Stripe" / "player wallets". MAJH's own stores pay no fee and book only their own sale and tax.
   Fee: `core.platform_config.store_checkout_fee_bps` (a row). Payouts: `store_payout_record` (platform admins, whole orders, never more than held).
 
-## Lower thirds and sponsor placements (migrations 203-208, founder 2026-12-22)
+## Lower thirds and sponsor placements (migrations 203-210, founder 2026-12-22/23)
 
 - **Boards:** `public.overlay_boards` (one active per tournament match / play room / studio stream; any number `standalone`),
   `overlay_board_seats` (name, avatar, value, poison, commander damage, commander/deck, colour, out), `overlay_board_helpers`,
@@ -533,5 +533,21 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   to)`, derived from events, never incremented. Click rate = clicks on MAJH pages / impressions; short-link visits are their own number;
   other platforms' viewer counts are never added to ours. Pages: `/dashboard/sponsors`, `/dashboard/sponsors/<id>`,
   `/dashboard/admin/sponsor-review`. People are found with `overlay_find_person` (exact username or e-mail only).
+- **Demo vs real (209):** `overlay_boards.environment` production | demo, set only by platform admins with a reason
+  (`overlay_board_set_environment`, logged; marking demo relabels that board's earlier events). Events carry the environment
+  of where they happened (`core.placement_environment`); `placement_report(..., p_include_demo)` leaves demo out unless asked.
+  The "Pauper Commander demo" board is the permanent demo (founder 2026-12-23). Engagement is never money: nothing in the
+  overlay tables writes `core.fin_entries`, wallets or points.
+- **House sponsors (209):** `sponsors.sponsor_class` external | house (house names its `business_tenant_id`), set by platform
+  admins (`sponsor_classify`). MAJH Events is a real house sponsor: promoting itself creates no sponsorship revenue and no share.
+- **Streamer revenue share (209-210):** kinds are rows (`core.revenue_share_kinds`: sponsor_placement, affiliate_commission);
+  policy is versioned rows (`core.revenue_share_policies`: on/off, minimum, default, effective_from, reason; never edited,
+  never backdated) via `revenue_share_policy_set`; personal rates (`core.revenue_share_overrides`, never below the minimum,
+  the minimum wins if it later rises) via `revenue_share_override_set`. `core.revenue_share_for(user, kind)` is the answer;
+  `placement_create` LOCKS it on the placement (`share_status` locked | sharing_off | house_sponsor, `share_bps`, policy and
+  override ids). Founder decision 2026-12-23: 50% minimum and default for both (sponsor placements: of sponsorship MAJH
+  receives; affiliate: of the commission MAJH receives, never the sale price). A share is payable only on money actually
+  received (step 4). Admin page `/dashboard/admin/revenue-shares` (`revenue_share_admin`, `sponsor_admin_list`); the
+  streamer sees `my_revenue_share()` on `/dashboard/sponsors`.
 - **Not built yet (steps 3-6 on the "Interactive stream overlays" board):** the clickable viewer layer, tips/affiliate/sponsor-drop
   revenue through the ledger, conversions, free predictions/polls. Paid wagers on outcomes need counsel first (cheers only until then).

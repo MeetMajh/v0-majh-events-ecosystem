@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { BoardPreview } from "@/components/overlay/board-preview"
-import { callRpc, seatColor, shortLink, useBoardState, type BoardSeat, type BoardState } from "@/lib/overlay-boards"
+import { callRpc, pct, seatColor, shortLink, useBoardState, type BoardSeat, type BoardState } from "@/lib/overlay-boards"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 
@@ -271,7 +271,12 @@ export function SponsorsCard({ kind, refId, seats, flash }: { kind: "overlay_boa
     setBusy(true)
     const r = await callRpc("placement_create", { p_asset: pick.asset, p_kind: kind, p_ref: refId, p_slot: pick.slot, p_seat: slot?.per_seat && pick.seat ? Number(pick.seat) : null })
     setBusy(false)
-    if (!r.ok) flash.err(r.error!); else { flash.ok(`On air. Short link: ${shortLink(String(r.data?.short_code))}`); setPick({ asset: "", slot: "", seat: "" }); load() }
+    if (!r.ok) { flash.err(r.error!); return }
+    const share = r.data?.share as { status?: string; bps?: number } | undefined
+    const shareText = share?.status === "house_sponsor" ? "MAJH's own promotion, so no revenue share applies."
+      : share?.status === "locked" ? `Your share of this sponsor's money is locked at ${pct(share.bps)}.` : "Revenue sharing is switched off for now."
+    flash.ok(`On air. Short link: ${shortLink(String(r.data?.short_code))}. ${shareText}`)
+    setPick({ asset: "", slot: "", seat: "" }); load()
   }
   const update = async (id: string, status: string) => {
     if (status === "ended" && !confirm("End this placement? It comes off the overlay and its short link stops sending people to the sponsor.")) return
@@ -328,7 +333,31 @@ export function SponsorsCard({ kind, refId, seats, flash }: { kind: "overlay_boa
   )
 }
 
-export function BoardController({ initial, formats, origin }: { initial: BoardState; formats: FormatRow[]; origin: string }) {
+function DemoNotice({ board, isAdmin, flash }: { board: BoardState; isAdmin: boolean; flash: ReturnType<typeof useFlash> }) {
+  const [busy, setBusy] = useState(false)
+  const demo = board.environment === "demo"
+  if (!demo && !isAdmin) return null
+  const flip = async () => {
+    const reason = prompt(demo
+      ? "Why is this board now real? Its future activity will count in sponsor reports. (At least 5 characters)"
+      : "Why is this a demo board? Its activity, past and future, will be left out of sponsor reports. (At least 5 characters)")
+    if (!reason) return
+    setBusy(true)
+    const r = await callRpc("overlay_board_set_environment", { p_board: board.id, p_environment: demo ? "production" : "demo", p_reason: reason })
+    setBusy(false)
+    if (!r.ok) flash.err(r.error!); else flash.ok(demo ? "Board marked real." : `Board marked demo. ${r.data?.events_relabelled ?? 0} earlier events relabelled as demo.`)
+  }
+  return (
+    <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm", demo && "border-amber-500/50 bg-amber-500/10")}>
+      <span>{demo
+        ? "Demo board. Everything works as normal, but its air time and clicks are kept apart from sponsor reports, and it never creates money records."
+        : "Real board: sponsor activity here counts in reports."}</span>
+      {isAdmin && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={flip}>{demo ? "Mark real" : "Mark as demo"}</Button>}
+    </div>
+  )
+}
+
+export function BoardController({ initial, formats, origin, isAdmin = false }: { initial: BoardState; formats: FormatRow[]; origin: string; isAdmin?: boolean }) {
   const { state } = useBoardState(initial.id, initial)
   const flash = useFlash()
   const [busy, setBusy] = useState(false)
@@ -362,6 +391,7 @@ export function BoardController({ initial, formats, origin }: { initial: BoardSt
         )}
       </div>
       <Flash msg={flash.msg} />
+      <DemoNotice board={board} isAdmin={isAdmin} flash={flash} />
 
       <div className="grid gap-4 lg:grid-cols-5">
         <div className="space-y-3 lg:col-span-3">

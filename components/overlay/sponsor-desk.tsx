@@ -10,18 +10,19 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Flash, useFlash } from "@/components/overlay/board-controller"
-import { callRpc, shortLink } from "@/lib/overlay-boards"
+import { callRpc, pct, shortLink } from "@/lib/overlay-boards"
 import { createClient } from "@/lib/supabase/client"
 
 /* Sponsor accounts (migration 204): report, assets with review status, invited partners, team, profile. */
 
-export type Sponsor = { id: string; name: string; slug: string; logo_url: string | null; website_url: string | null; description: string | null; status: string; role: string }
+export type Sponsor = { id: string; name: string; slug: string; logo_url: string | null; website_url: string | null; description: string | null; status: string; role: string; sponsor_class?: "external" | "house" }
 type Asset = { id: string; kind: string; name: string; image_url: string | null; headline: string | null; cta_label: string | null; destination_url: string | null;
   availability: string; review_status: string; review_note: string | null; status: string; live_placements: number; partners: { user_id: string; name: string }[] }
 type ReportRow = { id: string; short_code: string; status: string; live: boolean; slot: string; seat: number | null; context: string; asset: string; sponsor: string;
   placed_by: string; impressions: number; viewers: number; air_minutes: number; clicks: number; shortlink_clicks: number; onsite_clicks: number;
-  conversions: number; value_cents: number; ctr: number | null; starts_at: string; ends_at: string | null }
-export type Report = { ok: boolean; reason?: string; from: string; to: string;
+  conversions: number; value_cents: number; ctr: number | null; starts_at: string; ends_at: string | null;
+  share_status: "locked" | "sharing_off" | "house_sponsor" | null; share_bps: number | null; demo: boolean }
+export type Report = { ok: boolean; reason?: string; from: string; to: string; include_demo: boolean; demo_events_excluded: number; sponsor_class: string | null;
   totals: { impressions: number; air_minutes: number; clicks: number; shortlink_clicks: number; conversions: number; value_cents: number; viewers: number; ctr: number | null };
   placements: ReportRow[]; daily: { day: string; impressions: number; clicks: number; air_minutes: number }[] }
 
@@ -41,16 +42,24 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function csv(report: Report) {
-  const head = ["placement", "short_link", "where", "slot", "seat", "asset", "placed_by", "status", "air_minutes", "impressions", "viewers", "onsite_clicks", "shortlink_clicks", "ctr_percent", "conversions", "value_usd"]
+  const head = ["placement", "short_link", "where", "slot", "seat", "asset", "placed_by", "status", "air_minutes", "impressions", "viewers", "onsite_clicks", "shortlink_clicks", "ctr_percent", "conversions", "value_usd", "streamer_share", "demo"]
   const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
   const lines = report.placements.map((p) => [p.id, shortLink(p.short_code), p.context, SLOT[p.slot] ?? p.slot, p.seat ?? "", p.asset, p.placed_by, p.status,
-    p.air_minutes, p.impressions, p.viewers, p.onsite_clicks, p.shortlink_clicks, p.ctr ?? "", p.conversions, (p.value_cents / 100).toFixed(2)].map(esc).join(","))
+    p.air_minutes, p.impressions, p.viewers, p.onsite_clicks, p.shortlink_clicks, p.ctr ?? "", p.conversions, (p.value_cents / 100).toFixed(2), shareLabel(p), p.demo ? "yes" : "no"].map(esc).join(","))
   return [head.join(","), ...lines].join("\n")
 }
 
-export function ReportView({ report, title, onRange }: { report: Report | null; title: string; onRange: (from: string, to: string) => void }) {
+function shareLabel(p: Pick<ReportRow, "share_status" | "share_bps">) {
+  if (p.share_status === "house_sponsor") return "House: no share"
+  if (p.share_status === "sharing_off") return "Sharing off"
+  if (p.share_status === "locked") return `${pct(p.share_bps)} to streamer`
+  return "Not set"
+}
+
+export function ReportView({ report, title, onRange }: { report: Report | null; title: string; onRange: (from: string, to: string, includeDemo: boolean) => void }) {
   const [from, setFrom] = useState(report?.from ?? "")
   const [to, setTo] = useState(report?.to ?? "")
+  const [demo, setDemo] = useState(false)
   useEffect(() => { if (report) { setFrom(report.from); setTo(report.to) } }, [report])
   const maxDay = useMemo(() => Math.max(1, ...(report?.daily ?? []).map((d) => d.air_minutes)), [report])
   if (!report) return <p className="text-sm text-muted-foreground">Loading…</p>
@@ -69,10 +78,21 @@ export function ReportView({ report, title, onRange }: { report: Report | null; 
       <div className="flex flex-wrap items-end gap-2">
         <div><Label className="text-xs">From</Label><Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div><Label className="text-xs">To</Label><Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-        <Button type="button" variant="outline" disabled={!from || !to || from > to} onClick={() => onRange(from, to)}>Show</Button>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={demo} onChange={(e) => { setDemo(e.target.checked); onRange(from, to, e.target.checked) }} />Include demo boards</label>
+        <Button type="button" variant="outline" disabled={!from || !to || from > to} onClick={() => onRange(from, to, demo)}>Show</Button>
         <span className="flex-1" />
         <Button type="button" variant="outline" disabled={report.placements.length === 0} onClick={download}>Download CSV</Button>
       </div>
+      {report.sponsor_class === "house" && (
+        <p className="rounded-md border px-3 py-2 text-sm text-muted-foreground">
+          House sponsor: a MAJH business promoting itself. These numbers measure reach; no sponsorship money changes hands, so there is nothing to share or invoice.
+        </p>
+      )}
+      {!report.include_demo && report.demo_events_excluded > 0 && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+          {report.demo_events_excluded} events from demo boards are left out of these numbers. Tick &quot;Include demo boards&quot; to see them.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <Stat label="Minutes on air" value={t.air_minutes.toLocaleString()} hint="While an overlay showed it in OBS" />
         <Stat label="Impressions on MAJH" value={t.impressions.toLocaleString()} hint={`${t.viewers.toLocaleString()} different viewers`} />
@@ -96,11 +116,11 @@ export function ReportView({ report, title, onRange }: { report: Report | null; 
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr><th className="p-2">Where</th><th className="p-2">Asset</th><th className="p-2">Placed by</th><th className="p-2 text-right">On air (min)</th>
-              <th className="p-2 text-right">Impressions</th><th className="p-2 text-right">Clicks</th><th className="p-2 text-right">Short link</th><th className="p-2">Status</th></tr>
+              <th className="p-2 text-right">Impressions</th><th className="p-2 text-right">Clicks</th><th className="p-2 text-right">Short link</th><th className="p-2">Streamer share</th><th className="p-2">Status</th></tr>
           </thead>
           <tbody>
             {report.placements.length === 0 ? (
-              <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">No placements yet.</td></tr>
+              <tr><td colSpan={9} className="p-4 text-center text-muted-foreground">No placements yet.</td></tr>
             ) : report.placements.map((p) => (
               <tr key={p.id} className="border-t">
                 <td className="p-2"><p className="font-medium">{p.context}</p><p className="text-xs text-muted-foreground">{SLOT[p.slot] ?? p.slot}{p.seat ? ` · seat ${p.seat}` : ""}</p></td>
@@ -110,7 +130,8 @@ export function ReportView({ report, title, onRange }: { report: Report | null; 
                 <td className="p-2 text-right tabular-nums">{p.impressions}</td>
                 <td className="p-2 text-right tabular-nums">{p.onsite_clicks}{p.ctr !== null ? <span className="text-xs text-muted-foreground"> ({p.ctr}%)</span> : null}</td>
                 <td className="p-2 text-right tabular-nums">{p.shortlink_clicks}</td>
-                <td className="p-2"><Badge variant={p.live ? "default" : "secondary"}>{p.live ? "Live" : p.status === "ended" ? "Ended" : p.status === "paused" ? "Paused" : "Not live"}</Badge></td>
+                <td className="p-2 text-xs">{shareLabel(p)}</td>
+                <td className="p-2">{p.demo && <Badge variant="outline" className="mr-1">Demo</Badge>}<Badge variant={p.live ? "default" : "secondary"}>{p.live ? "Live" : p.status === "ended" ? "Ended" : p.status === "paused" ? "Paused" : "Not live"}</Badge></td>
               </tr>
             ))}
           </tbody>
@@ -192,8 +213,8 @@ export function SponsorDesk({ sponsor }: { sponsor: Sponsor }) {
   const [profile, setProfile] = useState({ name: sponsor.name, website_url: sponsor.website_url ?? "", logo_url: sponsor.logo_url ?? "", description: sponsor.description ?? "" })
   const [memberQ, setMemberQ] = useState(""); const [memberRole, setMemberRole] = useState("manager")
 
-  const loadReport = async (from?: string, to?: string) => {
-    const { data } = await createClient().rpc("placement_report", { p_sponsor: sponsor.id, p_owner: null, p_from: from ?? null, p_to: to ?? null })
+  const loadReport = async (from?: string, to?: string, includeDemo = false) => {
+    const { data } = await createClient().rpc("placement_report", { p_sponsor: sponsor.id, p_owner: null, p_from: from ?? null, p_to: to ?? null, p_include_demo: includeDemo })
     setReport(data as Report)
   }
   const loadAssets = async () => { const { data } = await createClient().rpc("sponsor_assets_list", { p_sponsor: sponsor.id }); setAssets((data as Asset[]) ?? []) }
@@ -238,7 +259,7 @@ export function SponsorDesk({ sponsor }: { sponsor: Sponsor }) {
         </TabsList>
 
         <TabsContent value="report" className="pt-3">
-          <ReportView report={report} title={sponsor.name} onRange={(f, t) => loadReport(f, t)} />
+          <ReportView report={report} title={sponsor.name} onRange={(f, t, d) => loadReport(f, t, d)} />
         </TabsContent>
 
         <TabsContent value="assets" className="space-y-3 pt-3">
@@ -355,13 +376,33 @@ export function NewSponsorForm() {
 /* The streamer's side: how the sponsors on their own streams did (placement_report by owner). */
 export function MyPlacementsReport() {
   const [report, setReport] = useState<Report | null>(null)
-  const load = async (from?: string, to?: string) => {
+  const load = async (from?: string, to?: string, includeDemo = false) => {
     const supabase = createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
-    const { data } = await supabase.rpc("placement_report", { p_sponsor: null, p_owner: user.id, p_from: from ?? null, p_to: to ?? null })
+    const { data } = await supabase.rpc("placement_report", { p_sponsor: null, p_owner: user.id, p_from: from ?? null, p_to: to ?? null, p_include_demo: includeDemo })
     setReport(data as Report)
   }
   useEffect(() => { load() }, [])
-  return <ReportView report={report} title="sponsors-on-my-streams" onRange={(f, t) => load(f, t)} />
+  return <ReportView report={report} title="sponsors-on-my-streams" onRange={(f, t, d) => load(f, t, d)} />
+}
+
+type ShareRow = { kind: string; label: string; basis: string; share: { status: "locked" | "sharing_off"; bps?: number } }
+
+/* The streamer's own share right now (my_revenue_share, migration 209). Locked into each placement when it is made. */
+export function MyRevenueShare() {
+  const [rows, setRows] = useState<ShareRow[] | null>(null)
+  useEffect(() => { createClient().rpc("my_revenue_share").then(({ data }) => setRows((data as ShareRow[]) ?? [])) }, [])
+  if (!rows) return null
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {rows.map((r) => (
+        <div key={r.kind} className="rounded-lg border p-3">
+          <p className="text-xs text-muted-foreground">{r.label}</p>
+          <p className="text-2xl font-bold">{r.share.status === "locked" ? pct(r.share.bps) : "Off"}</p>
+          <p className="text-xs text-muted-foreground">{r.share.status === "locked" ? `Your share of ${r.basis.charAt(0).toLowerCase()}${r.basis.slice(1)}.` : "MAJH has switched sharing off for this kind of revenue for now."}</p>
+        </div>
+      ))}
+    </div>
+  )
 }

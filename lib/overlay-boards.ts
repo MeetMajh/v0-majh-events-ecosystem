@@ -66,6 +66,8 @@ export type BoardState = {
   stream_session_id: string | null
   can_write: boolean
   can_sponsor: boolean
+  /** demo: a demonstration board; its engagement is kept but left out of sponsor reports (migration 209). */
+  environment: "production" | "demo"
   is_owner: boolean
   format: BoardFormat
   seats: BoardSeat[]
@@ -129,7 +131,17 @@ const REASONS: Record<string, string> = {
   owner_resumes: "Only the stream or event side can resume a placement.",
   one_scope: "Pick a sponsor or a stream owner for the report.",
   range_too_long: "Reports cover up to 400 days.",
+  bad_environment: "Pick demo or real.",
+  bad_rate: "Rates are between 0% and 100%.",
+  default_below_minimum: "The default can't be below the minimum.",
+  below_minimum: "That rate is below the platform minimum in force.",
+  no_backdating: "Policy changes start now or later, never in the past.",
+  bad_class: "Pick external or house.",
+  house_needs_business: "A house sponsor must name the MAJH business it belongs to.",
 }
+
+/** Basis points as a percentage label: 5000 -> "50%", 5250 -> "52.5%". */
+export const pct = (bps: number | null | undefined) => (bps === null || bps === undefined ? "-" : `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 1)}%`)
 
 export function reasonText(r: unknown, fallback = "That didn't work. Try again."): string {
   if (typeof r === "string" && REASONS[r]) return REASONS[r]
