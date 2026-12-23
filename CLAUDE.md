@@ -569,3 +569,16 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   hide one with `overlay_alert_hide`. Pages: `/tip/<user>` (shareable), `<TipButton>` on watch pages, `/dashboard/tips` (`my_tips()`).
 - Still to come in step 4: paid sponsor placements (streamer share credited only on money received) and sponsor-funded fixed bounties.
   Free predictions only; no paid bets on outcomes.
+
+## Tips paused, Stripe walled off from prize contests (migrations 212-213, founder 2026-12-23, Stripe account review)
+
+- Stripe's US list PROHIBITS games of skill (video, card, board game tournaments) with a monetary or material prize and entry fees
+  promising a prize of value; tips on a content platform are RESTRICTED (prior approval). Wallets are funded only through Stripe.
+- **Tips** (212): switches `tips_card` and `tips_wallet` are OFF (`core.tip_method_block`); every tip function refuses
+  (`tips_paused` / `card_tips_paused` / `wallet_tips_paused`); people may still opt in ahead of time. Turn on only with Stripe's written approval.
+- **Prize contests** (213): switch `stripe_prize_contests` is OFF. `join_tournament` registers paid entries as `payment_status = 'pending'`
+  (returns `payment: 'pay_organizer'`); the organiser records the payment with `tournament_record_offline_payment`. Trigger
+  `aac_refuse_stripe_prize_money` refuses any `financial_transactions` row of type entry_fee, prize, escrow_hold or escrow_release.
+  App: `lib/prize-wall.ts` (`stripePrizeMoneyAllowed()` -> `prize_money_via_stripe()`) guards every Stripe Checkout, PaymentIntent and
+  transfer for tournament entries, prize pools and prize payouts. Withdrawing after paying the organiser never refunds to the wallet.
+- Letter to Stripe: Docs artifact "Letter to Stripe: MAJH Events platform, prizes and compliance" (2026-12-23).

@@ -2,6 +2,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 import { requireStaffRoute } from "@/lib/auth/require-staff-route"
 import { getStripe } from "@/lib/stripe"
+import { PRIZE_WALL_MESSAGE, stripePrizeMoneyAllowed } from "@/lib/prize-wall"
 
 export async function POST(request: Request) {
   try {
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
     // Tier: "owner". Moves money, so account authority only.
     const guard = await requireStaffRoute("owner")
     if (!guard.ok) return guard.response
+    // Migration 213: prize payouts never go through Stripe while the switch is off.
+    if (!(await stripePrizeMoneyAllowed())) return NextResponse.json({ error: PRIZE_WALL_MESSAGE }, { status: 409 })
     const { payoutId } = await request.json()
 
     if (!payoutId) {

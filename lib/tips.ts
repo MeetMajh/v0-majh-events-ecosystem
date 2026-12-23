@@ -16,6 +16,8 @@ export type TipProfile = {
   card_fee_bps: number
   card_fee_fixed_cents: number
   card_hold_days: number
+  wallet_on?: boolean
+  card_on?: boolean
 }
 
 export type TipQuote = {
@@ -51,6 +53,9 @@ const REASONS: Record<string, string> = {
   wallet_frozen: "Your wallet is frozen. Contact support.",
   recipient_wallet_frozen: "This person's wallet is frozen, so they can't receive tips right now.",
   bad_method: "Pick wallet or card.",
+  tips_paused: "Tips are paused on MAJH for now. They will come back once our payment partner approves them.",
+  wallet_tips_paused: "Tips from MAJH wallets are paused for now.",
+  card_tips_paused: "Tips by card are paused for now.",
 }
 
 export function tipReason(r: unknown, extra?: { min?: number; max?: number; room?: number }): string {

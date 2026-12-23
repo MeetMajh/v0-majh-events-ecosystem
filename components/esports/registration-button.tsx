@@ -30,6 +30,7 @@ export function RegistrationButton({
   const [error, setError] = useState<string | null>(null)
   const [registered, setRegistered] = useState(isRegistered)
   const [short, setShort] = useState<{ need: number; have: number } | null>(null)
+  const [payOrganizer, setPayOrganizer] = useState<number | null>(null)
 
   if (!isOpen) {
     return <Button disabled variant="outline">Registration Closed</Button>
@@ -48,6 +49,8 @@ export function RegistrationButton({
           setRegistered(false)
           if (result.refunded) {
             toast.success("Withdrawn and refunded to wallet")
+          } else if (result.refundFromOrganizer) {
+            toast.success("Withdrawn. You paid the organiser directly, so ask them for your refund.")
           } else {
             toast.success("Successfully withdrawn from tournament")
           }
@@ -65,7 +68,12 @@ export function RegistrationButton({
           toast.error(result.error)
         } else {
           setRegistered(true)
-          toast.success("Successfully joined tournament!")
+          if (result.payOrganizer) {
+            setPayOrganizer(result.entryFeeCents ?? entryFeeCents)
+            toast.success("Registered. Pay the entry fee to the organiser to confirm your place.")
+          } else {
+            toast.success("Successfully joined tournament!")
+          }
           router.refresh()
         }
       }
@@ -96,6 +104,12 @@ export function RegistrationButton({
         {buttonText}
       </Button>
       {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+      {payOrganizer !== null && (
+        <p className="mt-3 max-w-sm rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          You&apos;re registered. Pay the ${(payOrganizer / 100).toFixed(2)} entry fee to the organiser (at the venue or as they direct);
+          they mark you paid. MAJH doesn&apos;t take entry fees online.
+        </p>
+      )}
       {short && (
         <div className="mt-3 max-w-sm rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           <p className="font-medium">

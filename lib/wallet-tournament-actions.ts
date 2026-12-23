@@ -89,7 +89,8 @@ export async function joinTournament(tournamentId: string) {
   }
 
   // The RPC returns a JSON object with either { success: true } or { error: "..." }
-  const result = data as { success?: boolean; error?: string; insufficientFunds?: boolean; balanceCents?: number; requiredCents?: number }
+  const result = data as { success?: boolean; error?: string; insufficientFunds?: boolean; balanceCents?: number; requiredCents?: number
+    payment?: "pay_organizer"; entryFeeCents?: number }
 
   if (result.error) {
     return {
@@ -102,7 +103,8 @@ export async function joinTournament(tournamentId: string) {
 
   revalidatePath("/esports")
   revalidatePath("/dashboard")
-  return { success: true }
+  // Migration 213: a paid entry is registered as pending and paid to the organiser outside Stripe.
+  return { success: true, payOrganizer: result.payment === "pay_organizer", entryFeeCents: result.entryFeeCents }
 }
 
 /**
@@ -144,8 +146,18 @@ export async function leaveTournament(tournamentId: string) {
     return { error: "You are not registered for this tournament" }
   }
 
-  // If paid, refund to wallet
-  if (participant.payment_status === "paid" && tournament.entry_fee_cents > 0) {
+  // Only an entry paid FROM the wallet goes back to the wallet. An entry paid to the organiser outside Stripe (migration 213,
+  // tournament_offline_payments) is refunded by the organiser, never turned into wallet money.
+  const { data: walletEntry } = await supabase
+    .from("financial_transactions")
+    .select("id")
+    .eq("user_id", user.id).eq("type", "entry_fee").eq("reference_id", tournamentId)
+    .limit(1).maybeSingle()
+  const paidFromWallet = participant.payment_status === "paid" && tournament.entry_fee_cents > 0 && !!walletEntry
+  const paidToOrganizer = participant.payment_status === "paid" && tournament.entry_fee_cents > 0 && !walletEntry
+
+  // If paid from the wallet, refund to wallet
+  if (paidFromWallet) {
     // Get current wallet
     const { data: wallet } = await supabase
       .from("wallets")
@@ -190,7 +202,7 @@ export async function leaveTournament(tournamentId: string) {
 
   revalidatePath("/esports")
   revalidatePath("/dashboard")
-  return { success: true, refunded: participant.payment_status === "paid" }
+  return { success: true, refunded: paidFromWallet, refundFromOrganizer: paidToOrganizer }
 }
 
 /**

@@ -23,7 +23,7 @@ export function TipForm({ profile, boardId, onDone }: { profile: TipProfile; boa
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [amount, setAmount] = useState(500)
   const [custom, setCustom] = useState("")
-  const [method, setMethod] = useState<"wallet" | "card">("wallet")
+  const [method, setMethod] = useState<"wallet" | "card">(profile.wallet_on === false && profile.card_on !== false ? "card" : "wallet")
   const [message, setMessage] = useState("")
   const [anonymous, setAnonymous] = useState(false)
   const [quote, setQuote] = useState<TipQuote | null>(null)
@@ -97,7 +97,7 @@ export function TipForm({ profile, boardId, onDone }: { profile: TipProfile; boa
                onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ""); setCustom(v); const n = Math.round(Number(v) * 100); if (Number.isFinite(n) && n > 0) setAmount(n) }} />
       </div>
       <div className="grid grid-cols-2 gap-2">
-        {(["wallet", "card"] as const).map((m) => (
+        {(["wallet", "card"] as const).filter((m) => (m === "wallet" ? profile.wallet_on !== false : profile.card_on !== false)).map((m) => (
           <button key={m} type="button" onClick={() => setMethod(m)}
                   className={cn("rounded-md border px-3 py-2 text-left", method === m && "border-primary bg-primary/10")}>
             <span className="font-medium">{m === "wallet" ? "My MAJH wallet" : "Card"}</span>

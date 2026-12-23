@@ -16,7 +16,7 @@ import { TIP_STATUS, tipReason, usd } from "@/lib/tips"
 type Received = { id: string; number: string; from: string | null; amount_cents: number; card_fee_cents: number; platform_fee_cents: number
   net_cents: number | null; method: string; status: string; message: string | null; paid_at: string | null; release_at: string | null }
 type Sent = { id: string; number: string; to: string | null; amount_cents: number; method: string; status: string; message: string | null; created_at: string }
-type MyTips = { ok: boolean; reason?: string; profile: { enabled: boolean; thanks: string | null } | null; eligible: boolean; eligibility: string | null
+type MyTips = { ok: boolean; reason?: string; paused?: boolean; wallet_on?: boolean; card_on?: boolean; profile: { enabled: boolean; thanks: string | null } | null; eligible: boolean; eligibility: string | null
   received: Received[]; sent: Sent[]; totals: { available_cents: number; held_cents: number; reversed_cents: number; count: number } }
 
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "")
@@ -46,7 +46,7 @@ export function TipsDashboard({ userId, origin }: { userId: string; origin: stri
     setBusy(false)
     const res = r as { ok: boolean; reason?: string } | null
     if (!res?.ok) { toast.error(tipReason(res?.reason)); return }
-    toast.success(on ? "Tips are on" : "Tips are off")
+    toast.success(on ? (data.paused ? "Saved. Tips will reach you once they are back on MAJH." : "Tips are on") : "Tips are off")
     void load()
   }
   const saveBirthday = async () => {
@@ -68,6 +68,12 @@ export function TipsDashboard({ userId, origin }: { userId: string; origin: stri
           <CardDescription>Viewers tip you from their MAJH wallet or by card. MAJH takes nothing. Wallet tips arrive at once; card tips are held for payout for a few days in case the card holder&apos;s bank takes the money back.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
+          {data.paused && (
+            <p className="rounded-md bg-amber-500/10 px-3 py-2 text-amber-700 dark:text-amber-300">
+              Tips are paused on MAJH for now while our payment partner reviews them. You can switch tips on and set your thank-you line now;
+              nobody can send a tip until they come back.
+            </p>
+          )}
           {data.eligibility === "needs_birthday" ? (
             <div className="space-y-2">
               <p>Tips are for adults (18+). Add your birthday first; it can only be set once.</p>

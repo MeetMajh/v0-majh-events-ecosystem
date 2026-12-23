@@ -1,5 +1,7 @@
 "use server"
 
+import { PRIZE_WALL_MESSAGE, stripePrizeMoneyAllowed } from "@/lib/prize-wall"
+
 import { one } from "@/lib/supabase/one"
 import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
@@ -43,6 +45,8 @@ export async function createTournamentCheckoutSession(
     cancelUrl?: string
   }
 ) {
+  // Migration 213: no Stripe or wallet money in prize contests while the switch is off.
+  if (!(await stripePrizeMoneyAllowed())) return { error: PRIZE_WALL_MESSAGE }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }
@@ -136,6 +140,8 @@ export async function createTournamentPaymentIntent(
     savePaymentMethod?: boolean
   }
 ) {
+  // Migration 213: no Stripe or wallet money in prize contests while the switch is off.
+  if (!(await stripePrizeMoneyAllowed())) return { error: PRIZE_WALL_MESSAGE }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }

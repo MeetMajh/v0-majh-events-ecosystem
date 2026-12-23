@@ -1,5 +1,7 @@
 "use server"
 
+import { PRIZE_WALL_MESSAGE, stripePrizeMoneyAllowed } from "@/lib/prize-wall"
+
 import { createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { redirect } from "next/navigation"
@@ -144,6 +146,8 @@ export async function createSponsoredTournament(data: CreateSponsoredTournamentD
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export async function createEscrowFundingCheckout(tournamentId: string) {
+  // Migration 213: no Stripe or wallet money in prize contests while the switch is off.
+  if (!(await stripePrizeMoneyAllowed())) return { error: PRIZE_WALL_MESSAGE }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }
@@ -391,6 +395,8 @@ export async function verifyExternalFunds(
 // ═══════════════════════════════════════════════════════════════════════════════
 
 export async function createPrizePayouts(tournamentId: string) {
+  // Migration 213: no Stripe or wallet money in prize contests while the switch is off.
+  if (!(await stripePrizeMoneyAllowed())) return { error: PRIZE_WALL_MESSAGE }
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")

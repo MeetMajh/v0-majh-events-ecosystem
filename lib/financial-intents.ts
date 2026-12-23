@@ -1,5 +1,7 @@
 "use server"
 
+import { PRIZE_WALL_MESSAGE, stripePrizeMoneyAllowed } from "@/lib/prize-wall"
+
 import { createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { nanoid } from "nanoid"
@@ -70,6 +72,10 @@ export async function createTrackedCheckoutSession(
     }>
   }
 ): Promise<IntentResult> {
+  // Migration 213: Stripe never takes an entry fee, funds a prize pool or pays out a prize while the switch is off.
+  if (["tournament_entry", "escrow_fund", "payout"].includes(params.intentType) && !(await stripePrizeMoneyAllowed())) {
+    return { success: false, error: PRIZE_WALL_MESSAGE }
+  }
   const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
