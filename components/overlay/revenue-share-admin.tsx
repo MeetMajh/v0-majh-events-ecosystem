@@ -166,7 +166,7 @@ export function RevenueShareAdmin({ shares, sponsors }: { shares: ShareAdmin; sp
               <span className="font-medium">{s.name}</span>
               <Badge variant={s.sponsor_class === "house" ? "secondary" : "outline"}>{s.sponsor_class === "house" ? `House · ${s.business ?? "?"}` : "External"}</Badge>
               {s.status === "suspended" && <Badge variant="destructive">Suspended</Badge>}
-              <span className="flex-1 text-xs text-muted-foreground">{s.members} people · {s.assets} assets · {s.live_placements} live</span>
+              <span className="flex-1 text-xs text-muted-foreground">{s.members} {s.members === 1 ? "person" : "people"} · {s.assets} {s.assets === 1 ? "asset" : "assets"} · {s.live_placements} live</span>
               {s.sponsor_class === "house" ? (
                 <Button type="button" size="sm" variant="ghost" onClick={() => classify(s.id, "external", s.name)}>Make external</Button>
               ) : (
