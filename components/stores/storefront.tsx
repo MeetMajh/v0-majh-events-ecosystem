@@ -57,8 +57,15 @@ export function BookingForm({ floor, signedIn }: { floor: Floor; signedIn: boole
   const [list, setList] = useState<Avail[] | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // start times inside that day's opening hours (all day if the store hasn't set hours for it)
+  const dow = new Date(`${date}T12:00:00Z`).getUTCDay()
+  const hrs = floor.store.hours.find((h) => h.day === dow)
+  const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m }
+  const openM = hrs ? toMin(hrs.open) : 0
+  const closeM = hrs ? Math.max(toMin(hrs.close), openM + slot) : 24 * 60
   const times: string[] = []
-  for (let m = 0; m < 24 * 60; m += slot) times.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`)
+  for (let m = Math.ceil(openM / slot) * slot; m + slot <= closeM + 1 && m < 24 * 60; m += slot) times.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`)
+  const closedThatDay = floor.store.hours.length > 0 && !hrs
   const durations: number[] = []
   for (let m = slot; m <= maxMin; m += slot) durations.push(m)
 
@@ -93,8 +100,9 @@ export function BookingForm({ floor, signedIn }: { floor: Floor; signedIn: boole
           </select></label>
         <label className="text-xs">Date<Input type="date" className="mt-1" value={date} min={todayIn(tz)} onChange={(e) => { setDate(e.target.value); setList(null) }} /></label>
         <label className="text-xs">Start
-          <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={time} onChange={(e) => { setTime(e.target.value); setList(null) }}>
-            {times.map((t) => <option key={t} value={t}>{t}</option>)}
+          <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={times.includes(time) ? time : ""} onChange={(e) => { setTime(e.target.value); setList(null) }}>
+            <option value="" disabled>{closedThatDay ? "Closed that day" : "Pick a time"}</option>
+            {!closedThatDay && times.map((t) => <option key={t} value={t}>{t}</option>)}
           </select></label>
         <label className="text-xs">How long
           <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={minutes} onChange={(e) => { setMinutes(Number(e.target.value)); setList(null) }}>
@@ -103,7 +111,7 @@ export function BookingForm({ floor, signedIn }: { floor: Floor; signedIn: boole
         <label className="text-xs">Players<Input type="number" min={1} max={16} className="mt-1" value={party} onChange={(e) => { setParty(Math.max(1, Number(e.target.value) || 1)); setList(null) }} /></label>
       </div>
       <p className="text-xs text-muted-foreground">Times are the store's local time ({tz}).</p>
-      <Button onClick={find} disabled={busy}>Show what's free</Button>
+      <Button onClick={find} disabled={busy || closedThatDay || !times.includes(time)}>Show what's free</Button>
       {list && list.length === 0 && <p className="text-sm">Nothing free for that time. Try another time or length.</p>}
       {list && list.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-3">

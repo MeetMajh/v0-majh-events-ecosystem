@@ -141,30 +141,32 @@ export function FloorPlan({ floor, editable = false, selected, onSelect, compact
         </span>
       </div>
 
+      <div className="overflow-x-auto rounded-lg border">
       <div ref={area} onPointerMove={onMove} onPointerUp={endDrag} onPointerCancel={endDrag}
-        className="relative w-full touch-none select-none rounded-lg border bg-muted/30"
-        style={{ aspectRatio: `${r.width} / ${r.height}`, backgroundImage: editable ? "linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px), linear-gradient(to bottom, hsl(var(--border)) 1px, transparent 1px)" : undefined, backgroundSize: editable ? `${100 / r.width * 2}% ${100 / r.height * 2}%` : undefined }}>
+        className={`relative w-full select-none bg-muted/30 ${editable ? "touch-none" : ""}`}
+        style={{ minWidth: r.width * (compact ? 12 : 17), aspectRatio: `${r.width} / ${r.height}`, backgroundImage: editable ? "linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px), linear-gradient(to bottom, hsl(var(--border)) 1px, transparent 1px)" : undefined, backgroundSize: editable ? `${100 / r.width * 2}% ${100 / r.height * 2}%` : undefined }}>
         {furniture.map((f) => {
           const b = pos[f.id]; const units = (unitsByFurniture[f.id] ?? []).sort((a, z) => a.number - z.number)
           return (
-            <div key={f.id} style={pct(b)} onPointerDown={(e) => startDrag(e, f.id, "move")}
+            <div key={f.id} style={pct(b)} onPointerDown={(e) => { if (editable) setPick(f.id); startDrag(e, f.id, "move") }}
               className={`absolute flex flex-col overflow-hidden rounded-md border bg-background/90 p-0.5 shadow-sm ${editable ? "cursor-move" : ""} ${pick === f.id ? "ring-2 ring-primary" : ""}`}
               onClick={() => editable && setPick(f.id)}>
-              <span className="truncate px-0.5 text-[9px] text-muted-foreground">{f.label}{units.length === 0 ? ` · ${f.kind_label}` : ""}</span>
+              <span className="truncate px-0.5 text-[9px] text-muted-foreground">{f.label}{units.length === 0 && f.kind_label.toLowerCase() !== f.label.toLowerCase() && !f.label.toLowerCase().startsWith(f.kind_label.split(" ")[0].toLowerCase()) ? ` · ${f.kind_label}` : ""}</span>
               {units.length > 0 && <div className="flex min-h-0 flex-1 gap-0.5">{units.map(unitCell)}</div>}
-              {editable && <span onPointerDown={(e) => startDrag(e, f.id, "size")} className="absolute bottom-0 right-0 h-2.5 w-2.5 cursor-se-resize bg-primary/60" aria-label="Resize" />}
+              {editable && pick === f.id && <span onPointerDown={(e) => startDrag(e, f.id, "size")} className="absolute bottom-0 right-0 h-2 w-2 cursor-se-resize rounded-tl bg-primary" aria-label="Resize" />}
             </div>
           )
         })}
         {loose.map((u) => {
           const b = pos[u.id]
           return (
-            <div key={u.id} style={pct(b)} onPointerDown={(e) => startDrag(e, u.id, "move")} className={`absolute flex p-0.5 ${editable ? "cursor-move" : ""}`}>
+            <div key={u.id} style={pct(b)} onPointerDown={(e) => { if (editable) setPick(u.id); startDrag(e, u.id, "move") }} className={`absolute flex p-0.5 ${editable ? "cursor-move" : ""}`}>
               {unitCell(u)}
-              {editable && <span onPointerDown={(e) => startDrag(e, u.id, "size")} className="absolute bottom-0 right-0 h-2.5 w-2.5 cursor-se-resize bg-primary/60" aria-label="Resize" />}
+              {editable && pick === u.id && <span onPointerDown={(e) => startDrag(e, u.id, "size")} className="absolute bottom-0 right-0 h-2 w-2 cursor-se-resize rounded-tl bg-primary" aria-label="Resize" />}
             </div>
           )
         })}
+      </div>
       </div>
       <p className="text-xs text-muted-foreground">{r.name}: {r.width} × {r.height} ft. Each match table seats Player 1 and Player 2; a six-foot table usually holds two match tables.</p>
 
@@ -174,7 +176,7 @@ export function FloorPlan({ floor, editable = false, selected, onSelect, compact
             <Button size="sm" disabled={!dirty || busy} onClick={() => save(false)}>Save “{floor.layout.name}”</Button>
             <Input className="h-8 w-48" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Or save as… (e.g. Large tournament)" />
             <Button size="sm" variant="outline" disabled={!newName.trim() || busy} onClick={() => save(false, newName.trim())}>Save as new layout</Button>
-            {pick && <Button size="sm" variant="ghost" onClick={() => removeFurniture(pick)}>Remove selected furniture</Button>}
+            {pick && floor.furniture.some((f) => f.id === pick) && <Button size="sm" variant="ghost" onClick={() => removeFurniture(pick)}>Remove selected furniture</Button>}
             {dirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
