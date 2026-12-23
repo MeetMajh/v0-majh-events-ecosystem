@@ -29,7 +29,7 @@ export default async function SponsorPage({ params }: { params: Promise<{ id: st
       <Button asChild variant="ghost" size="sm"><Link href="/dashboard/sponsors"><ArrowLeft className="mr-2 h-4 w-4" />Sponsors</Link></Button>
       <div className="flex items-center gap-3">
         {sponsor.logo_url && /* eslint-disable-next-line @next/next/no-img-element */ <img src={sponsor.logo_url} alt="" className="h-12 w-20 rounded bg-muted object-contain p-1" />}
-        <div><h1 className="text-2xl font-bold">{sponsor.name}</h1><p className="text-sm capitalize text-muted-foreground">You are {sponsor.role === "analyst" ? "an analyst" : `an ${sponsor.role}`}</p></div>
+        <div><h1 className="text-2xl font-bold">{sponsor.name}</h1><p className="text-sm text-muted-foreground">You are {sponsor.role === "analyst" ? "an analyst" : `an ${sponsor.role}`}</p></div>
       </div>
       <SponsorDesk sponsor={sponsor} />
     </div>
