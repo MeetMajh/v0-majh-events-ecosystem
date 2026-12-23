@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
+import { stripe } from "@/lib/stripe"
+
+export const dynamic = "force-dynamic"
+
+/*
+  POST /api/stores/orders/<id>/refund { reason } (migration 202). public.store_order_refund decides, with the caller's
+  session, whether they may (store owners and managers, before the order is paid out). A wallet refund finishes there.
+  A card refund is sent to Stripe once (idempotency key per order) and recorded with store_order_card_refunded, which
+  reverses the books and puts the stock back; a refusal from Stripe puts the order back as it was, with the reason.
+*/
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const body = await request.json().catch(() => ({})) as { reason?: string }
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return NextResponse.json({ ok: false, reason: "sign_in" }, { status: 401 })
+  const { data, error } = await supabase.rpc("store_order_refund", { p_order: id, p_reason: body.reason ?? "" })
+  if (error) return NextResponse.json({ ok: false, reason: error.message }, { status: 400 })
+  const r = data as { ok: boolean; reason?: string; method?: string; payment_intent?: string; amount_cents?: number }
+  if (!r?.ok || r.method === "wallet") return NextResponse.json(r, { status: r?.ok ? 200 : 400 })
+  const admin = createAdminClient()
+  if (!r.payment_intent) {
+    await admin.rpc("store_order_card_refund_failed", { p_order: id, p_error: "no Stripe payment on record" })
+    return NextResponse.json({ ok: false, reason: "No Stripe payment is recorded for this order." }, { status: 400 })
+  }
+  try {
+    const refund = await stripe.refunds.create({ payment_intent: r.payment_intent, amount: r.amount_cents, metadata: { type: "store_order", order_id: id } },
+      { idempotencyKey: `store_refund_${id}` })
+    await admin.rpc("store_order_card_refunded", { p_order: id, p_refund: refund.id })
+    return NextResponse.json({ ok: true, method: "card", status: "refunded" })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Stripe error"
+    await admin.rpc("store_order_card_refund_failed", { p_order: id, p_error: msg })
+    return NextResponse.json({ ok: false, reason: `Stripe refused the refund: ${msg}` }, { status: 502 })
+  }
+}

@@ -32,7 +32,7 @@ type Inv = { ok: boolean; reason?: string; manager: boolean; products: Product[]
   categories: Array<{ key: string; label: string; examples: string }>; tax_categories: string[] }
 const CONDITIONS = ["", "sealed", "new", "near_mint", "lightly_played", "moderately_played", "heavily_played", "damaged", "used"]
 
-export function Retail({ floor }: { floor: Floor }) {
+export function Retail({ floor, platformAdmin = false }: { floor: Floor; platformAdmin?: boolean }) {
   const tz = floor.store.timezone
   const [inv, setInv] = useState<Inv | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -64,6 +64,9 @@ export function Retail({ floor }: { floor: Floor }) {
   const low = inv.products.filter((p) => p.reorder)
   return (
     <div className="space-y-4">
+      <StoreOrders floor={floor} onChange={() => void load()} />
+      {inv.manager && <CheckoutSetup floor={floor} />}
+      {inv.manager && <StoreMoney floor={floor} platformAdmin={platformAdmin} />}
       {inv.holds.length > 0 && (
         <Card>
           <CardHeader><CardTitle className="text-base">Waiting for pickup ({inv.holds.length})</CardTitle><CardDescription>Paid at the counter. Collecting takes the stock off the shelf count.</CardDescription></CardHeader>
@@ -120,7 +123,7 @@ export function Retail({ floor }: { floor: Floor }) {
           </CardContent>
         </Card>
       )}
-      <p className="text-xs text-muted-foreground">Sales here keep the shelf count right; take payment in your own till. Card and wallet checkout through MAJH will connect to the financial ledger in a later step.</p>
+      <p className="text-xs text-muted-foreground">“Sold” records a sale rung up in your own till (it keeps the shelf count right). Online orders paid by card or MAJH wallet are recorded in your business's books automatically.</p>
       {note && <p className="text-sm">{note}</p>}
     </div>
   )
@@ -340,6 +343,158 @@ export function CreateStoreForm() {
         <label className="text-xs">Time zone<Input className="mt-1" value={tz} onChange={(e) => setTz(e.target.value)} /></label>
         <div className="flex items-end"><Button disabled={busy || !name.trim() || !slug} onClick={create}>Create the store</Button></div>
         {err && <p className="text-sm text-destructive sm:col-span-2">{err}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------- online orders, checkout setup, money (migration 202)
+type Order = { id: string; number: string; status: string; method: string; who: string; subtotal_cents: number; tax_cents: number; total_cents: number
+  fee_cents: number | null; net_cents: number | null; paid_at: string | null; collected_at: string | null; refunded_at: string | null; refund_reason: string | null
+  oversold: boolean; live: boolean | null; created_at: string; paid_out: boolean; items: Array<{ name: string; sku: string; qty: number; line_cents: number }> }
+
+function StoreOrders({ floor, onChange }: { floor: Floor; onChange: () => void }) {
+  const tz = floor.store.timezone
+  const [d, setD] = useState<{ ok: boolean; manager: boolean; orders: Order[] } | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = useCallback(async () => { setD((await call("store_orders_list", { p_store: floor.store.id, p_status: null })) as never) }, [floor.store.id])
+  useEffect(() => { void load() }, [load])
+  async function collect(o: Order) {
+    setBusy(true); const r = await call("store_order_collect", { p_order: o.id }); setBusy(false)
+    setNote(r.ok ? `${o.number} collected.` : reasonText(r.reason)); void load()
+  }
+  async function refund(o: Order) {
+    const reason = prompt(`Refund ${o.number} (${money(o.total_cents)}) to the customer's ${o.method === "wallet" ? "MAJH wallet" : "card"}? Why?`)
+    if (!reason) return
+    setBusy(true)
+    const r = await fetch(`/api/stores/orders/${o.id}/refund`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) })
+    const j = await r.json().catch(() => ({})) as { ok?: boolean; reason?: string }
+    setBusy(false); setNote(j.ok ? `${o.number} refunded; stock is back on the shelf.` : reasonText(j.reason)); void load(); onChange()
+  }
+  if (!d?.ok) return null
+  const open = d.orders.filter((o) => o.status === "paid")
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Online orders {open.length > 0 && <Badge className="ml-1">{open.length} to pick up</Badge>}</CardTitle>
+        <CardDescription>Paid by card or MAJH wallet. Hand the items over and press Collected.</CardDescription></CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {d.orders.length === 0 && <p className="text-muted-foreground">No online orders yet.</p>}
+        {d.orders.slice(0, 40).map((o) => (
+          <div key={o.id} className="rounded border p-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="font-mono">{o.number}</b><span>{o.who}</span>
+              <Badge variant={o.status === "paid" ? "default" : "secondary"}>{o.status === "paid" ? "paid, to pick up" : o.status}</Badge>
+              <Badge variant="outline">{o.method}</Badge>{o.live === false && <Badge variant="outline">test</Badge>}{o.oversold && <Badge variant="destructive">oversold</Badge>}
+              <span className="ml-auto">{money(o.total_cents)}</span>
+            </div>
+            <p className="text-muted-foreground">{o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} · {inZone(o.paid_at ?? o.created_at, tz)}
+              {d.manager && o.fee_cents != null ? ` · tax ${money(o.tax_cents)} · MAJH fee ${money(o.fee_cents)} · yours ${money(o.net_cents)}` : ""}{o.paid_out ? " · paid out" : ""}{o.refund_reason ? ` · ${o.refund_reason}` : ""}</p>
+            <div className="mt-1 flex gap-2">
+              {o.status === "paid" && <Button size="sm" disabled={busy} onClick={() => collect(o)}>Collected</Button>}
+              {d.manager && ["paid", "collected"].includes(o.status) && !o.paid_out && <Button size="sm" variant="ghost" disabled={busy} onClick={() => refund(o)}>Refund</Button>}
+            </div>
+          </div>
+        ))}
+        {note && <p>{note}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+type Setup = { ok: boolean; reason?: string; store: { tenant: string | null; tax_jurisdiction: string | null; checkout_enabled: boolean }
+  business: { id: string; name: string; platform_tenant: string } | null; business_fixed: boolean
+  my_businesses: Array<{ platform_tenant: string; name: string }>; tax_places: Array<{ code: string; name: string }> }
+
+function CheckoutSetup({ floor }: { floor: Floor }) {
+  const router = useRouter()
+  const [d, setD] = useState<Setup | null>(null)
+  const [biz, setBiz] = useState(""); const [tax, setTax] = useState("")
+  const [note, setNote] = useState<string | null>(null)
+  const load = useCallback(async () => {
+    const r = (await call("store_checkout_setup", { p_store: floor.store.id })) as unknown as Setup
+    setD(r); if (r.ok) { setBiz(r.business?.platform_tenant ?? ""); setTax(r.store.tax_jurisdiction ?? "") }
+  }, [floor.store.id])
+  useEffect(() => { void load() }, [load])
+  async function saveBusiness() {
+    const r = await call("store_set_business", { p_store: floor.store.id, p_platform_tenant: biz })
+    setNote(r.ok ? "Business saved: sales will be recorded in its books." : reasonText(r.reason)); void load()
+  }
+  async function saveCheckout(enabled: boolean) {
+    const r = await call("store_checkout_settings", { p_store: floor.store.id, p_tax_jurisdiction: tax || null, p_enabled: enabled })
+    setNote(r.ok ? (enabled ? "Online checkout is on." : "Saved.") : reasonText(r.reason)); void load(); router.refresh()
+  }
+  if (!d?.ok) return null
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Online checkout {d.store.checkout_enabled ? <Badge className="ml-1">On</Badge> : <Badge variant="outline" className="ml-1">Off</Badge>}</CardTitle>
+        <CardDescription>Customers pay by card or MAJH wallet and pick up at the counter. Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee. MAJH holds the rest for payout to you.</CardDescription></CardHeader>
+      <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+        <label className="text-xs">1. The business that sells (seller of record)
+          <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={biz} disabled={d.business_fixed} onChange={(e) => setBiz(e.target.value)}>
+            <option value="">Pick your business…</option>
+            {d.my_businesses.map((b) => <option key={b.platform_tenant} value={b.platform_tenant}>{b.name}</option>)}
+          </select>
+          {d.business_fixed ? <span className="text-muted-foreground">Fixed: this store already has orders in {d.business?.name}'s books.</span>
+            : <Button size="sm" className="mt-2" variant="outline" disabled={!biz || biz === d.business?.platform_tenant} onClick={saveBusiness}>Save business</Button>}
+          {d.my_businesses.length === 0 && <span className="block text-muted-foreground">You aren't an owner or admin of a business on MAJH yet. Ask MAJH to set yours up.</span>}
+        </label>
+        <label className="text-xs">2. Where the store collects sales tax
+          <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={tax} onChange={(e) => setTax(e.target.value)}>
+            <option value="">Pick the city or county…</option>
+            {d.tax_places.map((t) => <option key={t.code} value={t.code}>{t.name} ({t.code})</option>)}
+          </select>
+          <span className="text-muted-foreground">Rates come from MAJH's tax table with their sources; fixed once orders have been taxed there.</span>
+        </label>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          {!d.store.checkout_enabled
+            ? <Button disabled={!d.business || !tax} onClick={() => saveCheckout(true)}>Turn on online checkout</Button>
+            : <><Button variant="outline" onClick={() => saveCheckout(true)}>Save tax place</Button><Button variant="ghost" onClick={() => saveCheckout(false)}>Turn off</Button></>}
+        </div>
+        {note && <p className="sm:col-span-2">{note}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+type Money = { ok: boolean; reason?: string; business: { name: string } | null; fee_bps: number; sold_cents: number; tax_cents: number; fee_cents: number
+  net_cents: number; paid_out_cents: number; held_cents: number; test_orders: number; payouts: Array<{ id: string; amount_cents: number; method: string; reference: string | null; paid_at: string }> }
+
+function StoreMoney({ floor, platformAdmin }: { floor: Floor; platformAdmin: boolean }) {
+  const [m, setM] = useState<Money | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [amt, setAmt] = useState(""); const [method, setMethod] = useState("bank_transfer"); const [ref, setRef] = useState("")
+  const load = useCallback(async () => { setM((await call("store_money", { p_store: floor.store.id })) as unknown as Money) }, [floor.store.id])
+  useEffect(() => { void load() }, [load])
+  async function payout() {
+    const r = await call("store_payout_record", { p_store: floor.store.id, p_amount_cents: Math.round(Number(amt) * 100), p_method: method, p_reference: ref, p_note: null })
+    setNote(r.ok ? "Payout recorded in both sets of books." : reasonText(r.reason)); setAmt(""); setRef(""); void load()
+  }
+  if (!m?.ok || (!m.sold_cents && !m.payouts.length && !platformAdmin)) return null
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Money from online orders</CardTitle>
+        <CardDescription>{m.business?.name ?? "No business yet"} · MAJH fee {(m.fee_bps / 100).toFixed(2)}% of the pre-tax price{m.test_orders ? ` · ${m.test_orders} test order(s) not counted` : ""}</CardDescription></CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {[["Sales", m.sold_cents], ["Sales tax collected", m.tax_cents], ["MAJH fees", m.fee_cents], ["Paid out", m.paid_out_cents], ["Held for you now", m.held_cents]].map(([l, v]) => (
+            <div key={String(l)} className="rounded border p-2"><p className="text-lg font-semibold">{money(Number(v))}</p><p className="text-xs text-muted-foreground">{l}</p></div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">Sales tax is yours to file and pay to the tax authority; it's in your books as Sales Tax Payable.</p>
+        {m.payouts.length > 0 && <div>{m.payouts.map((p) => <p key={p.id} className="text-xs">{new Date(p.paid_at).toLocaleDateString()} · {money(p.amount_cents)} · {p.method.replace("_", " ")} · {p.reference}</p>)}</div>}
+        {platformAdmin && m.held_cents > 0 && (
+          <div className="flex flex-wrap items-end gap-2 rounded border border-dashed p-2">
+            <span className="text-xs font-medium">MAJH finance: record a payout (whole orders, oldest first)</span>
+            <Input className="h-8 w-28" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ""))} placeholder={(m.held_cents / 100).toFixed(2)} />
+            <select aria-label="Method" className="h-8 rounded-md border bg-background px-2 text-xs" value={method} onChange={(e) => setMethod(e.target.value)}>
+              {["bank_transfer", "stripe_connect", "check", "other"].map((x) => <option key={x} value={x}>{x.replace("_", " ")}</option>)}
+            </select>
+            <Input className="h-8 w-40" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Transfer reference" />
+            <Button size="sm" disabled={!amt || ref.trim().length < 3} onClick={payout}>Record payout</Button>
+          </div>
+        )}
+        {note && <p>{note}</p>}
       </CardContent>
     </Card>
   )

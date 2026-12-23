@@ -114,7 +114,7 @@ export function GuardianDock({ deploymentKey, embedded = false, host }: { deploy
         <button
           onClick={() => setOpen(true)}
           aria-label="Ask the MAJH Guardians"
-          className="fixed bottom-20 right-4 z-40 h-14 w-14 overflow-hidden rounded-full border-2 border-amber-400 shadow-lg transition hover:scale-105 md:bottom-6"
+          className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 h-14 w-14 overflow-hidden rounded-full border-2 border-amber-400 shadow-lg transition hover:scale-105 lg:bottom-6"
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/guardians/lion.png" alt="" className="h-full w-full object-cover" />
@@ -122,7 +122,7 @@ export function GuardianDock({ deploymentKey, embedded = false, host }: { deploy
       )}
       {open && (
         <div role="dialog" aria-label="MAJH Guardians"
-          className={embedded ? "flex h-full flex-col overflow-hidden bg-background" : "fixed inset-x-2 bottom-20 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl md:inset-x-auto md:bottom-6 md:right-6 md:w-[380px]"}>
+          className={embedded ? "flex h-full flex-col overflow-hidden bg-background" : "fixed inset-x-2 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[55] flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl md:inset-x-auto md:right-6 md:w-[380px] lg:bottom-6"}>
           <div className="flex items-center gap-3 border-b px-3 py-2" style={{ borderBottomColor: g?.accent }}>
             {g && (
               // eslint-disable-next-line @next/next/no-img-element

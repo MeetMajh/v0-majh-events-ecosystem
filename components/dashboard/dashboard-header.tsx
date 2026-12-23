@@ -1,89 +1,47 @@
 "use client"
 
-import { useState } from "react"
-import Link from "next/link"
+import { useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { signOut } from "@/lib/actions"
-import {
-  Menu,
-  X,
-  LayoutDashboard,
-  User,
-  Gift,
-  Gamepad2,
-  UtensilsCrossed,
-  CalendarCheck,
-  Monitor,
-  LogOut,
-} from "lucide-react"
+import { Menu, X } from "lucide-react"
 
-const NAV_ITEMS = [
-  { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Profile", href: "/dashboard/profile", icon: User },
-  { label: "Points & Rewards", href: "/dashboard/rewards", icon: Gift },
-  { label: "My Orders", href: "/dashboard/orders", icon: UtensilsCrossed },
-  { label: "My Tournaments", href: "/dashboard/player-portal", icon: Gamepad2, disabled: false },
-  { label: "My Events", href: "/dashboard/my-events", icon: CalendarCheck, disabled: false },
-  { label: "My Rentals", href: "/dashboard/rentals", icon: Monitor, disabled: false },
-]
-
-export function DashboardHeader({ displayName }: { displayName: string }) {
+/*
+  Dashboard header. On phones (below md) the menu button opens the full sidebar (`menu`, the same <DashboardSidebar
+  variant="mobile">) in an overlay that scrolls and sits above the bottom tab bar, so every page, the account switcher and
+  Sign Out are always reachable. It closes when the page changes.
+*/
+export function DashboardHeader({ displayName, menu }: { displayName: string; menu?: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const pathname = usePathname()
+  useEffect(() => { setMobileOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!mobileOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [mobileOpen])
 
   return (
     <header className="flex h-14 items-center justify-between border-b border-border px-4 md:px-6">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <Button
           variant="ghost"
           size="icon"
           className="md:hidden"
           onClick={() => setMobileOpen(!mobileOpen)}
-          aria-label="Toggle menu"
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
+          aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </Button>
-        <h1 className="text-sm font-medium text-foreground">
+        <h1 className="truncate text-sm font-medium text-foreground">
           Welcome back, <span className="text-primary">{displayName}</span>
         </h1>
       </div>
 
-      {/* Mobile sidebar overlay */}
-      {mobileOpen && (
-        <div className="fixed inset-0 top-14 z-50 bg-background/95 p-4 md:hidden">
-          <nav className="flex flex-col gap-1" aria-label="Mobile dashboard navigation">
-            {NAV_ITEMS.map((item) => {
-              const isActive = item.href === "/dashboard"
-                ? pathname === "/dashboard"
-                : pathname.startsWith(item.href)
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-accent text-primary"
-                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                    item.disabled && "pointer-events-none opacity-40"
-                  )}
-                >
-                  <item.icon className="h-4 w-4" />
-                  {item.label}
-                </Link>
-              )
-            })}
-            <form action={signOut} className="mt-4 border-t border-border pt-4">
-              <Button variant="ghost" size="sm" className="w-full justify-start gap-2">
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </Button>
-            </form>
-          </nav>
+      {mobileOpen && menu && (
+        <div className="fixed inset-x-0 bottom-0 top-14 z-[60] overflow-y-auto overscroll-contain bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
+          {menu}
         </div>
       )}
     </header>

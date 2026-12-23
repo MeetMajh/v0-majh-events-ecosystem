@@ -36,6 +36,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(`/auth/login?next=/dashboard/store/${id}`)
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <AccessNotice title="Store not found" reason="This link is incomplete." backHref="/dashboard/store" backLabel="My stores" />
+  const { data: isAdmin } = await supabase.rpc("is_platform_admin")
   const { data } = await supabase.rpc("store_floor", { p_store: id, p_at: null, p_layout: layout && /^[0-9a-f-]{36}$/i.test(layout) ? layout : null })
   const floor = data as Floor | { ok: false; reason: string } | null
   if (!floor || !floor.ok) return <AccessNotice title="Store not found" reason="No store has this id, or it was removed." backHref="/dashboard/store" backLabel="My stores" />
@@ -74,7 +75,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
       )}
       {current === "units" && <UnitsEditor floor={floor} />}
       {current === "shifts" && <Shifts floor={floor} />}
-      {current === "retail" && <Retail floor={floor} />}
+      {current === "retail" && <Retail floor={floor} platformAdmin={isAdmin === true} />}
       {current === "settings" && <StoreSettings floor={floor} defaults={settingDefaults} />}
       {current === "widget" && <StoreWidget floor={floor} siteUrl={siteUrl()} />}
     </div>

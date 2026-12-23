@@ -91,6 +91,9 @@ export async function POST(req: Request) {
       if (session.metadata?.type === "shop_order" && session.metadata.order_id) {
         await getSupabaseAdmin().rpc("shop_order_expired", { p_order: session.metadata.order_id })
       }
+      if (session.metadata?.type === "store_order" && session.metadata.order_id) {
+        await getSupabaseAdmin().rpc("store_order_card_expired", { p_order: session.metadata.order_id })
+      }
       break
     }
 
@@ -263,6 +266,20 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       }
 
       console.log("[Stripe Webhook] Wallet deposit processed:", { user_id, amountCentsNum, newBalance })
+      return
+    }
+
+    // ── Game store order (migration 202): paid only if Stripe's amount equals the order total; books and stock in the database ──
+    if (type === "store_order" && metadata.order_id) {
+      const { data: paid, error: paidError } = await supabaseAdmin.rpc("store_order_card_paid", {
+        p_order: metadata.order_id,
+        p_session: session.id,
+        p_payment_intent: (session.payment_intent as string) ?? null,
+        p_amount_cents: session.amount_total ?? null,
+        p_live: session.livemode,
+      })
+      const r = paid as { ok: boolean; reason?: string } | null
+      if (paidError || !r?.ok) console.error("[Stripe Webhook] Store order not marked paid:", paidError?.message ?? r?.reason, metadata.order_id)
       return
     }
 

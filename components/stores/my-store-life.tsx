@@ -21,7 +21,10 @@ export type Life = {
   stores: Array<{ id: string; name: string; slug: string; role: string }>
 }
 
-export function MyStoreLife({ life }: { life: Life }) {
+export type MyOrder = { id: string; number: string; status: string; method: string; total_cents: number; tax_cents: number; store: string; slug: string
+  created_at: string; paid_at: string | null; expires_at: string | null; items: Array<{ name: string; qty: number }> }
+
+export function MyStoreLife({ life, orders = [], paid }: { life: Life; orders?: MyOrder[]; paid?: string }) {
   const router = useRouter()
   const [note, setNote] = useState<string | null>(null)
   async function call(fn: string, args: Record<string, unknown>, ok: string) {
@@ -42,6 +45,24 @@ export function MyStoreLife({ life }: { life: Life }) {
                 <p className="text-sm">{s.tournament}{s.round ? `, round ${s.round}` : ""} at {s.store}{s.furniture ? ` · on ${s.furniture}` : ""}{s.room ? ` · ${s.room}` : ""}</p>
                 <p className="text-sm">Opponent: <b>{s.opponent ?? "to be confirmed"}</b> (seat {s.seat === 1 ? 2 : 1})</p>
                 <Button asChild size="sm" variant="outline" className="mt-2"><Link href="/dashboard/player-controller">Report the result</Link></Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+      {paid && <p className="rounded border border-emerald-500 bg-emerald-500/10 p-3 text-sm">Thanks! Order {paid} is paid (it shows as paid once the card payment is confirmed, usually within a minute). Pick it up at the counter.</p>}
+      {orders.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Online orders</CardTitle><CardDescription>Show the order number at the counter to pick up.</CardDescription></CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            {orders.map((o) => (
+              <div key={o.id} className="flex flex-wrap items-center gap-2 rounded border p-2">
+                <span className="flex-1"><b className="font-mono">{o.number}</b> at <Link className="underline" href={`/stores/${o.slug}`}>{o.store}</Link> · {o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")} · {money(o.total_cents)} ({o.method})</span>
+                <Badge variant={o.status === "paid" ? "default" : "outline"}>{o.status === "paid" ? "ready to pick up" : o.status === "pending" ? "waiting for payment" : o.status}</Badge>
+                {o.status === "pending" && <Button size="sm" variant="ghost" onClick={async () => {
+                  const r = await fetch(`/api/stores/orders/${o.id}/cancel`, { method: "POST" }); const j = await r.json().catch(() => ({}))
+                  setNote(j.ok ? `${o.number} cancelled; nothing was charged.` : reasonText(j.reason)); router.refresh()
+                }}>Cancel</Button>}
               </div>
             ))}
           </CardContent>

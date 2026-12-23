@@ -5,6 +5,7 @@ import { RoleRequestDialog } from "@/components/dashboard/role-request-dialog"
 import { Badge } from "@/components/ui/badge"
 import { DiscordConnect } from "@/components/profile/discord-connect"
 import { discordConfig } from "@/lib/discord/core"
+import { AccountSwitcher, MyBusinesses } from "@/components/profile/account-switcher"
 
 export const metadata = { title: "Profile" }
 
@@ -23,6 +24,8 @@ export default async function ProfilePage(props: {
     .eq("id", user.id)
     .single()
   const { data: discord } = await supabase.from("discord_accounts").select("discord_username").eq("user_id", user.id).maybeSingle()
+  const { data: businesses } = await supabase.rpc("my_businesses")
+  const shownName = profile?.display_name || [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || user.email?.split("@")[0] || "Me"
 
   return (
     <div className="space-y-8">
@@ -42,6 +45,9 @@ export default async function ProfilePage(props: {
           <p className="text-sm text-primary">Profile updated successfully.</p>
         </div>
       )}
+
+      <AccountSwitcher currentId={user.id} currentEmail={user.email ?? ""} currentName={shownName} />
+      <MyBusinesses rows={(businesses as Array<{ tenant_id: string; name: string; slug: string; role: string }> | null) ?? []} />
 
       {/* Role Display and Request Section */}
       <div className="rounded-lg border border-border bg-card p-6">

@@ -100,5 +100,5 @@ export function MobileNavSpacer() {
   const isImmersive = IMMERSIVE_ROUTES.some(route => pathname.startsWith(route))
   if (isImmersive) return null
   
-  return <div className="h-16 lg:hidden" />
+  return <div className="h-[calc(4rem+env(safe-area-inset-bottom))] lg:hidden" />
 }

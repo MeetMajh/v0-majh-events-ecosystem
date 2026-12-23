@@ -490,3 +490,22 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   in the deployment's `allowed_origins` (`store_widget_set`, checked by `store_widget_boot` and by `/api/guardians` via `host`).
 - Guardians (199): Stag `book_table`, `my_table`, `my_shifts`, `run_store`, `assign_staff_shift`, `assign_event_space` live; Brix the Badger
   live with `store_shelf`, `run_shop`.
+
+## Store checkout and the books (migrations 201-202, founder 2026-12-22)
+
+- **One business's money never touches another's books (201).** `core.fin_entries` refuses an entry whose account, category, location,
+  context, department, reversed entry or transfer pair belongs to another business (`core.fin_entries_same_business`); `public.ledger_entries`
+  must match its transaction's business. The old `public.ledger_*` helpers (`get_or_create_ledger_account`, `post_ledger_transaction`) point at a
+  `ledger_accounts` table that doesn't exist: service role only, don't build on them. Business books are `core.fin_entries`. Player wallet money
+  is `public.financial_transactions` (tenant null = the player's own); store purchases/refunds there name the selling business (constraint).
+  `books_separation_audit()` (platform admins) must be all zeros.
+- **Retail checkout (202):** a store sells only once it names its business (`store_set_business`, owner + business admin; fixed after the first
+  order) and its tax place (`store_checkout_settings`; fixed once taxed) and switches checkout on. `store_checkout_quote` / `core.store_price`
+  tax each line with `core.tax_quote` (store's tax place, the business's legal entity; D-022 warnings, never refusals for missing rates).
+  `POST /api/stores/checkout` -> `store_order_place` (wallet: debited and booked in one call; card: Stripe Checkout, webhook `store_order` ->
+  `store_order_card_paid`, amount must equal the order total). Refunds `POST /api/stores/orders/<id>/refund` (managers; wallet back to wallet,
+  card via Stripe once, idempotency key per order) reverse every book entry and return stock. Cancel unpaid: `/api/stores/orders/<id>/cancel`.
+- **Books per paid order** (idempotent `external_id = store_order:<id>:<part>`): the store's business gets 4950 sale, 2300 sales tax payable
+  (it files and remits), 6450 MAJH fee (negative) on "Held by MAJH (store sales)"; MAJH Events gets 2450 held for the business and 4960 fee
+  revenue on "MAJH checkout: Stripe" / "player wallets". MAJH's own stores pay no fee and book only their own sale and tax.
+  Fee: `core.platform_config.store_checkout_fee_bps` (a row). Payouts: `store_payout_record` (platform admins, whole orders, never more than held).

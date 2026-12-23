@@ -302,11 +302,14 @@ export function DashboardSidebar({
   email,
   userRole,
   permissions,
+  variant = "desktop",
 }: {
   displayName: string
   email: string
   userRole?: string | null
   permissions: SidebarPermissions
+  /* "mobile": the same menu inside the header's full-screen overlay on phones (scrolls, sits above the bottom tab bar) */
+  variant?: "desktop" | "mobile"
 }) {
   const pathname = usePathname()
 
@@ -319,13 +322,18 @@ export function DashboardSidebar({
     .filter(section => section.items.length > 0)
 
   return (
-    <aside className="hidden w-64 flex-col border-r border-sidebar-border bg-sidebar md:flex h-screen sticky top-0">
-      <div className="p-4">
-        <Logo />
-      </div>
+    <aside className={variant === "mobile"
+      ? "flex min-h-full flex-col bg-sidebar"
+      // tablets (md to lg) show both this sidebar and the bottom tab bar: keep the foot (name, profiles, sign out) above the bar
+      : "sticky top-0 hidden h-[100dvh] w-64 flex-col border-r border-sidebar-border bg-sidebar pb-[calc(4rem+env(safe-area-inset-bottom))] md:flex lg:pb-0"}>
+      {variant === "desktop" && (
+        <div className="p-4">
+          <Logo />
+        </div>
+      )}
 
       <nav 
-        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2" 
+        className={cn("flex flex-1 flex-col gap-1 px-3 py-2", variant === "desktop" && "overflow-y-auto")} 
         aria-label="Dashboard navigation"
       >
         {/* Base navigation items */}
@@ -348,7 +356,7 @@ export function DashboardSidebar({
       </nav>
 
       <div className="border-t border-sidebar-border p-4">
-        <div className="mb-3">
+        <Link href="/dashboard/profile#accounts" className="mb-3 block rounded-md p-1 -m-1 hover:bg-sidebar-accent" title="Profile and switch account">
           <div className="flex items-center gap-2">
             <p className="text-sm font-medium text-sidebar-foreground">{displayName}</p>
             {userRole && (
@@ -361,7 +369,8 @@ export function DashboardSidebar({
             )}
           </div>
           <p className="truncate text-xs text-sidebar-foreground/50">{email}</p>
-        </div>
+          <p className="text-[10px] text-primary">Switch account</p>
+        </Link>
         <form action={signOut}>
           <Button variant="ghost" size="sm" className="w-full justify-start gap-2 text-sidebar-foreground/70 hover:text-sidebar-foreground">
             <LogOut className="h-4 w-4" />

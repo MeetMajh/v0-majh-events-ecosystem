@@ -22,8 +22,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: data ? `${data.name} | Game store` : "Store", description: data?.tagline ?? "A game store on MAJH" }
 }
 
-export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function StorePage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ unpaid?: string }> }) {
   const { slug } = await params
+  const { unpaid } = await searchParams
   const supabase = await createClient()
   const [{ data: floorData }, { data: evData }, { data: { user } }] = await Promise.all([
     supabase.rpc("store_floor", { p_store: slug, p_at: null, p_layout: null }),
@@ -61,6 +62,9 @@ export default async function StorePage({ params }: { params: Promise<{ slug: st
         </div>
       </div>
 
+      {unpaid && /^SO-\d{4}-\d+$/.test(unpaid) && (
+        <p className="rounded border border-amber-500 bg-amber-500/10 p-3 text-sm">Order {unpaid} wasn't paid, so nothing was charged. Its items are held for about 30 minutes; pay again from the shelf or cancel it in <Link className="underline" href="/dashboard/my-store">My store visits</Link>.</p>
+      )}
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardHeader><CardTitle className="text-base">The floor right now</CardTitle></CardHeader>

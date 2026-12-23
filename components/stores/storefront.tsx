@@ -133,7 +133,7 @@ export function BookingForm({ floor, signedIn }: { floor: Floor; signedIn: boole
 
 type Product = { id: string; name: string; category: string; subcategory: string | null; brand: string | null; variant: string | null; condition: string | null
   price_cents: number; image_url: string | null; description: string | null; preorder: boolean; release_date: string | null; available: number }
-type Catalog = { ok: boolean; categories: Array<{ key: string; label: string; count: number }>; products: Product[]; hold_days: number }
+type Catalog = { ok: boolean; store: { id: string; name: string; slug: string }; checkout: boolean; categories: Array<{ key: string; label: string; count: number }>; products: Product[]; hold_days: number }
 
 export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
   const [cat, setCat] = useState<string | null>(null)
@@ -146,6 +146,14 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
     setData(d as Catalog)
   }
   useEffect(() => { void load(null, "") }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [cart, setCart] = useState<Record<string, number>>({})
+  function addToCart(p: Product) {
+    setCart((c) => {
+      const have = c[p.id] ?? 0
+      const max = p.preorder ? 20 : Math.min(20, p.available)
+      return have >= max ? c : { ...c, [p.id]: have + 1 }
+    })
+  }
   async function hold(p: Product) {
     setBusy(true); setNote(null)
     const { data: d, error } = await createClient().rpc("store_hold_place", { p_product: p.id, p_qty: 1 })
@@ -183,15 +191,89 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
               <p className={p.available > 0 ? "text-emerald-600" : "text-muted-foreground"}>
                 {p.preorder ? `Pre-order${p.release_date ? ` · out ${p.release_date}` : ""}` : p.available > 0 ? `${p.available} in stock` : "Out of stock"}
               </p>
-              {(p.available > 0 || p.preorder) && (signedIn
-                ? <Button size="sm" disabled={busy} onClick={() => hold(p)}>{p.preorder ? "Pre-order for pickup" : "Hold for pickup"}</Button>
-                : <Button asChild size="sm" variant="outline"><Link href={`/auth/login?next=/stores/${slug}`}>Sign in to hold one</Link></Button>)}
+              {(p.available > 0 || p.preorder) && (signedIn ? (
+                <div className="flex flex-wrap gap-2">
+                  {data.checkout && <Button size="sm" disabled={busy} onClick={() => addToCart(p)}>{cart[p.id] ? `In cart: ${cart[p.id]} (add one)` : "Add to cart"}</Button>}
+                  <Button size="sm" variant={data.checkout ? "outline" : "default"} disabled={busy} onClick={() => hold(p)}>{p.preorder ? "Pre-order, pay at pickup" : "Hold, pay at pickup"}</Button>
+                </div>
+              ) : <Button asChild size="sm" variant="outline"><Link href={`/auth/login?next=/stores/${slug}`}>Sign in to buy or hold</Link></Button>)}
             </CardContent>
           </Card>
         ))}
       </div>
       {data.products.length === 0 && <p className="text-sm">Nothing matches.</p>}
+      {data.checkout && Object.keys(cart).length > 0 && (
+        <Checkout storeId={data.store.id} products={data.products} cart={cart} setCart={setCart} onDone={() => void load()} />
+      )}
       {note && <p className="text-sm">{note}</p>}
     </div>
+  )
+}
+
+/*
+  Checkout (migration 202): the database prices the cart with the store's tax place (store_checkout_quote), then
+  /api/stores/checkout places the order. The wallet pays at once; a card goes to Stripe and comes back to My store visits.
+*/
+type Quote = { ok: boolean; reason?: string; product?: string; available?: number; subtotal_cents: number; tax_cents: number; total_cents: number
+  jurisdiction: string; warnings: string[]; wallet_cents: number | null; wallet_frozen: boolean
+  lines: Array<{ product: string; name: string; qty: number; line_cents: number; tax_cents: number }> }
+
+function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: string; products: Product[]; cart: Record<string, number>
+  setCart: (f: (c: Record<string, number>) => Record<string, number>) => void; onDone: () => void }) {
+  const [quote, setQuote] = useState<Quote | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const items = Object.entries(cart).map(([product, qty]) => ({ product, qty }))
+  const key = JSON.stringify(items)
+  useEffect(() => {
+    let live = true
+    void createClient().rpc("store_checkout_quote", { p_store: storeId, p_items: items }).then(({ data }) => { if (live) setQuote(data as Quote) })
+    return () => { live = false }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function pay(method: "wallet" | "card") {
+    setBusy(true); setNote(null)
+    const r = await fetch("/api/stores/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store: storeId, items, method }) })
+    const j = await r.json().catch(() => ({})) as { ok?: boolean; reason?: string; url?: string; number?: string; total_cents?: number; balance_cents?: number }
+    setBusy(false)
+    if (!j.ok) {
+      setNote(j.reason === "insufficient_funds" ? `Your wallet has ${money(j.balance_cents ?? 0)}; this order is ${money(j.total_cents ?? 0)}.` : reasonText(j.reason))
+      return
+    }
+    if (method === "card" && j.url) { window.location.href = j.url; return }
+    setCart(() => ({})); onDone()
+    setNote(`Paid: order ${j.number}. Pick it up at the counter; it's in My store visits.`)
+  }
+  const name = (id: string) => products.find((p) => p.id === id)?.name ?? "Item"
+  return (
+    <Card className="border-primary">
+      <CardHeader className="pb-2"><CardTitle className="text-base">Your order</CardTitle><CardDescription>Paid online, picked up at the counter.</CardDescription></CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {items.map((i) => (
+          <div key={i.product} className="flex items-center gap-2">
+            <span className="flex-1">{name(i.product)}</span>
+            <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => setCart((c) => { const n = { ...c }; if ((n[i.product] ?? 0) <= 1) delete n[i.product]; else n[i.product] -= 1; return n })} aria-label="One less">−</Button>
+            <span className="w-6 text-center">{i.qty}</span>
+            <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => { const p = products.find((x) => x.id === i.product); if (p) setCart((c) => ({ ...c, [p.id]: Math.min((c[p.id] ?? 0) + 1, p.preorder ? 20 : Math.min(20, p.available)) })) }} aria-label="One more">+</Button>
+            <span className="w-20 text-right">{money(quote?.lines?.find((l) => l.product === i.product)?.line_cents)}</span>
+          </div>
+        ))}
+        {quote && !quote.ok && <p className="text-destructive">{reasonText(quote.reason)}{quote.product ? ` (${quote.product}${quote.available != null ? `: ${quote.available} left` : ""})` : ""}</p>}
+        {quote?.ok && (<>
+          <div className="border-t pt-2">
+            <p className="flex justify-between"><span>Subtotal</span><span>{money(quote.subtotal_cents)}</span></p>
+            <p className="flex justify-between"><span>Sales tax ({quote.jurisdiction})</span><span>{money(quote.tax_cents)}</span></p>
+            <p className="flex justify-between font-semibold"><span>Total</span><span>{money(quote.total_cents)}</span></p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || quote.wallet_frozen || (quote.wallet_cents ?? 0) < quote.total_cents} onClick={() => pay("wallet")}>
+              Pay {money(quote.total_cents)} from wallet ({money(quote.wallet_cents ?? 0)})
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => pay("card")}>Pay by card</Button>
+          </div>
+          {(quote.wallet_cents ?? 0) < quote.total_cents && <p className="text-xs text-muted-foreground">Not enough in your wallet. <Link className="underline" href="/dashboard/wallet">Add funds</Link> or pay by card.</p>}
+        </>)}
+        {note && <p>{note}</p>}
+      </CardContent>
+    </Card>
   )
 }
