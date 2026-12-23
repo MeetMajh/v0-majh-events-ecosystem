@@ -509,3 +509,29 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (it files and remits), 6450 MAJH fee (negative) on "Held by MAJH (store sales)"; MAJH Events gets 2450 held for the business and 4960 fee
   revenue on "MAJH checkout: Stripe" / "player wallets". MAJH's own stores pay no fee and book only their own sale and tax.
   Fee: `core.platform_config.store_checkout_fee_bps` (a row). Payouts: `store_payout_record` (platform admins, whole orders, never more than held).
+
+## Lower thirds and sponsor placements (migrations 203-208, founder 2026-12-22)
+
+- **Boards:** `public.overlay_boards` (one active per tournament match / play room / studio stream; any number `standalone`),
+  `overlay_board_seats` (name, avatar, value, poison, commander damage, commander/deck, colour, out), `overlay_board_helpers`,
+  `overlay_board_log` (every change). Game rules are rows in `core.overlay_board_formats` (starting value, seats, when a seat is
+  out: `eliminate_at`, `poison_out`, `commander_damage_out`); a new game is a row. Writers: `overlay_board_open/adjust/set_seat/
+  reset/configure/helper_set` only; who may is `core.overlay_board_can_write` (owner, helpers, platform admins, the match's players
+  and organisers/TOs, room players, the stream's host). Public read: `overlay_board_state(id)`; boards and seats are in Realtime.
+  Switch `overlay_boards`. Pages: `/dashboard/boards` (list, new), `/dashboard/boards/<id>` (controller), OBS source
+  `/overlay/board/<id>` (1920x1080, transparent); entry points on the production desk (`<TournamentOverlayCard>`) and play rooms.
+- **Sponsors:** `public.sponsors` (shared with rewards) + `sponsor_members` (owner/manager/analyst), `sponsor_assets` (logo | banner
+  from `core.overlay_asset_kinds`; `availability` open | invited with `sponsor_asset_partners`; nothing shows until
+  `review_status = 'approved'` by `sponsor_asset_review`, platform admins or `moderate_media`; editing what viewers see sends it back
+  to pending). Places on an overlay are rows in `core.overlay_slots` (seat_badge, title_sponsor, corner_bug, lower_third_banner).
+- **Placements:** `overlay_placements` on a board or a whole tournament (`placement_create/update`, by the board owner / tournament
+  organisers; the sponsor side can pause or end its own), one active per context + slot + seat, each with a 7-character short code.
+  Live = placement, asset and sponsor active, approved, inside its window (`core.placement_live`). Switch `overlay_sponsors`.
+- **Tracking:** `overlay_placement_events` (air | impression | click | conversion; surface obs | web | shortlink | embed) is written
+  only by `placement_track` / `placement_click` (service role) behind `POST /api/placements/track` and `/go/<code>`; viewer keys are
+  server-side hashes, de-duplicated (air 30 s, impressions 30 min, clicks 10 s). Reports are `placement_report(sponsor | owner, from,
+  to)`, derived from events, never incremented. Click rate = clicks on MAJH pages / impressions; short-link visits are their own number;
+  other platforms' viewer counts are never added to ours. Pages: `/dashboard/sponsors`, `/dashboard/sponsors/<id>`,
+  `/dashboard/admin/sponsor-review`. People are found with `overlay_find_person` (exact username or e-mail only).
+- **Not built yet (steps 3-6 on the "Interactive stream overlays" board):** the clickable viewer layer, tips/affiliate/sponsor-drop
+  revenue through the ledger, conversions, free predictions/polls. Paid wagers on outcomes need counsel first (cheers only until then).

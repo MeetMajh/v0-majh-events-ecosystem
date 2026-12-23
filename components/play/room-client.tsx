@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import { TournamentRoomPanel } from "@/components/play/tournament-room-panel"
 import { MatchVideo } from "@/components/play/match-video"
 import { FriendInvite } from "@/components/play/friend-invite"
+import { OpenBoardButton } from "@/components/overlay/open-board-button"
 import { useWakeLock } from "@/lib/use-wake-lock"
 import { usePipMode } from "@/lib/native-screen"
 import { reasonText, recordText, type MatchRoom, type RoomMessage } from "@/lib/play/types"
@@ -393,6 +394,10 @@ export function RoomClient({ roomId }: { roomId: string }) {
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
 
         <div className="flex flex-wrap gap-2 border-t pt-4">
+          {me && !ended && (
+            /* Life totals for streaming this match (migration 203): pods open as Commander, 1 v 1 as the default format. */
+            <OpenBoardButton kind="room" refId={roomId} format={pod ? "commander" : null} label="Life totals for my stream" variant="ghost" />
+          )}
           {!ended && room.status !== "ready_check" && (
             <Button variant="ghost" size="sm" onClick={() => act("room_leave", { p_room: roomId })} disabled={busy}>
               <LogOut className="mr-1 h-4 w-4" /> Leave room
