@@ -456,3 +456,37 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   depends_on, interfaces). Designed skills are complete and switched off (`guardian_skills_designed_off`): build from the spec,
   then flip to live. Public list: `/capabilities` (`guardian_catalog()`); admin: designed specs on `/dashboard/admin/guardians`.
 - The Lion's "What can I do here?" lists every enabled Guardian from the rows (no list in code).
+
+## The virtual game store (migrations 196-200, founder request 2026-12-22)
+
+- **A store is real records** (`public.stores`, `store_staff`, `store_rooms`, `store_furniture`, `store_resources`, `store_layouts`).
+  Physical furniture (a six-foot table, `F01`) is separate from playable units (`T01`, `T02`: one player-vs-player match each, seat 1 and
+  seat 2) and from stations (`A`..`P`). `store_create` builds 32 tables on 16 six-foot tables and 16 stations: defaults from
+  `core.store_resource_kinds.default_count`, never limits. Kinds, furniture kinds, staff roles, product categories, official systems and
+  booking/hold defaults are rows (`core.store_*`, `core.official_systems`, `core.store_setting_defaults`); a store overrides settings in
+  `stores.settings`. Codes come from `core.store_code` (prefix + number, or letters).
+- **Writers are the store_* functions only**; tables are read-only to browsers. Who may: `core.can_run_store` (owner/manager, business
+  admin, platform admin) and `core.can_work_store` (any store team member).
+- **No double booking, in the database:** `store_bookings` and `store_shifts` carry exclusion constraints on `tstzrange` (unit / person).
+  Customer bookings: `store_availability` -> `store_book` (slot grid, length, days ahead, active limit from settings); staff:
+  `store_booking_staff` (walk_in, event_hold, maintenance, private), `store_walk_in` (first free unit, checked in now),
+  `store_booking_update` (check_in, finish, cancel, no_show). Live unit state: `core.store_unit_state` inside `store_floor`.
+- **Event nights:** `store_link_tournament(t, store, kind, official_system, ref)` sets `tournaments.store_id`, `store_resource_kind`,
+  `official_system`, `official_event_ref`. A BEFORE INSERT trigger on `tournament_matches` (`core.store_assign_on_pairing`) gives each
+  non-bye match the next free unit (this tournament's event holds first) and writes its number into `table_number`; the row in
+  `store_match_tables` (FK deferred to commit) is released when the match is confirmed or the round completes. Moves:
+  `store_match_table_set`; fill gaps: `store_assign_round`; board: `store_event_board`; TV screen `/stores/<slug>/board/<t>`.
+- **Official reporting:** MAJH never claims a sanctioned result. `store_tournament_export` (organisers only, sensitive) ->
+  `GET /api/stores/export/<t>?format=eventlink|melee|startgg|toornament|standings|json`.
+- **Retail:** `store_products` (cost visible to managers only; the public shelf is `store_catalog`), on hand = sum of `store_stock_moves`
+  (`store_stock_move`: receive/return +, sale/damage -, adjust/transfer need a note), pickup holds `store_hold_place` / `store_hold_update`
+  (collect writes the sale movement; payment is taken in the store's till until checkout joins the financial ledger).
+- **Shifts:** `store_shift_set` (managers; the person must be on the team), `store_shift_update` (accept, decline, clock_in, clock_out,
+  cancel). `core.store_sweep` (pg_cron `store-sweep`, every 10 min): lapsed holds, no-shows, finished bookings, missed shifts.
+- **Pages:** public `/stores`, `/stores/<slug>` (floor, events, booking, shelf); `/dashboard/store` (create, list), `/dashboard/store/<id>?tab=`
+  (desk, event, floor editor, units, shifts, retail, settings, widget); `/dashboard/my-store` (`my_store_life`: seat, bookings, holds, shifts).
+- **The widget:** each store gets a Guardian deployment (`core.guardian_deployments.store_id`, key `pk_store_...`, Tigress + Stag + Lion).
+  `<script src="https://majhevents.com/widget/majh-store.js" data-key data-store>` frames `/embed/store/<slug>?key&host`; the host page must be
+  in the deployment's `allowed_origins` (`store_widget_set`, checked by `store_widget_boot` and by `/api/guardians` via `host`).
+- Guardians (199): Stag `book_table`, `my_table`, `my_shifts`, `run_store`, `assign_staff_shift`, `assign_event_space` live; Brix the Badger
+  live with `store_shelf`, `run_shop`.

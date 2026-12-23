@@ -14,8 +14,8 @@ import { Button } from "@/components/ui/button"
   POST /api/guardians, which matches them to the same rows. No language model; nothing changes without a Confirm.
   Deployment key: the MAJH site's own row in core.guardian_deployments.
 */
-const KEY = "pk_majh_site"
-const HIDE = [/^\/overlay\//, /^\/studio\/camera\//, /^\/auth\//]
+const SITE_KEY = "pk_majh_site"
+const HIDE = [/^\/overlay\//, /^\/studio\/camera\//, /^\/auth\//, /^\/embed\//]
 
 type Guardian = { key: string; name: string; title: string; greeting: string; accent: string; avatar: string;
   menu: Array<{ key: string; title: string; description: string; kind: string; href: string | null; sign_in: boolean }> }
@@ -27,18 +27,26 @@ type Reply = {
 }
 type Line = { from: "me" | "guardian"; text: string; reply?: Reply; rated?: number }
 
-function sessionId(): string {
+function sessionId(store: string): string {
   try {
-    let id = localStorage.getItem("majh:guardian:session")
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem("majh:guardian:session", id) }
+    let id = localStorage.getItem(store)
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem(store, id) }
     return id
   } catch { return crypto.randomUUID() }
 }
 
-export function GuardianDock() {
+/*
+  Embedded use (migration 198): a store's website frames /embed/store/<slug>, which renders <GuardianDock embedded
+  deploymentKey="pk_store_..." host="https://www.thestore.com" />. The host page must be on that deployment's allowed list;
+  links open on majhevents.com in a new tab, and anything that touches an account asks for sign-in there.
+*/
+export function GuardianDock({ deploymentKey, embedded = false, host }: { deploymentKey?: string; embedded?: boolean; host?: string } = {}) {
+  const KEY = deploymentKey ?? SITE_KEY
+  const SESSION_STORE = KEY === SITE_KEY ? "majh:guardian:session" : `majh:guardian:session:${KEY}`
+  const LINES_STORE = KEY === SITE_KEY ? "majh:guardian:lines" : `majh:guardian:lines:${KEY}`
   const path = usePathname() ?? "/"
   const pip = usePipMode()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(embedded)
   const [guardians, setGuardians] = useState<Guardian[]>([])
   const [current, setCurrent] = useState("lion")
   const [lines, setLines] = useState<Line[]>([])
@@ -49,20 +57,20 @@ export function GuardianDock() {
   const bottom = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    session.current = sessionId()
-    try { const saved = sessionStorage.getItem("majh:guardian:lines"); if (saved) setLines(JSON.parse(saved)) } catch { /* first visit */ }
-  }, [])
+    session.current = sessionId(SESSION_STORE)
+    try { const saved = sessionStorage.getItem(LINES_STORE); if (saved) setLines(JSON.parse(saved)) } catch { /* first visit */ }
+  }, [SESSION_STORE, LINES_STORE])
   useEffect(() => {
-    try { sessionStorage.setItem("majh:guardian:lines", JSON.stringify(lines.slice(-40))) } catch { /* storage off */ }
+    try { sessionStorage.setItem(LINES_STORE, JSON.stringify(lines.slice(-40))) } catch { /* storage off */ }
     bottom.current?.scrollIntoView({ block: "end" })
   }, [lines])
 
   const boot = useCallback(async () => {
-    const { data, error } = await createClient().rpc("guardian_boot", { p_key: KEY, p_origin: window.location.origin })
+    const { data, error } = await createClient().rpc("guardian_boot", { p_key: KEY, p_origin: host ?? window.location.origin })
     const b = data as { ok: boolean; guardians?: Guardian[] } | null
     if (error || !b?.ok) { setProblem("The Guardians aren't set up for this address yet."); return }
     setGuardians(b.guardians ?? [])
-  }, [])
+  }, [KEY, host])
   useEffect(() => { if (open && !guardians.length) void boot() }, [open, guardians.length, boot])
 
   const g = guardians.find((x) => x.key === current) ?? guardians[0]
@@ -74,7 +82,7 @@ export function GuardianDock() {
     setBusy(true)
     try {
       const r = await fetch("/api/guardians", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: KEY, session: session.current, page: path, input }) })
+        body: JSON.stringify({ key: KEY, session: session.current, page: path, input, host }) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok || !j.reply) throw new Error(j.error ?? "No answer")
       if (j.session && j.session !== session.current) { session.current = j.session; try { localStorage.setItem("majh:guardian:session", j.session) } catch { /* ok */ } }
@@ -90,14 +98,15 @@ export function GuardianDock() {
   async function rate(i: number, logId: number, value: number) {
     setLines((l) => l.map((x, j) => (j === i ? { ...x, rated: value } : x)))
     await fetch("/api/guardians", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: KEY, session: session.current, thumbs: { log: logId, value } }) }).catch(() => undefined)
+      body: JSON.stringify({ key: KEY, session: session.current, thumbs: { log: logId, value }, host }) }).catch(() => undefined)
   }
 
   function switchTo(key: string) {
     send({ type: "skill", key: key === "lion" ? "lion.tour" : `lion.meet_${key}` }, byKey(key)?.name)
   }
 
-  if (HIDE.some((r) => r.test(path)) || pip) return null
+  if (!embedded && (HIDE.some((r) => r.test(path)) || pip)) return null
+  const linkProps = embedded ? { target: "_blank", rel: "noreferrer" } : {}
 
   return (
     <>
@@ -113,7 +122,7 @@ export function GuardianDock() {
       )}
       {open && (
         <div role="dialog" aria-label="MAJH Guardians"
-          className="fixed inset-x-2 bottom-20 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl md:inset-x-auto md:bottom-6 md:right-6 md:w-[380px]">
+          className={embedded ? "flex h-full flex-col overflow-hidden bg-background" : "fixed inset-x-2 bottom-20 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-xl border bg-background shadow-2xl md:inset-x-auto md:bottom-6 md:right-6 md:w-[380px]"}>
           <div className="flex items-center gap-3 border-b px-3 py-2" style={{ borderBottomColor: g?.accent }}>
             {g && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -123,7 +132,7 @@ export function GuardianDock() {
               <p className="text-sm font-semibold">{g?.name ?? "MAJH Guardians"}</p>
               <p className="truncate text-xs text-muted-foreground">{g?.title ?? "Loading…"}</p>
             </div>
-            <button onClick={() => setOpen(false)} aria-label="Close" className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>
+            {!embedded && <button onClick={() => setOpen(false)} aria-label="Close" className="rounded p-1 hover:bg-muted"><X className="h-4 w-4" /></button>}
           </div>
           <div className="flex gap-2 border-b px-3 py-2">
             {guardians.map((x) => (
@@ -151,7 +160,7 @@ export function GuardianDock() {
             ) : (
               <GuardianLine key={i} guardian={byKey(line.reply?.guardian ?? current) ?? g} text={line.text}>
                 {line.reply?.articles?.map((a) => (
-                  <Link key={a.slug} href={`/help#${a.slug}`} className="mt-2 block rounded border p-2 hover:bg-muted">
+                  <Link key={a.slug} href={`/help#${a.slug}`} {...linkProps} className="mt-2 block rounded border p-2 hover:bg-muted">
                     <span className="font-medium">{a.question}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">{a.answer.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").slice(0, 160)}…</span>
                   </Link>
@@ -173,7 +182,7 @@ export function GuardianDock() {
                 {!!line.reply?.actions?.length && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {line.reply.actions.map((a) => (
-                      <Button key={a.href} asChild size="sm" variant="secondary"><Link href={a.href} onClick={() => setOpen(false)}>{a.label}</Link></Button>
+                      <Button key={a.href} asChild size="sm" variant="secondary"><Link href={a.href} {...linkProps} onClick={() => { if (!embedded) setOpen(false) }}>{a.label}</Link></Button>
                     ))}
                   </div>
                 )}
@@ -204,7 +213,7 @@ export function GuardianDock() {
           </form>
           <p className="px-3 pb-2 text-[10px] text-muted-foreground">
             The Guardians follow set steps and never change anything without your Confirm. Conversations are kept 90 days to improve answers.{" "}
-            <Link href="/help#guardians" className="underline">How this works</Link>
+            <Link href="/help#guardians" {...linkProps} className="underline">How this works</Link>
           </p>
         </div>
       )}

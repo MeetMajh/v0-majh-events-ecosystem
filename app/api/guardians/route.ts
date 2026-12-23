@@ -13,12 +13,16 @@ export const dynamic = "force-dynamic"
 export async function POST(request: Request) {
   const started = Date.now()
   const body = await request.json().catch(() => null) as {
-    key?: string; session?: string; page?: string; input?: EngineInput; thumbs?: { log: number; value: number }
+    key?: string; session?: string; page?: string; input?: EngineInput; thumbs?: { log: number; value: number }; host?: string
   } | null
   if (!body?.key || !body.session || !/^[0-9a-f-]{36}$/i.test(body.session)) return NextResponse.json({ error: "Bad request" }, { status: 400 })
   const origin = request.headers.get("origin") ?? new URL(request.url).origin
+  // A store's website frames /embed/store/<slug> (migration 198): the call comes from our own origin and names the host page,
+  // which must be on that key's allowed list. Calls from any other origin are checked against their own origin.
+  const own = origin === new URL(request.url).origin || /^https:\/\/(www\.)?majhevents\.com$/.test(origin)
+  const checked = own && typeof body.host === "string" && /^https?:\/\/[a-z0-9.:-]+$/i.test(body.host) ? body.host : origin
   const user = await createClient()
-  const { data: boot } = await user.rpc("guardian_boot", { p_key: body.key, p_origin: origin })
+  const { data: boot } = await user.rpc("guardian_boot", { p_key: body.key, p_origin: checked })
   const b = boot as { ok: boolean; deployment?: string } | null
   if (!b?.ok || !b.deployment) return NextResponse.json({ error: "This Guardian isn't set up for this site." }, { status: 403 })
   const admin = createAdminClient()

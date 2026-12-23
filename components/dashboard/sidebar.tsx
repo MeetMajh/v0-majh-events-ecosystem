@@ -6,6 +6,7 @@ import { Logo } from "@/components/logo"
 import { cn } from "@/lib/utils"
 import {
   ToggleRight,
+  Store,
   LayoutDashboard,
   User,
   Gift,
@@ -99,6 +100,8 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { label: "Help and FAQ", href: "/help", icon: LifeBuoy },
   { label: "My support cases", href: "/dashboard/support", icon: LifeBuoy },
   { label: "My tickets", href: "/dashboard/tickets", icon: Ticket },
+  { label: "My store visits", href: "/dashboard/my-store", icon: Store },
+  { label: "Game stores", href: "/dashboard/store", icon: Store },
   { label: "Points & Rewards", href: "/dashboard/rewards", icon: Gift },
   { label: "My Orders", href: "/dashboard/orders", icon: UtensilsCrossed },
   { label: "Esports", href: "/esports", icon: Gamepad2 },
