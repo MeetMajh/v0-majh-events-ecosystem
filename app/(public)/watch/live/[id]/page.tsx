@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { EngagementBar } from "@/components/streaming/engagement-bar"
+import { TipButton } from "@/components/tips/tip-form"
 import { FollowButton } from "@/components/esports/follow-button"
 import { createClient } from "@/lib/supabase/client"
 import { watchUrl } from "@/lib/streaming/kinds"
@@ -170,6 +171,7 @@ export default function ObsLivePage() {
                 {stream.user_id !== myUserId && (
                   <FollowButton playerId={stream.user_id} playerName={name} currentUserId={myUserId} variant="compact" />
                 )}
+                {stream.user_id !== myUserId && <TipButton recipientId={stream.user_id} />}
                 <Button
                   variant="outline"
                   size="sm"

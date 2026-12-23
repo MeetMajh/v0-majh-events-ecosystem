@@ -31,6 +31,7 @@ import type { StreamSession } from "@/lib/majh-studio-actions"
 import { StreamViewer } from "@/components/streaming/stream-viewer"
 import MuxPlayer from "@mux/mux-player-react"
 import { EngagementBar } from "@/components/streaming/engagement-bar"
+import { TipButton } from "@/components/tips/tip-form"
 import { FollowButton } from "@/components/esports/follow-button"
 import { createClient } from "@/lib/supabase/client"
 import { watchUrl } from "@/lib/streaming/kinds"
@@ -235,6 +236,7 @@ export default function WatchStreamPage() {
                         variant="compact"
                       />
                     )}
+                    {session.user_id && session.user_id !== myUserId && <TipButton recipientId={session.user_id} />}
                     <Button
                       variant="outline"
                       size="sm"

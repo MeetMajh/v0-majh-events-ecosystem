@@ -551,3 +551,21 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   streamer sees `my_revenue_share()` on `/dashboard/sponsors`.
 - **Not built yet (steps 3-6 on the "Interactive stream overlays" board):** the clickable viewer layer, tips/affiliate/sponsor-drop
   revenue through the ledger, conversions, free predictions/polls. Paid wagers on outcomes need counsel first (cheers only until then).
+
+## Tips (migration 211, founder decisions 2026-12-23)
+
+- **No MAJH fee at launch** (`core.platform_config.tip_platform_fee_bps` = 0, a row). By card, Stripe's real fee (from the balance
+  transaction, read in the webhook) comes off; the viewer sees `tip_quote` first (exact for wallet, estimate for card). A tip is the
+  player's own money: wallet to wallet, never MAJH revenue; only a platform fee, if ever switched on, is booked (`core.tip_book_fee`, 4970).
+- Recipients opt in (`tip_profile_set`, 18+ from `profiles.date_of_birth`); tippers 18+. Limits are rows (`tip_min_cents`, `tip_max_cents`,
+  `tip_daily_max_cents`). Messages are plain text, links stripped, 140 characters. No self-tips.
+- Writers: `tip_send_wallet` (debit + credit, two append-only `financial_transactions` rows `tip_sent` / `tip_received`, status available);
+  card: `tip_card_start` -> `POST /api/tips/checkout` (Stripe Checkout, metadata type `tip`) -> `tip_card_session`; webhook ->
+  `tip_card_paid` (amount must match, else a critical `tip_amount_mismatch` alert) -> status `held`, nothing in the wallet ledger;
+  `core.tip_release_sweep` (pg_cron `tip-release-sweep`, 10 min) writes the one completed credit after `tip_card_hold_days` (7).
+  Expired session -> `tip_card_expired`; full refund or dispute -> `tip_card_reversed` (held: just reversed; released: a `reversal` row,
+  wallet debited, `tip_reversal_shortfall` alert if below zero). Partial refunds are left for finance.
+- Alerts: `public.overlay_alerts` (public while not hidden, Realtime), shown by `<TipAlerts>` on `/overlay/board/<id>`; the board's writers
+  hide one with `overlay_alert_hide`. Pages: `/tip/<user>` (shareable), `<TipButton>` on watch pages, `/dashboard/tips` (`my_tips()`).
+- Still to come in step 4: paid sponsor placements (streamer share credited only on money received) and sponsor-funded fixed bounties.
+  Free predictions only; no paid bets on outcomes.

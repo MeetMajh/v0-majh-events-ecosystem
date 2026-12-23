@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { TipAlerts } from "@/components/overlay/tip-alerts"
 import { LowerThirds } from "@/components/overlay/lower-thirds"
 import type { BoardState } from "@/lib/overlay-boards"
 
@@ -24,6 +25,7 @@ export function BoardPreview({ board }: { board: BoardState }) {
                   backgroundSize: "24px 24px", backgroundPosition: "0 0,0 12px,12px -12px,-12px 0" }}>
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: 1920, height: 1080, transform: `scale(${scale})` }}>
         <LowerThirds board={board} contained />
+        <TipAlerts boardId={board.id} contained />
       </div>
     </div>
   )

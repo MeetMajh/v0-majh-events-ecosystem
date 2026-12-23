@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { TipAlertsCard } from "@/components/overlay/tip-alerts"
 import Link from "next/link"
 import { Copy, ExternalLink, Minus, Plus, RotateCcw, SkipForward } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -419,6 +420,7 @@ export function BoardController({ initial, formats, origin, isAdmin = false }: {
 
       {board.can_write && <SettingsCard board={board} formats={formats} flash={flash} />}
       {board.can_sponsor && <SponsorsCard kind="overlay_board" refId={board.id} seats={board.seats} flash={flash} />}
+      {board.can_write && <TipAlertsCard boardId={board.id} />}
       {board.is_owner && <HelpersCard board={board} flash={flash} />}
     </div>
   )

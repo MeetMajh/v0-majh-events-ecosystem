@@ -51,6 +51,7 @@ import {
   LifeBuoy,
   Layers,
   BadgeDollarSign,
+  HandCoins,
 } from "lucide-react"
 import { signOut } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
@@ -100,6 +101,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { label: "Go Live (OBS)", href: "/dashboard/stream", icon: Radio },
   { label: "Lower thirds", href: "/dashboard/boards", icon: Layers },
   { label: "Sponsors", href: "/dashboard/sponsors", icon: BadgeDollarSign },
+  { label: "Tips", href: "/dashboard/tips", icon: HandCoins },
   { label: "VODs and clips", href: "/dashboard/media/library", icon: Video },
   { label: "Help and FAQ", href: "/help", icon: LifeBuoy },
   { label: "My support cases", href: "/dashboard/support", icon: LifeBuoy },

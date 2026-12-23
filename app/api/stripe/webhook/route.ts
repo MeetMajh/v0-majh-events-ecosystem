@@ -91,6 +91,9 @@ export async function POST(req: Request) {
       if (session.metadata?.type === "shop_order" && session.metadata.order_id) {
         await getSupabaseAdmin().rpc("shop_order_expired", { p_order: session.metadata.order_id })
       }
+      if (session.metadata?.type === "tip") {
+        await getSupabaseAdmin().rpc("tip_card_expired", { p_session: session.id })
+      }
       if (session.metadata?.type === "store_order" && session.metadata.order_id) {
         await getSupabaseAdmin().rpc("store_order_card_expired", { p_order: session.metadata.order_id })
       }
@@ -280,6 +283,29 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
       })
       const r = paid as { ok: boolean; reason?: string } | null
       if (paidError || !r?.ok) console.error("[Stripe Webhook] Store order not marked paid:", paidError?.message ?? r?.reason, metadata.order_id)
+      return
+    }
+
+    // ── Tip by card (migration 211): the amount must equal the tip; the fee is Stripe's real fee from the balance transaction.
+    //    The tip is then held for payout on the tip row; the release sweep credits the wallet later. ──
+    if (type === "tip" && metadata.tip_id) {
+      const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id
+      if (!piId) throw new Error(`tip ${metadata.tip_id}: no payment intent on the session`)
+      const pi = await getStripe().paymentIntents.retrieve(piId, { expand: ["latest_charge.balance_transaction"] })
+      const charge = pi.latest_charge && typeof pi.latest_charge !== "string" ? pi.latest_charge : null
+      const bt = charge?.balance_transaction && typeof charge.balance_transaction !== "string" ? charge.balance_transaction : null
+      // Not settled into a balance transaction yet: fail so Stripe retries (tip_card_paid is idempotent).
+      if (!bt) throw new Error(`tip ${metadata.tip_id}: card fee not available yet`)
+      const { data: paid, error: paidError } = await supabaseAdmin.rpc("tip_card_paid", {
+        p_session: session.id,
+        p_payment_intent: piId,
+        p_amount_cents: session.amount_total ?? null,
+        p_fee_cents: bt.fee,
+        p_live: session.livemode,
+      })
+      const r = paid as { ok: boolean; reason?: string } | null
+      if (paidError) throw new Error(`tip_card_paid failed: ${paidError.message}`)
+      if (!r?.ok) console.error("[Stripe Webhook] Tip not marked paid:", r?.reason, metadata.tip_id)
       return
     }
 
@@ -506,7 +532,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
     console.error("[Stripe Webhook] Error processing webhook:", err)
     // A deposit that was not credited must make Stripe retry (crediting is idempotent, migration 109);
     // answering 200 would lose it silently.
-    if (err instanceof Error && err.message.startsWith("wallet deposit failed")) throw err
+    if (err instanceof Error && (err.message.startsWith("wallet deposit failed") || err.message.startsWith("tip"))) throw err
   }
 }
 
@@ -984,6 +1010,16 @@ async function handleTransferReversed(transfer: Stripe.Transfer) {
 // ── Refund Handlers ──
 async function handleChargeRefunded(charge: Stripe.Charge) {
   const supabaseAdmin = getSupabaseAdmin()
+  // A card tip refunded in full is taken back (migration 211). A partial refund is left for finance to settle by hand.
+  const tipPi = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id
+  if (tipPi && charge.metadata?.type === "tip") {
+    if (charge.refunded) {
+      const { error: tipErr } = await supabaseAdmin.rpc("tip_card_reversed", { p_payment_intent: tipPi, p_kind: "refunded", p_reason: null })
+      if (tipErr) console.error("[Stripe Webhook] Tip reversal failed:", tipErr.message)
+    } else {
+      console.error("[Stripe Webhook] Partial refund on a card tip: finance to settle by hand", tipPi, charge.amount_refunded)
+    }
+  }
   // If we have a refund intent linked, process it
   const refunds = charge.refunds?.data || []
   
@@ -1009,6 +1045,13 @@ async function handleChargeRefunded(charge: Stripe.Charge) {
 // ── Dispute Handlers ──
 async function handleDisputeCreated(dispute: Stripe.Dispute) {
   const supabaseAdmin = getSupabaseAdmin()
+  // A disputed card tip is taken back (held: nothing was credited; released: the wallet is debited and finance alerted if short).
+  const dPi = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id
+  if (dPi) {
+    const { data: tipRes, error: tipErr } = await supabaseAdmin.rpc("tip_card_reversed", { p_payment_intent: dPi, p_kind: "disputed", p_reason: dispute.reason })
+    if (tipErr) console.error("[Stripe Webhook] Tip dispute failed:", tipErr.message)
+    else if ((tipRes as { found?: boolean } | null)?.found) console.log("[Stripe Webhook] Disputed card tip taken back:", dPi)
+  }
   const { data, error } = await supabaseAdmin.rpc("handle_stripe_dispute", {
     p_stripe_dispute_id: dispute.id,
     p_stripe_charge_id: typeof dispute.charge === "string" ? dispute.charge : dispute.charge?.id,
