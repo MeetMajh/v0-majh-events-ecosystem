@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { BookingForm, LiveFloor, Shelf } from "@/components/stores/storefront"
 import { createClient } from "@/lib/supabase/server"
+import { DoItForMe } from "@/components/workflows/do-it-for-me"
 import { DAYS, inZone, money, type Floor } from "@/lib/stores"
 
 export const dynamic = "force-dynamic"
@@ -97,6 +98,15 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           {s.about && <Card><CardContent className="whitespace-pre-wrap p-4 text-sm">{s.about}</CardContent></Card>}
         </div>
       </div>
+
+      {user && (
+        <DoItForMe
+          workflow="store_book_table"
+          subjectId={s.id}
+          title="Book a table for me"
+          description="One press: I find the next free times that fit the store's hours and rules, book the first free table or station, and tell you where to sit. Or pick one yourself below."
+        />
+      )}
 
       <Card>
         <CardHeader><CardTitle className="text-base">Book a table or station</CardTitle></CardHeader>

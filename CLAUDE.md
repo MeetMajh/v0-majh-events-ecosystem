@@ -609,3 +609,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   top-up) -> join (`join_tournament`) -> decklist (asks if required) -> check-in (asks; checks in now or when it opens) -> payment (waits
   for the organiser's `tournament_record_offline_payment`) -> done. UI `<DoItForMe>` (`components/workflows/do-it-for-me.tsx`) on the
   tournament page; the Tigress's `tigress.join` (`guardian_join_tournament`) starts the same run. FAQ `do-it-for-me`.
+- Second workflow `store_book_table` (migrations 217-218): load -> kind (asks only if the store has more than one bookable kind)
+  -> length (from `booking_slot_minutes` / `booking_max_minutes`, step params `lengths`) -> time (next free starts within the store's
+  `hours` in its own time zone, `core.store_open_for`, `core.wf_store_slots`; params `days`, `options`) -> book (`store_book` on the
+  first free unit; outcome `taken` goes back to time) -> done. `<DoItForMe workflow="store_book_table">` on `/stores/<slug>`.

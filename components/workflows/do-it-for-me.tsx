@@ -215,9 +215,9 @@ export function DoItForMe({
                   {(run.outcome?.actions ?? []).map((a) => (
                     <Button key={a.href} asChild size="sm" variant="outline"><Link href={a.href}>{a.label}</Link></Button>
                   ))}
-                  {run.status !== "succeeded" && (
-                    <Button size="sm" onClick={start} disabled={busy}>Try again</Button>
-                  )}
+                  <Button size="sm" variant={run.status === "succeeded" ? "ghost" : "default"} onClick={start} disabled={busy}>
+                    {run.status === "succeeded" ? "Do it again" : "Try again"}
+                  </Button>
                 </div>
               </div>
             )}
