@@ -104,6 +104,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
           workflow="store_book_table"
           subjectId={s.id}
           title="Book a table for me"
+          buttonLabel="Book it for me"
           description="One press: I find the next free times that fit the store's hours and rules, book the first free table or station, and tell you where to sit. Or pick one yourself below."
         />
       )}

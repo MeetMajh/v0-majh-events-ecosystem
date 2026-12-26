@@ -32,11 +32,13 @@ export function DoItForMe({
   subjectId,
   title = "Do it for me",
   description,
+  buttonLabel = "Do it for me",
 }: {
   workflow: string
   subjectId: string
   title?: string
   description?: string
+  buttonLabel?: string
 }) {
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
@@ -142,7 +144,7 @@ export function DoItForMe({
         ) : !run ? (
           <Button onClick={start} disabled={busy} className="gap-2">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            Do it for me
+            {buttonLabel}
           </Button>
         ) : (
           <>
