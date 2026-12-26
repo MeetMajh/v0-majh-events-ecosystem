@@ -151,6 +151,9 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   secret, `lib/streaming/recorder-key.ts`; the token route gives it a hidden watch-only pass; room-composite egress failed
   with "Start signal not received" and is no longer used); admins inspect with `/api/studio/streaming-check?room=` / `?egress=`;
   when LiveKit's concurrent-recording limit is hit the recording is `waiting` (migration 187) and every heartbeat retries it;
+  when the cloud recorder can't start at all (switched off, out of monthly egress minutes, busy) the Studio records on the streamer's
+  device and, at End, uploads it as the stream's replay (`/api/media/video-upload` with `stream_id`; `markMediaReady` sets
+  `stream_sessions.mux_vod_playback_id`, never over a cloud recording) (2026-12-26);
   `/api/cron/stream-sources-check` files missed replays every 10 min (`repairStudioRecordings`);
   **Cost guards (2026-12-17):** "Still streaming?" (`<StillThereGuard>`: no viewers, no chat, no touch for
   `studio_idle_minutes`, then `studio_idle_grace_seconds` to answer, else the stream ends; platform defaults in
