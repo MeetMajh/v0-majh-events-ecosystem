@@ -96,6 +96,14 @@ export async function startStudioRecording(sessionId: string, origin: string): P
       await note(sessionId, { recording_status: "waiting", recording_note: reason, mux_stream_id: null, mux_playback_id: null })
       return { recording: false, reason }
     }
+    // LiveKit's plan has a monthly allowance of recording minutes; once it is used up nothing records in the cloud until
+    // the plan renews or is upgraded. The Studio then records on the streamer's own device and uploads that as the replay.
+    if (/minutes exceeded|quota/i.test(raw)) {
+      const reason = "The cloud recorder is out of minutes for this month, so this stream records on your device and uploads when you end."
+      console.error("[recording] LiveKit egress minutes used up", sessionId)
+      await note(sessionId, { recording_status: "failed", recording_note: reason, mux_stream_id: null, mux_playback_id: null })
+      return { recording: false, reason }
+    }
     console.error("[recording] could not start", sessionId, err)
     await note(sessionId, { recording_status: "failed", recording_note: raw.slice(0, 300) })
     return { recording: false, reason: raw }

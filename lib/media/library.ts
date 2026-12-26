@@ -47,6 +47,16 @@ export async function markMediaReady(mediaId: string, playbackId: string, durati
     published_at: now,
     updated_at: now,
   }).eq("id", mediaId)
+  // A replay uploaded from the streamer's own device (the cloud recorder couldn't run) becomes that stream's replay,
+  // so its watch page plays it like any other recording. Never overwrites a cloud recording.
+  const { data: link } = await admin.from("player_media").select("media_type, stream_id").eq("id", mediaId).maybeSingle()
+  if (link?.media_type === "vod" && link.stream_id) {
+    await admin.from("stream_sessions").update({
+      mux_vod_playback_id: playbackId, recording_status: "ready",
+      recording_note: "Recorded on the streamer's device: the cloud recorder wasn't available for this stream.",
+      updated_at: now,
+    }).eq("id", link.stream_id).is("mux_vod_playback_id", null).is("livekit_egress_id", null)
+  }
   return true
 }
 
@@ -66,6 +76,8 @@ export type NewVideo = {
   gameId?: string | null
   tournamentId?: string | null
   scheduledLiveAt?: string | null
+  /** A studio stream this upload is the replay of (the streamer's own device recording, when the cloud recorder couldn't run). */
+  streamId?: string | null
 }
 
 /** A row for a video the owner is about to upload, plus a one-time Mux upload address for the browser. */
@@ -81,6 +93,7 @@ export async function startVideoUpload(ownerId: string, v: NewVideo, corsOrigin:
     game_id: v.gameId ?? null,
     tournament_id: v.tournamentId ?? null,
     scheduled_live_at: v.scheduledLiveAt ?? null,
+    stream_id: v.streamId ?? null,
     source_type: "mux",
     url: "", // filled in by markMediaReady when Mux has made the video
     moderation_status: "processing",

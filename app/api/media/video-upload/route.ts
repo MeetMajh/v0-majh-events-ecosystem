@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { startVideoUpload, type NewVideo } from "@/lib/media/library"
 import { siteOrigin } from "@/lib/discord/core"
 
@@ -24,9 +24,41 @@ export async function POST(request: NextRequest) {
   const visibility = ["public", "unlisted", "private"].includes(String(b.visibility)) ? (b.visibility as NewVideo["visibility"]) : "public"
   const scheduled = typeof b.scheduled_live_at === "string" && !Number.isNaN(Date.parse(b.scheduled_live_at)) ? b.scheduled_live_at : null
 
+  // The streamer's own device recording of a studio stream the cloud recorder couldn't record (LiveKit out of
+  // recording minutes or recorders): it becomes that stream's replay. Only the streamer, only once, never over a
+  // cloud recording.
+  let streamId: string | null = null
+  let replay: { title: string; visibility: NewVideo["visibility"]; gameId: string | null } | null = null
+  if (typeof b.stream_id === "string" && b.stream_id) {
+    const admin = createAdminClient()
+    const { data: s } = await admin.from("stream_sessions")
+      .select("id, user_id, title, visibility, game_id, started_at, livekit_egress_id, mux_vod_playback_id")
+      .eq("id", b.stream_id).maybeSingle()
+    if (!s || s.user_id !== user.id) return NextResponse.json({ error: "That isn't your stream." }, { status: 403 })
+    if (s.livekit_egress_id || s.mux_vod_playback_id) {
+      return NextResponse.json({ error: "This stream was recorded in the cloud, so its replay is already on its way.", reason: "already_recorded" }, { status: 409 })
+    }
+    const { data: existing } = await admin.from("player_media").select("id").eq("stream_id", s.id).eq("media_type", "vod").maybeSingle()
+    if (existing) return NextResponse.json({ error: "This stream already has a replay.", reason: "already_recorded" }, { status: 409 })
+    const day = s.started_at ? new Date(s.started_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""
+    streamId = s.id
+    replay = { title: `${s.title || "MAJH stream"}${day ? ` (${day})` : ""}`, visibility: s.visibility === "public" ? "public" : "unlisted", gameId: s.game_id ?? null }
+    await admin.from("stream_sessions").update({
+      recording_status: "processing", recording_note: "Uploading the recording made on the streamer's device.", updated_at: new Date().toISOString(),
+    }).eq("id", s.id)
+  }
+
   try {
     const origin = siteOrigin(new URL(request.url).origin)
-    const r = await startVideoUpload(user.id, {
+    const r = await startVideoUpload(user.id, replay ? {
+      title: replay.title,
+      description: "The full stream, recorded on the streamer's device.",
+      mediaType: "vod",
+      category: "stream",
+      visibility: replay.visibility,
+      gameId: replay.gameId,
+      streamId,
+    } : {
       title,
       description: typeof b.description === "string" ? b.description : null,
       mediaType: type,

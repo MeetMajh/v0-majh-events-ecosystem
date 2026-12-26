@@ -13,6 +13,8 @@ export type VideoMeta = {
   visibility?: "public" | "unlisted" | "private"
   game_id?: string | null
   scheduled_live_at?: string | null
+  /** The studio stream this recording is the replay of (device recording when the cloud recorder couldn't run). */
+  stream_id?: string | null
 }
 
 export async function uploadVideo(file: Blob, meta: VideoMeta, onProgress?: (percent: number) => void): Promise<{ mediaId: string; mediaUrl: string }> {

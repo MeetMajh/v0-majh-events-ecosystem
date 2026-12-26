@@ -139,6 +139,10 @@ function MajhStudioContent() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const recordedChunksRef = useRef<Blob[]>([])
   const [isRecording, setIsRecording] = useState(false)
+  // Device recording standing in for the cloud recorder (LiveKit out of recording minutes or recorders): started by
+  // itself at Go Live and uploaded as the stream's replay at End.
+  const autoReplayRef = useRef(false)
+  const [replayUpload, setReplayUpload] = useState<number | null>(null)
   // the last local recording: saved into the media library (or downloaded) when the creator chooses
   // chunks: one per second (MediaRecorder timeslice 1000), so "keep the first N seconds" is exact to a second
   const [recording, setRecording] = useState<{ blob: Blob; url: string; ext: string; chunks: Blob[]; type: string } | null>(null)
@@ -402,11 +406,11 @@ function MajhStudioContent() {
   // Recording
   // ─────────────────────────────────────────────────────────────────────────────
 
-  const startRecording = () => {
+  const startRecording = (auto = false) => {
     const streamToRecord = screenStream || cameraStream
     if (!streamToRecord) {
-      toast.error("No video source to record")
-      return
+      if (!auto) toast.error("No video source to record")
+      return false
     }
 
     try {
@@ -429,16 +433,49 @@ function MajhStudioContent() {
         })
         setKeepSeconds(recordedChunksRef.current.length)
         setSavedUrl(null)
-        toast.success("Recording stopped. Save it to your media or download it below.")
+        if (!autoReplayRef.current) toast.success("Recording stopped. Save it to your media or download it below.")
       }
       
       mediaRecorderRef.current = mediaRecorder
       mediaRecorder.start(1000) // Collect data every second
       setIsRecording(true)
-      toast.success("Recording started")
+      if (!auto) toast.success("Recording started")
+      return true
     } catch (err) {
       console.error("Recording error:", err)
-      toast.error("Failed to start recording")
+      if (!auto) toast.error("Failed to start recording")
+      return false
+    }
+  }
+
+  // End of a stream the cloud couldn't record: stop the device recording and upload it as the stream's replay.
+  const uploadDeviceReplay = async (sessionId: string) => {
+    const recorder = mediaRecorderRef.current
+    if (!recorder || recorder.state === "inactive") return
+    const stopped = new Promise<void>((resolve) => recorder.addEventListener("stop", () => resolve(), { once: true }))
+    recorder.stop()
+    setIsRecording(false)
+    await stopped
+    const type = (recorder.mimeType || "video/webm").split(";")[0]
+    const blob = new Blob(recordedChunksRef.current, { type })
+    if (!blob.size) return
+    const guard = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener("beforeunload", guard)
+    setReplayUpload(0)
+    const t = toast.loading("Saving your replay: keep this tab open until it finishes.")
+    try {
+      const r = await uploadVideo(blob, { title: title || "MAJH stream", stream_id: sessionId }, setReplayUpload)
+      toast.success("Replay saved. It will be on your stream's page in a minute or two.", { id: t })
+      setSavedUrl(r.mediaUrl)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Couldn't save the replay."
+      // The cloud recorder started after all: its replay is the one that counts. The device copy stays below to download.
+      if (/already/i.test(msg)) toast.success("Your stream was recorded in the cloud after all; the replay is on its way.", { id: t })
+      else toast.error(`${msg} Your recording is still below: save or download it before leaving.`, { id: t })
+    } finally {
+      window.removeEventListener("beforeunload", guard)
+      setReplayUpload(null)
+      autoReplayRef.current = false
     }
   }
 
@@ -643,8 +680,15 @@ function MajhStudioContent() {
       toast.success("You are now LIVE!")
       if (result.recording?.recording) {
         toast.info("Recording: the replay will be on your watch page when you end.")
-      } else if (result.recording?.reason) {
-        toast.warning(`Not recording: ${result.recording.reason}`)
+      } else {
+        // The cloud recorder can't take this stream (switched off, out of minutes, or every recorder busy): record on
+        // this device instead and upload it as the replay at End, so a stream is never lost.
+        if (!isRecording && startRecording(true)) {
+          autoReplayRef.current = true
+          toast.info("Recording on this device: the replay uploads when you end the stream.")
+        } else if (result.recording?.reason) {
+          toast.warning(`Not recording: ${result.recording.reason}`)
+        }
       }
       setIsLive(true)
       mutateSession()
@@ -677,6 +721,7 @@ function MajhStudioContent() {
       await publisher.stop()
       toast.success("Stream ended")
       setIsLive(false)
+      if (autoReplayRef.current) await uploadDeviceReplay(session.id)
       stopStream()
       mutateSession()
     } catch (err) {
@@ -716,6 +761,11 @@ function MajhStudioContent() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       {isLive && session && <StillThereGuard sessionId={session.id} onEnd={endLive} />}
+      {replayUpload !== null && (
+        <div className="sticky top-0 z-[60] bg-amber-500/15 px-4 py-2 text-center text-sm">
+          Saving your replay ({replayUpload}%). Keep this tab open until it finishes.
+        </div>
+      )}
       <div className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
         <div className="container mx-auto flex flex-wrap items-center justify-between gap-2 px-2 py-3 sm:px-4">
           <div className="flex items-center gap-4">
@@ -897,7 +947,7 @@ function MajhStudioContent() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={startRecording}
+                        onClick={() => startRecording()}
                         disabled={!hasAnyStream}
                       >
                         <CircleDot className="h-4 w-4 mr-2 text-destructive" />
