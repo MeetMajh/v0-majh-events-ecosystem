@@ -429,7 +429,9 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   return `{ok, text, actions}`; anything that isn't read/explain shows a confirmation card whose one-time token is kept server-side.
   The service client only reads rows (`guardian_engine_rows`) and writes sessions/log (`guardian_session_*`, `guardian_log_add`).
 - UI: `<GuardianDock>` in `app/layout.tsx` (hidden on /overlay, /studio/camera, /auth and in picture-in-picture). Avatars in
-  `public/guardians/` (interim crops; KapMedia9's redraws replace them, same file names).
+  `public/guardians/`: KapMedia9's art for the Lion, Tigress, Unicorn and Fish (2026-12-26), interim crops for the rest (same file names).
+  `core.guardians.art` (migration 214) holds each Guardian's `thinking` avatar (shown while it answers), full-body `poses`, `poster`
+  and `artist`; files under `public/guardians/poses|posters/`. New art = files + an update to that row, never a list in code.
 - **Cases and escalation:** `guardian_case_open` -> reference `MJ-YYYY-NNNNN`; ladder staff -> moderator -> tournament coordinator ->
   business manager -> platform owner (tiers with nobody in them are skipped; `core.guardian_sweep` every 5 min moves unclaimed cases
   up). Member: `/dashboard/support`; staff: `/dashboard/support/desk` (`guardian_case_desk/reply/act`). Tournament judge calls

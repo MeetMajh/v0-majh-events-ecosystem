@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 const SITE_KEY = "pk_majh_site"
 const HIDE = [/^\/overlay\//, /^\/studio\/camera\//, /^\/auth\//, /^\/embed\//]
 
-type Guardian = { key: string; name: string; title: string; greeting: string; accent: string; avatar: string;
+type Guardian = { key: string; name: string; title: string; greeting: string; accent: string; avatar: string; art?: { thinking?: string };
   menu: Array<{ key: string; title: string; description: string; kind: string; href: string | null; sign_in: boolean }> }
 type Option = { label: string; value: string; hint?: string }
 type Reply = {
@@ -126,7 +126,7 @@ export function GuardianDock({ deploymentKey, embedded = false, host }: { deploy
           <div className="flex items-center gap-3 border-b px-3 py-2" style={{ borderBottomColor: g?.accent }}>
             {g && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={g.avatar} alt="" className="h-10 w-10 rounded-full border-2 object-cover" style={{ borderColor: g.accent }} />
+              <img src={busy && g.art?.thinking ? g.art.thinking : g.avatar} alt="" className="h-10 w-10 rounded-full border-2 object-cover" style={{ borderColor: g.accent }} />
             )}
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{g?.name ?? "MAJH Guardians"}</p>
@@ -197,7 +197,15 @@ export function GuardianDock({ deploymentKey, embedded = false, host }: { deploy
                 )}
               </GuardianLine>
             ))}
-            {busy && <p className="text-xs text-muted-foreground">…</p>}
+            {busy && (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                {g?.art?.thinking && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={g.art.thinking} alt="" className="h-7 w-7 animate-pulse rounded-full border object-cover" style={{ borderColor: g.accent }} />
+                )}
+                <span>{g ? `${g.name} is thinking…` : "…"}</span>
+              </div>
+            )}
             <div ref={bottom} />
           </div>
           <form className="flex gap-2 border-t p-2" onSubmit={(e) => {

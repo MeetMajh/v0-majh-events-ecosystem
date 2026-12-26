@@ -14,7 +14,8 @@ export const metadata = {
   designed skills are written up and switched off until a business needs them. Nothing here is typed by hand.
 */
 type Skill = { key: string; title: string; description: string; purpose: string | null; status: "live" | "designed"; maturity: number; interfaces: string[] }
-type Guardian = { key: string; name: string; persona: string | null; title: string; department: string; stands_for: string; tagline: string | null; accent: string; avatar: string; live: boolean; skills: Skill[] }
+type Guardian = { key: string; name: string; persona: string | null; title: string; department: string; stands_for: string; tagline: string | null; accent: string; avatar: string; live: boolean; skills: Skill[]
+  art?: { full?: string; thinking?: string; poster?: string; artist?: string; poses?: Record<string, string> } }
 const MATURITY = ["", "Designed", "Built", "Verified", "In use", "Portable", "Commercial"]
 
 export default async function CapabilitiesPage() {
@@ -40,6 +41,12 @@ export default async function CapabilitiesPage() {
       <div className="grid gap-6 md:grid-cols-2">
         {guardians.map((g) => (
           <section key={g.key} className="space-y-3 rounded-xl border p-5" style={{ borderTopColor: g.accent, borderTopWidth: 4 }}>
+            {g.art?.full && (
+              // Full-body art by KapMedia9 (core.guardians.art, migration 214)
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={g.art.full} alt={`${g.name}, MAJH Guardian`} loading="lazy"
+                   className="float-right ml-3 h-44 w-auto object-contain drop-shadow-md sm:h-56" />
+            )}
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={g.avatar} alt={g.name} className="h-16 w-16 rounded-full border-2 object-cover" style={{ borderColor: g.accent }} />
@@ -68,7 +75,8 @@ export default async function CapabilitiesPage() {
         ))}
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        Widget: runs on your own site. API: for your developers. MCP: for AI assistants and agents. Character art is in production.
+        Widget: runs on your own site. API: for your developers. MCP: for AI assistants and agents. Character art by KapMedia9; the remaining
+        Guardians' art is on its way.
       </p>
     </div>
   )
