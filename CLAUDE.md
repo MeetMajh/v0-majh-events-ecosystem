@@ -587,3 +587,25 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   App: `lib/prize-wall.ts` (`stripePrizeMoneyAllowed()` -> `prize_money_via_stripe()`) guards every Stripe Checkout, PaymentIntent and
   transfer for tournament entries, prize pools and prize payouts. Withdrawing after paying the organiser never refunds to the wallet.
 - Letter to Stripe: Docs artifact "Letter to Stripe: MAJH Events platform, prizes and compliance" (2026-12-23).
+
+## "Do it for me" workflows (migrations 215-216, founder 2026-12-26)
+
+- **A capability can be a workflow: connected steps that reach an outcome, run by the database, no AI.** Definitions are rows:
+  `core.workflows` (key, title, start step, button), `core.workflow_steps` (title shown to the person, handler, params, and `next`:
+  outcome -> next step, which is how branches are written), `core.workflow_handlers` (whitelist: key -> core function
+  `(run public.workflow_runs, step core.workflow_steps) -> jsonb`). A new workflow or branch is rows plus, if needed, a new handler.
+- A handler returns one of: `{outcome, message, skipped?, set?}` (route on), `{need: {field, kind text|textarea|choice, label, help,
+  example, pattern, error, options}}` (ask the person, only for what's missing), `{wait: {at | recheck_seconds}, message, actions}`
+  (outside world: organiser, check-in opening, a top-up), `{end: succeeded|failed, message, actions}`. Handlers call the same
+  functions the site calls, acting as the person (`core.workflow_advance` sets their claims).
+- Runs: `public.workflow_runs` + `public.workflow_run_events` (own rows only, Realtime; written only by the engine). One active run per
+  person + workflow + subject (pressing again resumes it). Calls: `workflow_start(workflow, subject, input)`, `workflow_provide(run, input)`,
+  `workflow_cancel(run)`, `workflow_run(run)`, `my_workflow_run(workflow, subject)`, `workflow_catalog()` (public).
+- **Without anyone watching:** `core.workflow_sweep` (pg_cron `workflow-sweep`, every minute) resumes waiting runs when due, recovers
+  stalled ones, and closes runs that waited `workflow_input_expiry_days` (7) for an answer. Megaphones wake waiting runs at once: an entry's
+  payment/status changing (`tournament_participants`), check-in times/start/status changing (`tournaments`). Switch `workflows`.
+- First workflow `tournament_register`: load (new / already registered / left) -> open -> in-game name (when the game has a handle and the
+  event uses match rooms, params) -> fee (free / pay the organiser while `stripe_prize_contests` is off / wallet) -> wallet (waits for a
+  top-up) -> join (`join_tournament`) -> decklist (asks if required) -> check-in (asks; checks in now or when it opens) -> payment (waits
+  for the organiser's `tournament_record_offline_payment`) -> done. UI `<DoItForMe>` (`components/workflows/do-it-for-me.tsx`) on the
+  tournament page; the Tigress's `tigress.join` (`guardian_join_tournament`) starts the same run. FAQ `do-it-for-me`.
