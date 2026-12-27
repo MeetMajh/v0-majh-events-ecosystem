@@ -183,7 +183,7 @@ export function StorePayments({ storeId }: { storeId: string }) {
       <CardHeader>
         <CardTitle className="text-base">Card payments into your own Stripe account {a?.status === "active" ? <Badge className="ml-1">Connected</Badge> : a ? <Badge variant="outline" className="ml-1">Setup not finished</Badge> : <Badge variant="outline" className="ml-1">Not connected</Badge>}</CardTitle>
         <CardDescription>
-          Connect {p.business?.name ?? "your business"}'s Stripe account and card orders are paid straight into it: you are the seller, Stripe pays you out on your own schedule, and refunds and disputes are handled in your Stripe dashboard. MAJH takes its {(p.fee_bps / 100).toFixed(2)}% fee from each sale automatically; nothing is held by MAJH. Until you connect, card orders are paid to MAJH and paid out to you.
+          Connect {p.business?.name ?? "the selling business"}'s Stripe account and card orders are paid straight into it: you are the seller, Stripe pays you out on your own schedule, and refunds and disputes are handled in your Stripe dashboard. MAJH takes its {(p.fee_bps / 100).toFixed(2)}% fee from each sale automatically; nothing is held by MAJH. Until you connect, card orders are paid to MAJH and paid out to you.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
@@ -192,7 +192,9 @@ export function StorePayments({ storeId }: { storeId: string }) {
           <p>Stripe account ending {a.ending} · {a.charges_enabled ? "taking card payments" : "can't take payments yet"} · {a.payouts_enabled ? "payouts on" : "payouts not on yet"}
             {a.due.length > 0 && <span className="text-muted-foreground"> · Stripe still needs {a.due.length} detail{a.due.length === 1 ? "" : "s"} from you</span>}</p>
         )}
-        {p.can_connect ? (
+        {!p.business ? (
+          <p className="text-muted-foreground">First pick the business that sells (Online checkout, step 1). Then its owner or admin can connect that business's Stripe account here.</p>
+        ) : p.can_connect ? (
           <div className="flex flex-wrap gap-2">
             {(!a || a.status !== "active") && p.running && (
               <Button disabled={busy} onClick={() => post("connect")}>{a ? "Finish setting up with Stripe" : "Connect a Stripe account"}</Button>

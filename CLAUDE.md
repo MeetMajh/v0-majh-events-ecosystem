@@ -617,7 +617,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 ## Marketplace steps 1-3 (migrations 219-221, founder 2026-12-26; plan: Whiteboard "Virtual game store marketplace: build plan")
 
 - **Spreadsheet import (219):** `store_product_import(store, rows, commit, options, file)` takes rows keyed by the file's own headers
-  (parsed in the browser by `lib/csv.ts`). Header names, category words, condition words and "no variant" names are rows
+  (parsed in the browser by `lib/csv.ts`); with no category column the product type is tried (222). Header names, category words, condition words and "no variant" names are rows
   (`core.store_import_columns` aliases, best first, `*` = starts with; `core.store_import_category_aliases`;
   `core.store_import_condition_aliases`; `platform_config.store_import_blank_variants`): a new export format is rows. Preview first
   (commit false); import creates/updates by SKU (barcode if no SKU) through `store_product_set` and sets the shelf count through
