@@ -6,6 +6,7 @@ import { getTournamentStandings, getCurrentRound, getTournamentPhases, getAllTou
 import { RegistrationButton } from "@/components/esports/registration-button"
 import { DoItForMe } from "@/components/workflows/do-it-for-me"
 import { PlayerHelp } from "@/components/tournaments/player-help"
+import { PayOrganizer } from "@/components/tournaments/pay-organizer"
 import { TournamentTabs } from "@/components/esports/tournament-tabs"
 import { FeatureMatchCard } from "@/components/esports/feature-match-card"
 import { Badge } from "@/components/ui/badge"
@@ -150,6 +151,7 @@ export default async function TournamentDetailPage({ params }: { params: Promise
             title="Register me for this tournament"
             description="One press: I check the event is open, ask only for what's missing, register you, handle the entry fee the way this event takes it, submit your decklist and check you in."
           />
+          {isRegistered && (tournament.entry_fee_cents ?? 0) > 0 && <PayOrganizer tournamentId={tournament.id} />}
           {isRegistered && (
             <div id="help" className="scroll-mt-24">
               <PlayerHelp tournamentId={tournament.id} />

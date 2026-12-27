@@ -2,6 +2,7 @@
 
 import { TicketInbox } from "@/components/staff/ticket-inbox"
 import { OfflinePaymentsCard } from "@/components/tournaments/offline-payments-card"
+import { PayLinksCard } from "@/components/tournaments/pay-organizer"
 import { TopCutCard } from "@/components/tournaments/top-cut-card"
 import { DiscordCard } from "@/components/tournaments/discord-card"
 import { TournamentLiveRefresh } from "@/components/tournaments/tournament-live-refresh"
@@ -2650,6 +2651,7 @@ const handleAddPlayer = () => {
                       {paymentSummary?.paidCount ?? 0} paid / {paymentSummary?.pendingCount ?? 0} pending
 
                     </div>
+                    {(tournament.entry_fee_cents ?? 0) > 0 && <PayLinksCard tournamentId={tournament.id} />}
                     <OfflinePaymentsCard tournamentId={tournament.id} entryFeeCents={tournament.entry_fee_cents ?? 0} />
                   </CardContent>
                 </Card>

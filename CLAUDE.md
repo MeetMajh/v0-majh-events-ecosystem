@@ -652,3 +652,16 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   reference of the payment finance made outside Stripe. Browser: `useCardPayments()` (`lib/use-card-payments.ts`) hides card buttons
   and shows the paused notice (Add funds dialogs, storefront, store Retail card).
 - A new provider gets its OWN switch and code path; don't switch `stripe_payments` back on to mean "cards work again".
+
+## Organiser payment links (migration 224, founder 2026-12-27)
+
+- Entry fees go straight to the organiser; MAJH never holds them. Methods are rows in `core.payment_link_kinds` (square, cashapp,
+  zelle, bank_transfer, in_person, other_link; paypal and venmo OFF with the reason: PayPal's acceptable use policy). A link kind checks
+  https + its hosts (`core.pay_link_valid`). Organisers/TOs: `tournament_pay_link_set` / `tournament_pay_link_remove`.
+- `tournament_pay_options(t)` (public): links to everyone, handles and venue notes only to entrants and the organiser side.
+- Player: `tournament_payment_claim(t, kind, reference)` ("I've paid", one open claim, notifies organiser + TOs),
+  `tournament_payment_claim_withdraw`. Organiser: `tournament_payment_claims_list`, `tournament_payment_claim_decide(claim, confirm, reason)`:
+  confirm calls `tournament_record_offline_payment` (kind's `offline_method`), reject needs a reason the player sees. Claims wake the
+  registration workflow (`core.wf_wake_on_claim`); `wf_reg_payment` names the methods and points to `#pay`.
+- UI: `components/tournaments/pay-organizer.tsx`: `<PayOrganizer>` on the tournament page, `<PayLinksCard>` on the controller money card.
+  FAQ `pay-the-organiser`.
