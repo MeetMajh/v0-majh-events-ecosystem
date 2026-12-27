@@ -27,7 +27,7 @@ async function call(fn: string, args: Record<string, unknown>): Promise<Res> {
 type Product = { id: string; sku: string; barcode: string | null; name: string; category: string; category_label: string; subcategory: string | null; brand: string | null
   manufacturer: string | null; variant: string | null; condition: string | null; price_cents: number; cost_cents: number | null; tax_category: string | null; reorder_at: number
   supplier: string | null; storage_location: string | null; preorder: boolean; release_date: string | null; active: boolean; image_url: string | null; description: string | null
-  on_hand: number; held: number; reorder: boolean }
+  on_hand: number; held: number; reorder: boolean; delivery?: "pickup" | "digital"; file_name?: string | null; file_bytes?: number | null }
 type Inv = { ok: boolean; reason?: string; manager: boolean; products: Product[]; holds: Array<{ id: string; product: string; sku: string; qty: number; who: string; expires_at: string; created_at: string }>
   moves: Array<{ id: number; product: string; qty: number; reason: string; note: string | null; ref: string | null; who: string | null; at: string }>
   categories: Array<{ key: string; label: string; examples: string }>; tax_categories: string[] }
@@ -140,7 +140,7 @@ function ProductForm({ storeId, product, inv, onDone }: { storeId: string; produ
     manufacturer: p?.manufacturer ?? "", variant: p?.variant ?? "", condition: p?.condition ?? "", price: p ? (p.price_cents / 100).toFixed(2) : "",
     cost: p?.cost_cents != null ? (p.cost_cents / 100).toFixed(2) : "", tax_category: p?.tax_category ?? "merchandise", reorder_at: String(p?.reorder_at ?? 0),
     supplier: p?.supplier ?? "", storage_location: p?.storage_location ?? "", preorder: p?.preorder ?? false, release_date: p?.release_date ?? "",
-    image_url: p?.image_url ?? "", description: p?.description ?? "", active: p?.active ?? true,
+    image_url: p?.image_url ?? "", description: p?.description ?? "", active: p?.active ?? true, delivery: p?.delivery ?? "pickup",
   })
   const [err, setErr] = useState<string | null>(null)
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }))
@@ -150,7 +150,7 @@ function ProductForm({ storeId, product, inv, onDone }: { storeId: string; produ
     if (!f.price || Number.isNaN(Number(f.price))) { setErr("Enter a price."); return }
     const r = await call("store_product_set", { p_store: storeId, p_product: p?.id ?? null, p_fields: fields })
     if (!r.ok) { setErr(reasonText(r.reason)); return }
-    onDone(p ? `${f.name} saved.` : `${f.name} added. Receive stock to put it on the shelf.`)
+    onDone(p ? `${f.name} saved.` : f.delivery === "digital" ? `${f.name} added. Open it again to attach the file buyers download.` : `${f.name} added. Receive stock to put it on the shelf.`)
   }
   const field = (k: keyof typeof f, label: string, ph = "") => (
     <label className="text-xs">{label}<Input className="mt-1" value={String(f[k])} onChange={(e) => set(k, e.target.value)} placeholder={ph} /></label>
@@ -179,6 +179,13 @@ function ProductForm({ storeId, product, inv, onDone }: { storeId: string; produ
         <label className="flex items-center gap-1"><input type="checkbox" checked={f.preorder} onChange={(e) => set("preorder", e.target.checked)} /> Pre-order</label>
         <label className="flex items-center gap-1"><input type="checkbox" checked={f.active} onChange={(e) => set("active", e.target.checked)} /> On sale</label>
       </div>
+      <label className="text-xs">Delivery
+        <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={f.delivery} onChange={(e) => { set("delivery", e.target.value); if (e.target.value === "digital") { set("category", "digital"); set("tax_category", "digital_goods") } }}>
+          <option value="pickup">Picked up at the counter</option>
+          <option value="digital">Digital download</option>
+        </select></label>
+      {f.delivery === "digital" && p && <DigitalFile productId={p.id} fileName={p.file_name ?? null} fileBytes={p.file_bytes ?? null} />}
+      {f.delivery === "digital" && !p && <p className="text-xs text-muted-foreground sm:col-span-3">Add the product first, then open it again to attach the file.</p>}
       <label className="text-xs sm:col-span-4">Description<Textarea className="mt-1" rows={2} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
       <div className="flex gap-2 sm:col-span-4">
         <Button size="sm" onClick={save}>{p ? "Save product" : "Add product"}</Button>
@@ -502,5 +509,36 @@ function StoreMoney({ floor, platformAdmin }: { floor: Floor; platformAdmin: boo
         {note && <p>{note}</p>}
       </CardContent>
     </Card>
+  )
+}
+
+/* The file a digital product delivers (migration 228): uploaded from the browser straight to MAJH's private storage with a
+   15-minute link from /api/stores/products/<id>/file, then checked and recorded. Buyers download it from My store visits. */
+function DigitalFile({ productId, fileName, fileBytes }: { productId: string; fileName: string | null; fileBytes: number | null }) {
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [current, setCurrent] = useState<{ name: string | null; bytes: number | null }>({ name: fileName, bytes: fileBytes })
+  async function upload(file: File) {
+    setBusy(true); setNote("Uploading...")
+    try {
+      const post = (body: unknown) => fetch(`/api/stores/products/${productId}/file`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then((r) => r.json() as Promise<{ ok: boolean; reason?: string; url?: string; key?: string; name?: string; type?: string; max_bytes?: number }>)
+      const start = await post({ action: "start", name: file.name, bytes: file.size, type: file.type })
+      if (!start.ok || !start.url) {
+        setNote(start.reason === "file_too_big" ? `That file is too big (the limit is ${Math.round((start.max_bytes ?? 0) / 1048576)} MB).` : reasonText(start.reason)); return
+      }
+      const put = await fetch(start.url, { method: "PUT", body: file, headers: { "Content-Type": start.type ?? "application/octet-stream" } }).catch(() => null)
+      if (!put || !put.ok) { setNote("The upload was blocked by storage. A MAJH platform admin needs to allow uploads once (Help: "Selling digital downloads")."); return }
+      const done = await post({ action: "finish", key: start.key, name: start.name, bytes: file.size, type: start.type })
+      if (!done.ok) { setNote(reasonText(done.reason)); return }
+      setCurrent({ name: start.name ?? file.name, bytes: file.size }); setNote("File attached. Buyers get it right after they pay.")
+    } finally { setBusy(false) }
+  }
+  return (
+    <div className="text-xs sm:col-span-3">
+      <p>File buyers download: {current.name ? `${current.name} (${Math.max(1, Math.round((current.bytes ?? 0) / 1024))} KB)` : <span className="text-destructive">none yet; the product can't be bought until one is attached</span>}</p>
+      <input type="file" className="mt-1 text-xs" disabled={busy} onChange={(e) => { const fl = e.target.files?.[0]; if (fl) void upload(fl); e.target.value = "" }} />
+      {note && <p className="mt-1">{note}</p>}
+    </div>
   )
 }

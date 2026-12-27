@@ -132,7 +132,7 @@ export function BookingForm({ floor, signedIn }: { floor: Floor; signedIn: boole
 }
 
 type Product = { id: string; name: string; category: string; subcategory: string | null; brand: string | null; variant: string | null; condition: string | null
-  price_cents: number; image_url: string | null; description: string | null; preorder: boolean; release_date: string | null; available: number }
+  price_cents: number; image_url: string | null; description: string | null; preorder: boolean; release_date: string | null; available: number; delivery?: "pickup" | "digital" }
 type Catalog = { ok: boolean; store: { id: string; name: string; slug: string }; checkout: boolean; categories: Array<{ key: string; label: string; count: number }>; products: Product[]; hold_days: number }
 
 export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
@@ -189,12 +189,12 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
               )}
               <p className="text-lg font-semibold">{money(p.price_cents)}</p>
               <p className={p.available > 0 ? "text-emerald-600" : "text-muted-foreground"}>
-                {p.preorder ? `Pre-order${p.release_date ? ` · out ${p.release_date}` : ""}` : p.available > 0 ? `${p.available} in stock` : "Out of stock"}
+                {p.delivery === "digital" ? (p.available > 0 ? "Instant download after payment" : "Coming soon") : p.preorder ? `Pre-order${p.release_date ? ` · out ${p.release_date}` : ""}` : p.available > 0 ? `${p.available} in stock` : "Out of stock"}
               </p>
               {(p.available > 0 || p.preorder) && (signedIn ? (
                 <div className="flex flex-wrap gap-2">
                   {data.checkout && <Button size="sm" disabled={busy} onClick={() => addToCart(p)}>{cart[p.id] ? `In cart: ${cart[p.id]} (add one)` : "Add to cart"}</Button>}
-                  <Button size="sm" variant={data.checkout ? "outline" : "default"} disabled={busy} onClick={() => hold(p)}>{p.preorder ? "Pre-order, pay at pickup" : "Hold, pay at pickup"}</Button>
+                  {p.delivery !== "digital" && <Button size="sm" variant={data.checkout ? "outline" : "default"} disabled={busy} onClick={() => hold(p)}>{p.preorder ? "Pre-order, pay at pickup" : "Hold, pay at pickup"}</Button>}
                 </div>
               ) : <Button asChild size="sm" variant="outline"><Link href={`/auth/login?next=/stores/${slug}`}>Sign in to buy or hold</Link></Button>)}
             </CardContent>

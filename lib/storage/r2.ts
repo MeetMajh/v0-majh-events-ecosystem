@@ -48,7 +48,7 @@ export async function r2Request(
   const c = r2Config()
   if (!c) throw new Error(`R2 is not set up (missing ${r2Missing().join(", ")})`)
   const host = `${c.account}.r2.cloudflarestorage.com`
-  const path = `/${c.bucket}/${encKey(key)}`
+  const path = key ? `/${c.bucket}/${encKey(key)}` : `/${c.bucket}`
   const query = opts.query ?? {}
   const { amz, date } = stamp()
   const payloadHash = opts.body === undefined ? sha256("") : sha256(opts.body)
@@ -182,4 +182,38 @@ export async function r2SelfTest(): Promise<{ ok: boolean; detail: string }> {
   } catch (err) {
     return { ok: false, detail: err instanceof Error ? err.message : String(err) }
   }
+}
+
+/**
+ * A short-lived link a browser can PUT one file to (digital products, migration 228). Only the host is signed, so the browser
+ * may send any content type; the server checks the size in the bucket before recording the file. Needs the bucket's CORS to
+ * allow PUT from majhevents.com (r2EnsureUploadCors).
+ */
+export function r2SignedPutUrl(key: string, expiresSeconds = 15 * 60): string {
+  const c = r2Config()
+  if (!c) throw new Error(`R2 is not set up (missing ${r2Missing().join(", ")})`)
+  const host = `${c.account}.r2.cloudflarestorage.com`
+  const path = `/${c.bucket}/${encKey(key)}`
+  const { amz, date } = stamp()
+  const scope = `${date}/auto/s3/aws4_request`
+  const query: Record<string, string> = {
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential": `${c.keyId}/${scope}`,
+    "X-Amz-Date": amz,
+    "X-Amz-Expires": String(Math.min(Math.max(60, expiresSeconds), 3600)),
+    "X-Amz-SignedHeaders": "host",
+  }
+  const canonical = ["PUT", path, canonicalQuery(query), `host:${host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n")
+  const toSign = ["AWS4-HMAC-SHA256", amz, scope, sha256(canonical)].join("\n")
+  const signature = createHmac("sha256", signingKey(c.secret, date)).update(toSign).digest("hex")
+  return `https://${host}${path}?${canonicalQuery(query)}&X-Amz-Signature=${signature}`
+}
+
+/** Allows browsers on these origins to PUT straight to the bucket (and GET signed links). Needs a key allowed to change bucket settings. */
+export async function r2EnsureUploadCors(origins: string[]): Promise<{ ok: boolean; detail: string }> {
+  const rules = `<CORSConfiguration><CORSRule>${origins.map((o) => `<AllowedOrigin>${o}</AllowedOrigin>`).join("")}<AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>`
+  const md5 = createHash("md5").update(rules).digest("base64")
+  const res = await r2Request("PUT", "", { query: { cors: "" }, body: rules, headers: { "content-type": "application/xml", "content-md5": md5 } })
+  if (res.ok) return { ok: true, detail: `Uploads from ${origins.join(", ")} are allowed.` }
+  return { ok: false, detail: `R2 answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}` }
 }

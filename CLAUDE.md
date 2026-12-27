@@ -676,3 +676,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `square_amount_mismatch` financial alert, 227). Buyer returns via `/api/stores/checkout/square-return`; `/api/cron/square-orders` (5 min)
   confirms the rest. Refunds once per order through Square (`sr_<order>`, `store_order_square_refunded`). Books: "MAJH checkout: Square".
 - Admin check (no keys returned): `GET /api/admin/square-check`.
+
+## Digital downloads (migration 228, founder 2026-12-27)
+
+- `store_products.delivery` pickup | digital; a digital product has a file in MAJH's private R2 bucket (`digital/<store>/<product>/...`,
+  `digital_file_key/name/bytes/type`), no stock, and is buyable only with a file (`core.store_price`, `store_catalog` available 20/0).
+  Category `digital`, tax category `digital_goods` (rows). Settle takes no stock for digital items; an all-digital order goes straight to
+  `collected`; refunds return stock only for pickup items.
+- Managers upload: `POST /api/stores/products/<id>/file` start (`store_product_file_begin` -> signed PUT link, `r2SignedPutUrl`) / finish
+  (size checked in R2 -> `store_product_file_set`, old file deleted). Bucket CORS for browser PUTs: `POST /api/admin/storage-cors` (owners).
+- Buyers: `my_digital_items()` (`<MyDownloads>` on /dashboard/my-store); `GET /api/stores/downloads/<order item>` -> `store_digital_download`
+  (buyer, paid/collected, under `store_digital_download_limit`, logged in `store_digital_downloads`) -> signed link for `store_digital_link_minutes`.
+  Limits are `core.platform_config` rows. FAQ `store-digital-downloads`.
