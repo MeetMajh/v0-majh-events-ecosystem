@@ -4,6 +4,7 @@ import { stripe } from "@/lib/stripe"
 import { siteUrl } from "@/lib/site-url"
 import type { StoreOrderRoute } from "@/lib/stores/payments"
 import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
+import { createSquarePaymentLink, squareConfigured } from "@/lib/square"
 
 export const dynamic = "force-dynamic"
 
@@ -24,7 +25,14 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ ok: false, reason: "sign_in" }, { status: 401 })
-  if (body.method === "card" && !(await cardPaymentsAllowed())) return NextResponse.json({ ok: false, reason: CARD_PAUSED_MESSAGE }, { status: 409 })
+  // Card provider per store (migration 225): MAJH's own stores use MAJH's Square account; Stripe only if its switch runs (223).
+  let provider: string | null = null
+  if (body.method === "card") {
+    const { data: prov } = await supabase.rpc("store_card_provider", { p_store: body.store })
+    provider = (prov as string | null) ?? null
+    if (provider === "square" && !squareConfigured()) provider = null
+    if (!provider || (provider === "stripe" && !(await cardPaymentsAllowed()))) return NextResponse.json({ ok: false, reason: CARD_PAUSED_MESSAGE }, { status: 409 })
+  }
   const { data, error } = await supabase.rpc("store_order_place", {
     p_store: body.store,
     p_items: body.items.map((i) => ({ product: i.product, qty: Math.trunc(Number(i.qty)) })),
@@ -36,8 +44,33 @@ export async function POST(request: Request) {
   if (!placed?.ok) return NextResponse.json(placed ?? { ok: false }, { status: 400 })
   if (body.method === "wallet") return NextResponse.json(placed)
 
-  // card: a Stripe Checkout page for exactly this order, on the store's own account when it has one
   const admin = createAdminClient()
+  if (provider === "square") {
+    try {
+      const { data: t } = await admin.rpc("store_order_square_target", { p_order: placed.order })
+      const target = t as { ok: boolean; reason?: string; existing?: boolean; url?: string; number?: string; store_name?: string
+        lines?: Array<{ name: string; qty: number; unit_price_cents: number }>; tax_cents?: number; total_cents?: number; jurisdiction?: string | null } | null
+      if (!target?.ok) throw new Error(target?.reason ?? "could not start the Square checkout")
+      if (target.existing && target.url) return NextResponse.json({ ...placed, url: target.url })
+      const origin = request.headers.get("origin") || siteUrl()
+      const link = await createSquarePaymentLink({
+        orderId: placed.order!, number: target.number!, storeName: target.store_name ?? placed.store_name ?? "MAJH",
+        redirectUrl: `${origin}/api/stores/checkout/square-return?order=${placed.order}`, buyerEmail: user.email ?? null,
+        lines: target.lines ?? [], taxCents: target.tax_cents ?? 0, jurisdiction: target.jurisdiction ?? null,
+      })
+      if (link.totalCents != null && link.totalCents !== target.total_cents) {
+        await admin.rpc("store_order_card_expired", { p_order: placed.order })
+        return NextResponse.json({ ok: false, reason: "The card total didn't match the order. Nothing was charged; please try again." }, { status: 500 })
+      }
+      await admin.rpc("store_order_square_link", { p_order: placed.order, p_link: link.id, p_square_order: link.squareOrderId, p_url: link.url })
+      return NextResponse.json({ ...placed, url: link.url })
+    } catch (err) {
+      await admin.rpc("store_order_card_expired", { p_order: placed.order })
+      return NextResponse.json({ ok: false, reason: `Card payment isn't available right now (${err instanceof Error ? err.message : "Square error"}). Nothing was charged.` }, { status: 502 })
+    }
+  }
+
+  // card: a Stripe Checkout page for exactly this order, on the store's own account when it has one
   try {
     const { data: target, error: targetError } = await admin.rpc("store_order_card_target", { p_order: placed.order })
     const route = target as StoreOrderRoute | null

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
+import { refundSquarePayment } from "@/lib/square"
 
 export const dynamic = "force-dynamic"
 
@@ -22,6 +23,23 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const r = data as { ok: boolean; reason?: string; method?: string; payment_intent?: string; amount_cents?: number; route?: string; stripe_account?: string | null }
   if (!r?.ok || r.method === "wallet") return NextResponse.json(r, { status: r?.ok ? 200 : 400 })
   const admin = createAdminClient()
+  if (r.route === "square") {
+    // MAJH's own Square account (migration 225): refunded once per order through Square.
+    const { data: o } = await admin.from("store_orders").select("square_payment_id").eq("id", id).maybeSingle()
+    if (!o?.square_payment_id) {
+      await admin.rpc("store_order_card_refund_failed", { p_order: id, p_error: "no Square payment on record" })
+      return NextResponse.json({ ok: false, reason: "No Square payment is recorded for this order." }, { status: 400 })
+    }
+    try {
+      const refund = await refundSquarePayment(id, o.square_payment_id, r.amount_cents ?? 0, body.reason ?? "Store refund")
+      await admin.rpc("store_order_square_refunded", { p_order: id, p_refund: refund.id })
+      return NextResponse.json({ ok: true, method: "card", status: "refunded" })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Square error"
+      await admin.rpc("store_order_card_refund_failed", { p_order: id, p_error: msg })
+      return NextResponse.json({ ok: false, reason: `Square refused the refund: ${msg}` }, { status: 502 })
+    }
+  }
   if (!r.payment_intent) {
     await admin.rpc("store_order_card_refund_failed", { p_order: id, p_error: "no Stripe payment on record" })
     return NextResponse.json({ ok: false, reason: "No Stripe payment is recorded for this order." }, { status: 400 })

@@ -665,3 +665,14 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   registration workflow (`core.wf_wake_on_claim`); `wf_reg_payment` names the methods and points to `#pay`.
 - UI: `components/tournaments/pay-organizer.tsx`: `<PayOrganizer>` on the tournament page, `<PayLinksCard>` on the controller money card.
   FAQ `pay-the-organiser`.
+
+## Square checkout for MAJH's own stores (migrations 225-227, founder 2026-12-27)
+
+- MAJH's Square account (Vercel env only: SQUARE_ENVIRONMENT, SQUARE_APPLICATION_ID, SQUARE_ACCESS_TOKEN, SQUARE_LOCATION_ID) takes card
+  orders at stores sold by MAJH Events, never other businesses'. `public.store_card_provider(store)` -> 'square' | 'stripe' | null (maps
+  `stores.tenant_id`, a platform business, through `core.tenants.platform_tenant_id`; 226). Switch `square_checkout` (on).
+- `lib/square.ts` (plain HTTPS, Square-Version pinned): payment link per order (idempotency `so_<order>`, tax as its own line), paid only when
+  Square's payment is COMPLETED for exactly the total (`store_order_square_paid`, service role; a mismatch raises a critical
+  `square_amount_mismatch` financial alert, 227). Buyer returns via `/api/stores/checkout/square-return`; `/api/cron/square-orders` (5 min)
+  confirms the rest. Refunds once per order through Square (`sr_<order>`, `store_order_square_refunded`). Books: "MAJH checkout: Square".
+- Admin check (no keys returned): `GET /api/admin/square-check`.

@@ -10,7 +10,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { FloorPlan } from "@/components/stores/floor-plan"
 import { money, reasonText, todayIn, zonedToIso, inZone, type Floor, type Unit } from "@/lib/stores"
-import { useCardPayments } from "@/lib/use-card-payments"
 
 /*
   The customer side of a store (migrations 196-198): the live floor, booking a table or station (store_availability ->
@@ -224,7 +223,10 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
   const [quote, setQuote] = useState<Quote | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
-  const cardsOn = useCardPayments()
+  // Card provider per store (migration 225): MAJH's own stores pay by card through Square; others only if Stripe runs again.
+  const [cardProvider, setCardProvider] = useState<string | null | undefined>(undefined)
+  useEffect(() => { void createClient().rpc("store_card_provider", { p_store: storeId }).then(({ data }) => setCardProvider((data as string | null) ?? null)) }, [storeId])
+  const cardsOn = cardProvider === undefined ? null : !!cardProvider
   const items = Object.entries(cart).map(([product, qty]) => ({ product, qty }))
   const key = JSON.stringify(items)
   useEffect(() => {
