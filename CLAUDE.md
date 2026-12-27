@@ -688,3 +688,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - Buyers: `my_digital_items()` (`<MyDownloads>` on /dashboard/my-store); `GET /api/stores/downloads/<order item>` -> `store_digital_download`
   (buyer, paid/collected, under `store_digital_download_limit`, logged in `store_digital_downloads`) -> signed link for `store_digital_link_minutes`.
   Limits are `core.platform_config` rows. FAQ `store-digital-downloads`.
+
+## Payment provider layer (migration 229, founder 2026-12-27)
+
+- Which provider handles which payment is rows: `core.payment_providers` (square live, organiser_direct live, majh_finance live, stripe paused,
+  xsolla and payment_labs evaluating; `holds_money`, `switch_key`), `core.payment_purposes` (store_checkout, ticket_sale, entry_fee, wallet_topup,
+  subscription, prize_payout, organiser_payout, withdrawal), `core.payment_routes` (purpose -> provider, priority, scope majh_only | any_business).
+  `public.payment_provider_for(purpose, core business)` is the one answer; a provider runs only while its row is `live` AND its switch runs
+  (`core.payment_provider_running`). `store_card_provider` asks it. Overview for platform admins: `payment_providers_overview()`,
+  page `/dashboard/admin/payments` (also "Check Square keys" and "Allow uploads" for R2 CORS).
+- App: `lib/payments/providers.ts` (`paymentProviderFor`), `lib/payments/store-checkout.ts` (`STORE_ADAPTERS` square + stripe:
+  startCheckout / refund; `refundAdapterFor(charge_route)`; Stripe refunds still work while it is paused). A new provider = its rows, its
+  switch, an adapter. Never pick a provider in code.
