@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic"
   session, whether they may (store owners and managers, before the order is paid out). A wallet refund finishes there.
   A card refund is sent to Stripe once (idempotency key per order) and recorded with store_order_card_refunded, which
   reverses the books and puts the stock back; a refusal from Stripe puts the order back as it was, with the reason.
+  Orders paid into a store's own Stripe account are refunded there (migration 220).
 */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!user) return NextResponse.json({ ok: false, reason: "sign_in" }, { status: 401 })
   const { data, error } = await supabase.rpc("store_order_refund", { p_order: id, p_reason: body.reason ?? "" })
   if (error) return NextResponse.json({ ok: false, reason: error.message }, { status: 400 })
-  const r = data as { ok: boolean; reason?: string; method?: string; payment_intent?: string; amount_cents?: number }
+  const r = data as { ok: boolean; reason?: string; method?: string; payment_intent?: string; amount_cents?: number; route?: string; stripe_account?: string | null }
   if (!r?.ok || r.method === "wallet") return NextResponse.json(r, { status: r?.ok ? 200 : 400 })
   const admin = createAdminClient()
   if (!r.payment_intent) {
@@ -26,8 +27,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ ok: false, reason: "No Stripe payment is recorded for this order." }, { status: 400 })
   }
   try {
-    const refund = await stripe.refunds.create({ payment_intent: r.payment_intent, amount: r.amount_cents, metadata: { type: "store_order", order_id: id } },
-      { idempotencyKey: `store_refund_${id}` })
+    // A direct charge (migration 220) is refunded on the store's own account, and MAJH's fee goes back with it.
+    const direct = r.route === "direct" && r.stripe_account
+    const refund = await stripe.refunds.create({
+      payment_intent: r.payment_intent, amount: r.amount_cents, metadata: { type: "store_order", order_id: id },
+      ...(direct ? { refund_application_fee: true } : {}),
+    }, { idempotencyKey: `store_refund_${id}`, ...(direct ? { stripeAccount: r.stripe_account! } : {}) })
     await admin.rpc("store_order_card_refunded", { p_order: id, p_refund: refund.id })
     return NextResponse.json({ ok: true, method: "card", status: "refunded" })
   } catch (err) {

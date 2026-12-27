@@ -613,3 +613,30 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   -> length (from `booking_slot_minutes` / `booking_max_minutes`, step params `lengths`) -> time (next free starts within the store's
   `hours` in its own time zone, `core.store_open_for`, `core.wf_store_slots`; params `days`, `options`) -> book (`store_book` on the
   first free unit; outcome `taken` goes back to time) -> done. `<DoItForMe workflow="store_book_table">` on `/stores/<slug>`.
+
+## Marketplace steps 1-3 (migrations 219-221, founder 2026-12-26; plan: Whiteboard "Virtual game store marketplace: build plan")
+
+- **Spreadsheet import (219):** `store_product_import(store, rows, commit, options, file)` takes rows keyed by the file's own headers
+  (parsed in the browser by `lib/csv.ts`). Header names, category words, condition words and "no variant" names are rows
+  (`core.store_import_columns` aliases, best first, `*` = starts with; `core.store_import_category_aliases`;
+  `core.store_import_condition_aliases`; `platform_config.store_import_blank_variants`): a new export format is rows. Preview first
+  (commit false); import creates/updates by SKU (barcode if no SKU) through `store_product_set` and sets the shelf count through
+  `store_stock_move` (new product = receive; recount = adjust with a note; options `quantity_mode` set|add|ignore, `default_category`,
+  `update_existing`). Each row succeeds or fails alone; runs are kept in `store_import_runs` (`store_import_history`). UI `<ProductImport>`.
+- **Payments into the store's own Stripe account (220):** a business's account is `core.business_payment_accounts` (Standard, one per
+  business, never in a public table); opened and onboarded by `POST /api/stores/payments` (`connect` | `refresh`; only
+  `core.store_can_connect`: a store owner who is a business admin, or a platform admin). `store_order_card_target` decides each card
+  order's route: `direct` (another business, active account, switch `store_direct_payments`) or `platform` (MAJH's own stores and the
+  rest, as in 202). Direct = Checkout session created ON the store's account with MAJH's fee as `application_fee_amount`; the store is
+  the merchant of record. Paid via `store_order_card_paid_connected` (refuses any other account), from `/api/stripe/connect-webhook`
+  (needs `STRIPE_CONNECT_WEBHOOK_SECRET`, events on connected accounts) or the buyer's return `/api/stores/checkout/return`, whichever
+  comes first. Books: the store's own "Stripe: own account" gets sale, tax payable and the fee; MAJH books only 4960 on "MAJH: Stripe
+  Connect fees"; nothing held, never in payouts. Refunds go back on the store's account with the fee (`refund_application_fee`).
+  UI `<StorePayments>`; `store_money().direct_cents`.
+- **Point-of-sale sync groundwork (221):** providers are rows (`core.store_integration_providers`: shopify, square); a store's
+  connection `store_integrations` (status requested until live), tokens only in `core.store_integration_credentials`, product links
+  `store_product_links`, every sync in `store_sync_log`. Switches `store_sync_shopify` / `store_sync_square` are OFF until MAJH's own
+  Shopify/Square apps exist. `store_integration_request` ("we use this"), `store_integration_withdraw`, `store_integration_requests()`
+  (platform admins: who to bring on first). UI `<StoreSync>`.
+- Cross-store shopping (step 4) will be saved carts per store with separate checkouts under one "your carts" view (founder,
+  2026-12-26, "like Uber Eats"): each store keeps its own direct charge.

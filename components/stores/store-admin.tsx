@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { Suspense, useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Badge } from "@/components/ui/badge"
@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { DAYS, inZone, money, reasonText, type Floor } from "@/lib/stores"
+import { ProductImport, StorePayments, StoreSync } from "@/components/stores/store-commerce"
 
 /*
   The back office of a store (migrations 196-198): retail (products, stock in/out, pickup holds), store settings
@@ -66,7 +67,10 @@ export function Retail({ floor, platformAdmin = false }: { floor: Floor; platfor
     <div className="space-y-4">
       <StoreOrders floor={floor} onChange={() => void load()} />
       {inv.manager && <CheckoutSetup floor={floor} />}
+      {inv.manager && <Suspense fallback={null}><StorePayments storeId={floor.store.id} /></Suspense>}
       {inv.manager && <StoreMoney floor={floor} platformAdmin={platformAdmin} />}
+      {inv.manager && <ProductImport storeId={floor.store.id} onDone={() => void load()} />}
+      {inv.manager && <StoreSync storeId={floor.store.id} />}
       {inv.holds.length > 0 && (
         <Card>
           <CardHeader><CardTitle className="text-base">Waiting for pickup ({inv.holds.length})</CardTitle><CardDescription>Paid at the counter. Collecting takes the stock off the shelf count.</CardDescription></CardHeader>
@@ -428,7 +432,7 @@ function CheckoutSetup({ floor }: { floor: Floor }) {
   return (
     <Card>
       <CardHeader><CardTitle className="text-base">Online checkout {d.store.checkout_enabled ? <Badge className="ml-1">On</Badge> : <Badge variant="outline" className="ml-1">Off</Badge>}</CardTitle>
-        <CardDescription>Customers pay by card or MAJH wallet and pick up at the counter. Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee. MAJH holds the rest for payout to you.</CardDescription></CardHeader>
+        <CardDescription>Customers pay by card or MAJH wallet and pick up at the counter. Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee. Card payments go into your own Stripe account once you connect it (below); until then MAJH holds them for payout to you.</CardDescription></CardHeader>
       <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
         <label className="text-xs">1. The business that sells (seller of record)
           <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={biz} disabled={d.business_fixed} onChange={(e) => setBiz(e.target.value)}>
@@ -458,7 +462,7 @@ function CheckoutSetup({ floor }: { floor: Floor }) {
 }
 
 type Money = { ok: boolean; reason?: string; business: { name: string } | null; fee_bps: number; sold_cents: number; tax_cents: number; fee_cents: number
-  net_cents: number; paid_out_cents: number; held_cents: number; test_orders: number; payouts: Array<{ id: string; amount_cents: number; method: string; reference: string | null; paid_at: string }> }
+  net_cents: number; direct_cents: number; paid_out_cents: number; held_cents: number; test_orders: number; payouts: Array<{ id: string; amount_cents: number; method: string; reference: string | null; paid_at: string }> }
 
 function StoreMoney({ floor, platformAdmin }: { floor: Floor; platformAdmin: boolean }) {
   const [m, setM] = useState<Money | null>(null)
@@ -481,6 +485,7 @@ function StoreMoney({ floor, platformAdmin }: { floor: Floor; platformAdmin: boo
             <div key={String(l)} className="rounded border p-2"><p className="text-lg font-semibold">{money(Number(v))}</p><p className="text-xs text-muted-foreground">{l}</p></div>
           ))}
         </div>
+        {m.direct_cents > 0 && <p className="text-xs">{money(m.direct_cents)} of that was paid straight into your own Stripe account (after MAJH's fee); Stripe pays it out to you.</p>}
         <p className="text-xs text-muted-foreground">Sales tax is yours to file and pay to the tax authority; it's in your books as Sales Tax Payable.</p>
         {m.payouts.length > 0 && <div>{m.payouts.map((p) => <p key={p.id} className="text-xs">{new Date(p.paid_at).toLocaleDateString()} · {money(p.amount_cents)} · {p.method.replace("_", " ")} · {p.reference}</p>)}</div>}
         {platformAdmin && m.held_cents > 0 && (

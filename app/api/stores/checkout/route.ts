@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { siteUrl } from "@/lib/site-url"
+import type { StoreOrderRoute } from "@/lib/stores/payments"
 
 export const dynamic = "force-dynamic"
 
@@ -10,6 +11,9 @@ export const dynamic = "force-dynamic"
   The order is priced and recorded by public.store_order_place with the buyer's own session (tax from the store's tax place,
   stock reserved). Wallet orders are paid and booked inside that one call. Card orders get a Stripe Checkout page whose
   amount is the order's total; the webhook (metadata type "store_order") marks it paid only if Stripe's amount matches.
+  Migration 220: store_order_card_target decides where the card is charged. For a business with its own connected Stripe
+  account the session is created ON that account (a direct charge, the store is the merchant of record) with MAJH's fee as
+  the application fee; the buyer comes back through /api/stores/checkout/return, which confirms the session with Stripe.
 */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null) as { store?: string; items?: Array<{ product: string; qty: number }>; method?: string } | null
@@ -30,9 +34,13 @@ export async function POST(request: Request) {
   if (!placed?.ok) return NextResponse.json(placed ?? { ok: false }, { status: 400 })
   if (body.method === "wallet") return NextResponse.json(placed)
 
-  // card: a Stripe Checkout page for exactly this order
+  // card: a Stripe Checkout page for exactly this order, on the store's own account when it has one
   const admin = createAdminClient()
   try {
+    const { data: target, error: targetError } = await admin.rpc("store_order_card_target", { p_order: placed.order })
+    const route = target as StoreOrderRoute | null
+    if (targetError || !route?.ok) throw new Error(targetError?.message ?? "could not decide where to charge")
+    const on = route.route === "direct" && route.account ? { stripeAccount: route.account } : {}
     const origin = request.headers.get("origin") || siteUrl()
     const lines = (placed.lines ?? []).map((l) => ({
       price_data: { currency: "usd", product_data: { name: l.name }, unit_amount: l.unit_price_cents }, quantity: l.qty,
@@ -45,14 +53,18 @@ export async function POST(request: Request) {
       payment_method_types: ["card"],
       customer_email: user.email ?? undefined,
       line_items: lines,
-      payment_intent_data: { description: `${placed.store_name}: order ${placed.number}`, metadata: { type: "store_order", order_id: placed.order! } },
-      metadata: { type: "store_order", order_id: placed.order!, store_id: body.store, user_id: user.id },
-      success_url: `${origin}/dashboard/my-store?paid=${encodeURIComponent(placed.number!)}`,
+      payment_intent_data: {
+        description: `${placed.store_name}: order ${placed.number}`,
+        metadata: { type: "store_order", order_id: placed.order! },
+        ...(route.route === "direct" && route.fee_cents > 0 ? { application_fee_amount: route.fee_cents } : {}),
+      },
+      metadata: { type: "store_order", order_id: placed.order!, store_id: body.store, user_id: user.id, route: route.route },
+      success_url: `${origin}/api/stores/checkout/return?order=${placed.order}&session={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/stores/${placed.slug}?unpaid=${encodeURIComponent(placed.number!)}`,
       expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
-    }, { idempotencyKey: `store_order_${placed.order}` })
+    }, { idempotencyKey: `store_order_${placed.order}`, ...on })
     if (session.amount_total !== placed.total_cents) {
-      await stripe.checkout.sessions.expire(session.id).catch(() => undefined)
+      await stripe.checkout.sessions.expire(session.id, undefined, on).catch(() => undefined)
       await admin.rpc("store_order_card_expired", { p_order: placed.order })
       return NextResponse.json({ ok: false, reason: "The card total didn't match the order. Nothing was charged; please try again." }, { status: 500 })
     }
