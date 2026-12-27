@@ -528,7 +528,7 @@ function DigitalFile({ productId, fileName, fileBytes }: { productId: string; fi
         setNote(start.reason === "file_too_big" ? `That file is too big (the limit is ${Math.round((start.max_bytes ?? 0) / 1048576)} MB).` : reasonText(start.reason)); return
       }
       const put = await fetch(start.url, { method: "PUT", body: file, headers: { "Content-Type": start.type ?? "application/octet-stream" } }).catch(() => null)
-      if (!put || !put.ok) { setNote("The upload was blocked by storage. A MAJH platform admin needs to allow uploads once (Help: "Selling digital downloads")."); return }
+      if (!put || !put.ok) { setNote("The upload was blocked by storage. A MAJH platform admin needs to allow uploads once (Help: Selling digital downloads)."); return }
       const done = await post({ action: "finish", key: start.key, name: start.name, bytes: file.size, type: start.type })
       if (!done.ok) { setNote(reasonText(done.reason)); return }
       setCurrent({ name: start.name ?? file.name, bytes: file.size }); setNote("File attached. Buyers get it right after they pay.")
