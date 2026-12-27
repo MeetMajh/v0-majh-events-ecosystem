@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { CreditCard, Loader2 } from "lucide-react"
+import { CARD_PAUSED_TEXT, useCardPayments } from "@/lib/use-card-payments"
 
 interface AddFundsDialogProps {
   open: boolean
@@ -24,6 +25,8 @@ const PRESET_AMOUNTS = [1000, 2500, 5000, 10000] // cents
 export function AddFundsDialog({ open, onOpenChange, tenantId }: AddFundsDialogProps) {
   const [amount, setAmount] = useState("")
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const cardsOn = useCardPayments()
 
   const handlePresetClick = (cents: number) => {
     setAmount((cents / 100).toString())
@@ -48,6 +51,8 @@ export function AddFundsDialog({ open, onOpenChange, tenantId }: AddFundsDialogP
       const data = await res.json()
       if (data.url) {
         window.location.href = data.url
+      } else {
+        setError(data.error ?? "Could not start the payment.")
       }
     } catch (error) {
       console.error("Failed to create checkout session:", error)
@@ -65,7 +70,12 @@ export function AddFundsDialog({ open, onOpenChange, tenantId }: AddFundsDialogP
             Add money to your wallet to enter tournaments and make purchases.
           </DialogDescription>
         </DialogHeader>
-
+        {cardsOn === false ? (
+          <div className="space-y-2 py-4 text-sm" role="status">
+            <p>{CARD_PAUSED_TEXT}</p>
+            <p className="text-muted-foreground">Entry fees are paid to the organiser, who records them on MAJH. Money already in your wallet can still be spent, converted to points or withdrawn.</p>
+          </div>
+        ) : (
         <div className="space-y-6 py-4">
           {/* Preset Amounts */}
           <div className="grid grid-cols-4 gap-2">
@@ -122,7 +132,9 @@ export function AddFundsDialog({ open, onOpenChange, tenantId }: AddFundsDialogP
               `Add $${amount || "0.00"} to Wallet`
             )}
           </Button>
+          {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
+        )}
       </DialogContent>
     </Dialog>
   )

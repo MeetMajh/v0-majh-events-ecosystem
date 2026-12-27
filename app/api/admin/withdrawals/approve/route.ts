@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { requireStaffRoute } from "@/lib/auth/require-staff-route"
 import { getStripe } from "@/lib/stripe"
 import { sendGlobalPayout } from "@/lib/payouts/global"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 /**
  * Finance approves a withdrawal that waited for review (migration 122): $600+ in one withdrawal,
@@ -18,13 +19,18 @@ export async function POST(req: Request) {
 
   const { withdrawalId, reference } = await req.json().catch(() => ({}))
   if (!withdrawalId) return NextResponse.json({ error: "Withdrawal ID is required" }, { status: 400 })
+  // Migration 223: Stripe closed MAJH's account. Finance pays the player outside Stripe (bank, PayPal...) and records the reference.
+  const stripeOn = await cardPaymentsAllowed()
+  if (!stripeOn && !String(reference ?? "").trim()) {
+    return NextResponse.json({ error: `${CARD_PAUSED_MESSAGE} Pay the player yourself (bank transfer, PayPal, Wise...) and enter that payment's reference to record it.` }, { status: 409 })
+  }
 
   const { data: approved, error } = await supabase.rpc("approve_wallet_withdrawal", { p_id: withdrawalId })
   if (error) return NextResponse.json({ success: false, error: error.message }, { status: 400 })
   const a = approved as { method: string; net_cents: number; stripe_account_id: string | null; user_id: string }
 
   const admin = createAdminClient()
-  if (a.method === "global_payouts") {
+  if (stripeOn && a.method === "global_payouts") {
     // Reviewed ($600+): send it by Global Payouts now; the event route completes or refunds it.
     const { data: p } = await createAdminClient().from("profiles").select("stripe_recipient_account_id").eq("id", a.user_id).single()
     try {
@@ -39,7 +45,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: `Payout failed and the wallet was refunded: ${reason}` }, { status: 502 })
     }
   }
-  if (a.method !== "stripe_connect") {
+  if (!stripeOn || a.method !== "stripe_connect") {
     const ref = String(reference || `manual:${a.method}:${user.id}`)
     const { error: doneError } = await admin.rpc("complete_wallet_withdrawal", { p_id: withdrawalId, p_transfer_id: ref })
     if (doneError) return NextResponse.json({ success: false, error: doneError.message }, { status: 500 })

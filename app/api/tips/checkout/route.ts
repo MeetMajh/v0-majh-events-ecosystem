@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { siteUrl } from "@/lib/site-url"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 export const dynamic = "force-dynamic"
 
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ ok: false, reason: "sign_in" }, { status: 401 })
+  if (!(await cardPaymentsAllowed())) return NextResponse.json({ ok: false, reason: CARD_PAUSED_MESSAGE }, { status: 409 })
 
   const { data, error } = await supabase.rpc("tip_card_start", {
     p_recipient: body.recipient, p_amount_cents: body.amount_cents, p_message: body.message ?? null,

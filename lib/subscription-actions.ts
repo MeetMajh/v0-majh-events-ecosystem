@@ -5,6 +5,7 @@ import { stripe } from "@/lib/stripe"
 import { redirect } from "next/navigation"
 import { revalidatePath } from "next/cache"
 import { getUserPermissions } from "@/lib/authorization"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 // Soft check — returns true if user is manager+. Does NOT redirect.
 async function isManagerOrAbove(): Promise<boolean> {
@@ -102,6 +103,7 @@ export async function createSubscriptionCheckout(planId: string) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }
+  if (!(await cardPaymentsAllowed())) return { error: CARD_PAUSED_MESSAGE }
 
   const plan = MEMBERSHIP_PLANS.find((p) => p.id === planId)
   if (!plan || plan.priceInCents === 0) {
@@ -330,6 +332,7 @@ export async function initiatePrizePayout(
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }
+  if (!(await cardPaymentsAllowed())) return { error: CARD_PAUSED_MESSAGE }
 
   const { data: tournament } = await supabase
     .from("tournaments")
@@ -448,6 +451,7 @@ export async function createConnectOnboardingLink() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: "Must be signed in" }
+  if (!(await cardPaymentsAllowed())) return { error: CARD_PAUSED_MESSAGE }
 
   const { data: profile } = await supabase
     .from("my_profile")

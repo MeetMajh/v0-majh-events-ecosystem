@@ -3,6 +3,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { siteUrl } from "@/lib/site-url"
 import type { StoreOrderRoute } from "@/lib/stores/payments"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 export const dynamic = "force-dynamic"
 
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ ok: false, reason: "sign_in" }, { status: 401 })
+  if (body.method === "card" && !(await cardPaymentsAllowed())) return NextResponse.json({ ok: false, reason: CARD_PAUSED_MESSAGE }, { status: 409 })
   const { data, error } = await supabase.rpc("store_order_place", {
     p_store: body.store,
     p_items: body.items.map((i) => ({ product: i.product, qty: Math.trunc(Number(i.qty)) })),

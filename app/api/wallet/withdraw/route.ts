@@ -5,6 +5,7 @@ import { connectOnboardingUrl, payoutCountry, requestCountry } from "@/lib/payou
 import {
   createRecipient, globalPayoutsCountry, globalPayoutsEnabled, recipientFormUrl, recipientStatus, sendGlobalPayout,
 } from "@/lib/payouts/global"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 /**
  * Cash withdrawal from the wallet (migration 122, D-022).
@@ -45,12 +46,14 @@ export async function POST(request: Request) {
   // reaches their country, and by finance (Wise, PayPal or wire) elsewhere. Founder decision,
   // 2026-12-09. A player who already has a working Connect account keeps it.
   const country = payoutCountry(profile?.country, ipCountry)
+  // Migration 223: Stripe closed MAJH's account; every withdrawal goes to MAJH finance until a new provider is live.
+  const stripeOn = await cardPaymentsAllowed()
   const connectReady = !!profile?.stripe_connect_account_id && !!profile?.stripe_connect_payouts_enabled
   const nonUs = country !== "US" && !connectReady
   const admin = createAdminClient()
   let recipientId: string | null = null
 
-  if (nonUs && !body.payoutMethodId && globalPayoutsEnabled() && globalPayoutsCountry(country)) {
+  if (stripeOn && nonUs && !body.payoutMethodId && globalPayoutsEnabled() && globalPayoutsCountry(country)) {
     const origin = new URL(request.url).origin
     const { data: rp } = await admin
       .from("profiles")
@@ -94,11 +97,12 @@ export async function POST(request: Request) {
   }
 
   const useGlobalPayouts = !!recipientId
-  const viaFinance = nonUs && !useGlobalPayouts
-  const useStripeConnect = !nonUs && body.useStripeConnect !== false && !body.payoutMethodId
+  const viaFinance = !stripeOn || (nonUs && !useGlobalPayouts)
+  const useStripeConnect = stripeOn && !nonUs && body.useStripeConnect !== false && !body.payoutMethodId
   const method: string = useGlobalPayouts
     ? "global_payouts"
-    : useStripeConnect ? "stripe_connect" : String(body.method || "bank")
+    : useStripeConnect ? "stripe_connect"
+    : !stripeOn && ["stripe_connect", "global_payouts"].includes(String(body.method)) ? "bank" : String(body.method || "bank")
 
   // First cash-out: open (or finish) the player's payout account before touching the wallet.
   if (useStripeConnect && (!profile?.stripe_connect_account_id || !profile?.stripe_connect_payouts_enabled)) {

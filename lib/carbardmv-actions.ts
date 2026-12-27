@@ -12,6 +12,7 @@ import {
 } from "@/lib/booking-emails"
 
 import { CAR_BAR_TENANT_ID, withTenant } from "@/lib/tenant-brands"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 // ════════════════════════════════════════════
 // STRIPE CHECKOUT SESSIONS
@@ -29,6 +30,7 @@ export async function createEventBookingCheckout(bookingData: {
   venueNotes?: string
   cateringItems?: Array<{ itemId: string; quantity: number }>
 }) {
+  if (!(await cardPaymentsAllowed())) throw new Error(CARD_PAUSED_MESSAGE)
   const supabase = await createClient()
   const {
     data: { user },
@@ -170,6 +172,7 @@ export async function createRentalCheckout(rentalData: {
   contactPhone?: string
   notes?: string
 }) {
+  if (!(await cardPaymentsAllowed())) throw new Error(CARD_PAUSED_MESSAGE)
   const supabase = await createClient()
   const {
     data: { user },

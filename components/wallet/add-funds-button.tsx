@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Plus, Loader2, CreditCard } from "lucide-react"
 import { toast } from "sonner"
 import { createWalletDepositCheckout } from "@/lib/wallet-actions"
+import { CARD_PAUSED_TEXT, useCardPayments } from "@/lib/use-card-payments"
 
 const QUICK_AMOUNTS = [10, 25, 50, 100, 250]
 
@@ -22,6 +23,7 @@ export function AddFundsButton() {
   const [open, setOpen] = useState(false)
   const [amount, setAmount] = useState("")
   const [loading, setLoading] = useState(false)
+  const cardsOn = useCardPayments()
 
   const handleAddFunds = async () => {
     const amountCents = Math.round(parseFloat(amount) * 100)
@@ -68,7 +70,12 @@ export function AddFundsButton() {
             Add money to your wallet to pay for tournament entry fees
           </DialogDescription>
         </DialogHeader>
-        
+        {cardsOn === false ? (
+          <div className="space-y-2 py-4 text-sm" role="status">
+            <p>{CARD_PAUSED_TEXT}</p>
+            <p className="text-muted-foreground">Entry fees are paid to the organiser, who records them on MAJH. Money already in your wallet can still be spent, converted to points or withdrawn.</p>
+          </div>
+        ) : (
         <div className="space-y-4 py-4">
           {/* Quick Amount Buttons */}
           <div>
@@ -123,6 +130,7 @@ export function AddFundsButton() {
             Secure payment powered by Stripe. Funds will be added to your wallet instantly after payment.
           </p>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -5,6 +5,7 @@ import { checkIdempotency, replayIdempotent, storeIdempotentResponse } from "@/l
 import { apiError, apiSuccess } from "@/lib/middleware/api-response"
 import { getStripe } from "@/lib/stripe"
 import { createAdminClient } from "@/lib/supabase/server"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 export async function POST(req: NextRequest) {
   try {
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest) {
     if (!authResult.scopes?.includes("write")) {
       return apiError("authorization_error", "API key does not have write permission", { code: "permission_denied" })
     }
+
+    if (!(await cardPaymentsAllowed())) return apiError("conflict", CARD_PAUSED_MESSAGE, { code: "card_payments_paused" })
 
     const rateLimitResult = await checkRateLimit(authResult.api_key_id, 30) // Lower limit for purchases
     if (!rateLimitResult.allowed) {

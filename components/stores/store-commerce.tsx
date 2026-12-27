@@ -177,6 +177,19 @@ export function StorePayments({ storeId }: { storeId: string }) {
 
   if (!p?.ok) return null
   if (p.home) return null
+  // Migration 223: Stripe closed MAJH's account, so store accounts can't be connected or charged through it.
+  if (!p.running) return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Card payments <Badge variant="outline" className="ml-1">Paused</Badge></CardTitle>
+        <CardDescription>
+          Card payments are paused on MAJH while we move to a new payment provider. Your store still sells: customers pay from their MAJH
+          wallet online, or place a pickup hold and pay at your counter with your own till or card reader. This card will explain how to
+          connect once the new provider is ready.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  )
   const a = p.account
   return (
     <Card>

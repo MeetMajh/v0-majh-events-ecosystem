@@ -8,6 +8,7 @@ import { siteUrl } from "@/lib/site-url"
 
 import { withTenant } from "@/lib/tenant-brands"
 import { homeBusinessTenantId } from "@/lib/business"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 export async function placeOnlineOrder(formData: FormData): Promise<
   { success: true; orderNumber: string; orderId: string; checkoutUrl: string | null } | { success?: false; error: string }
@@ -18,6 +19,7 @@ export async function placeOnlineOrder(formData: FormData): Promise<
   if (!user) {
     return { error: "You must be signed in to place an order" }
   }
+  if (!(await cardPaymentsAllowed())) return { error: CARD_PAUSED_MESSAGE }
 
   const items: Array<{ id: string; quantity: number; notes?: string }> = JSON.parse((formData.get("items") as string) || "[]")
   if (items.length === 0) return { error: "Cart is empty" }

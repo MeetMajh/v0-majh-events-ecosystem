@@ -3,6 +3,7 @@ import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { getStripe } from "@/lib/stripe"
 import { siteUrl } from "@/lib/site-url"
 import { syncStoreAccount } from "@/lib/stores/payments"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 export const dynamic = "force-dynamic"
 
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ ok: false, reason: "sign_in" }, { status: 401 })
+  if (!(await cardPaymentsAllowed())) return NextResponse.json({ ok: false, reason: CARD_PAUSED_MESSAGE }, { status: 409 })
   const { data, error } = await supabase.rpc("store_payments_connect_target", { p_store: body.store })
   if (error) return NextResponse.json({ ok: false, reason: error.message }, { status: 400 })
   const t = data as { ok: boolean; reason?: string; tenant?: string; account?: string | null; business_name?: string; store_name?: string; country?: string; website?: string | null }

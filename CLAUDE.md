@@ -640,3 +640,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (platform admins: who to bring on first). UI `<StoreSync>`.
 - Cross-store shopping (step 4) will be saved carts per store with separate checkouts under one "your carts" view (founder,
   2026-12-26, "like Uber Eats"): each store keeps its own direct charge.
+
+## Stripe closed, card payments switched off (migration 223, founder 2026-12-27)
+
+- Stripe closed MAJH's whole account on 2026-12-26; it holds the balance for refunds and disputes until 2027-04-22. Switch
+  `stripe_payments` is OFF (`public.card_payments_running()`), and `store_direct_payments` with it.
+- Server: every Stripe charge, Connect onboarding and Stripe payout path calls `cardPaymentsAllowed()` (`lib/card-payments.ts`) first
+  and returns `CARD_PAUSED_MESSAGE`: wallet top-ups, tracked checkouts, API ticket purchase, Car Bar bookings/rentals, shop orders,
+  subscriptions, Connect links, store card orders, store Connect, tip checkout, admin payouts. Refunds and the billing portal are NOT guarded.
+- Withdrawals: `/api/wallet/withdraw` sends every request to finance (method `bank`); `/api/admin/withdrawals/approve` needs the
+  reference of the payment finance made outside Stripe. Browser: `useCardPayments()` (`lib/use-card-payments.ts`) hides card buttons
+  and shows the paused notice (Add funds dialogs, storefront, store Retail card).
+- A new provider gets its OWN switch and code path; don't switch `stripe_payments` back on to mean "cards work again".

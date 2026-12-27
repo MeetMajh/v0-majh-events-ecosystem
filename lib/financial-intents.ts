@@ -5,6 +5,7 @@ import { PRIZE_WALL_MESSAGE, stripePrizeMoneyAllowed } from "@/lib/prize-wall"
 import { createClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { nanoid } from "nanoid"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // FINANCIAL INTENTS - STRIPE INTEGRATION LAYER
@@ -72,6 +73,8 @@ export async function createTrackedCheckoutSession(
     }>
   }
 ): Promise<IntentResult> {
+  // Migration 223: Stripe closed MAJH's account; no new card checkout of any kind.
+  if (!(await cardPaymentsAllowed())) return { success: false, error: CARD_PAUSED_MESSAGE }
   // Migration 213: Stripe never takes an entry fee, funds a prize pool or pays out a prize while the switch is off.
   if (["tournament_entry", "escrow_fund", "payout"].includes(params.intentType) && !(await stripePrizeMoneyAllowed())) {
     return { success: false, error: PRIZE_WALL_MESSAGE }

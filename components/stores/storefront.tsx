@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { FloorPlan } from "@/components/stores/floor-plan"
 import { money, reasonText, todayIn, zonedToIso, inZone, type Floor, type Unit } from "@/lib/stores"
+import { useCardPayments } from "@/lib/use-card-payments"
 
 /*
   The customer side of a store (migrations 196-198): the live floor, booking a table or station (store_availability ->
@@ -223,6 +224,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
   const [quote, setQuote] = useState<Quote | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const cardsOn = useCardPayments()
   const items = Object.entries(cart).map(([product, qty]) => ({ product, qty }))
   const key = JSON.stringify(items)
   useEffect(() => {
@@ -268,9 +270,10 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
             <Button disabled={busy || quote.wallet_frozen || (quote.wallet_cents ?? 0) < quote.total_cents} onClick={() => pay("wallet")}>
               Pay {money(quote.total_cents)} from wallet ({money(quote.wallet_cents ?? 0)})
             </Button>
-            <Button variant="outline" disabled={busy} onClick={() => pay("card")}>Pay by card</Button>
+            {cardsOn && <Button variant="outline" disabled={busy} onClick={() => pay("card")}>Pay by card</Button>}
           </div>
-          {(quote.wallet_cents ?? 0) < quote.total_cents && <p className="text-xs text-muted-foreground">Not enough in your wallet. <Link className="underline" href="/dashboard/wallet">Add funds</Link> or pay by card.</p>}
+          {cardsOn === false && <p className="text-xs text-muted-foreground">Card payments are paused on MAJH while we move to a new payment provider. Pay from your wallet, or place a pickup hold and pay at the counter.</p>}
+          {cardsOn && (quote.wallet_cents ?? 0) < quote.total_cents && <p className="text-xs text-muted-foreground">Not enough in your wallet. <Link className="underline" href="/dashboard/wallet">Add funds</Link> or pay by card.</p>}
         </>)}
         {note && <p>{note}</p>}
       </CardContent>

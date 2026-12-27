@@ -71,6 +71,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { revalidatePath } from "next/cache"
 import { headers } from "next/headers"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 /**
  * Create a Stripe Checkout session for adding funds to wallet
@@ -83,6 +84,8 @@ export async function createWalletDepositCheckout(amountCents: number) {
   if (!user) {
     return { error: "You must be signed in" }
   }
+
+  if (!(await cardPaymentsAllowed())) return { error: CARD_PAUSED_MESSAGE }
 
   if (amountCents < 500) {
     return { error: "Minimum deposit is $5.00" }

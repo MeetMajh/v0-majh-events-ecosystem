@@ -3,6 +3,7 @@ import { stripe } from "@/lib/stripe"
 import { NextRequest, NextResponse } from "next/server"
 
 import { siteUrl } from "@/lib/site-url"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient()
@@ -11,6 +12,8 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
+
+    if (!(await cardPaymentsAllowed())) return NextResponse.json({ error: CARD_PAUSED_MESSAGE }, { status: 409 })
 
     const body = await req.json()
     const { amount_cents, tenant_id, type } = body

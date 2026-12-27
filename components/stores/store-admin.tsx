@@ -432,7 +432,7 @@ function CheckoutSetup({ floor }: { floor: Floor }) {
   return (
     <Card>
       <CardHeader><CardTitle className="text-base">Online checkout {d.store.checkout_enabled ? <Badge className="ml-1">On</Badge> : <Badge variant="outline" className="ml-1">Off</Badge>}</CardTitle>
-        <CardDescription>Customers pay by card or MAJH wallet and pick up at the counter. Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee. Card payments go into your own Stripe account once you connect it (below); until then MAJH holds them for payout to you.</CardDescription></CardHeader>
+        <CardDescription>Customers pay from their MAJH wallet and pick up at the counter (card payments are paused on MAJH while we move to a new payment provider). Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee.</CardDescription></CardHeader>
       <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
         <label className="text-xs">1. The business that sells (seller of record)
           <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={biz} disabled={d.business_fixed} onChange={(e) => setBiz(e.target.value)}>

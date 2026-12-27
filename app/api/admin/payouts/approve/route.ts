@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { requireStaffRoute } from "@/lib/auth/require-staff-route"
 import { getStripe } from "@/lib/stripe"
 import { PRIZE_WALL_MESSAGE, stripePrizeMoneyAllowed } from "@/lib/prize-wall"
+import { CARD_PAUSED_MESSAGE, cardPaymentsAllowed } from "@/lib/card-payments"
 
 export async function POST(request: Request) {
   try {
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
     if (!guard.ok) return guard.response
     // Migration 213: prize payouts never go through Stripe while the switch is off.
     if (!(await stripePrizeMoneyAllowed())) return NextResponse.json({ error: PRIZE_WALL_MESSAGE }, { status: 409 })
+    if (!(await cardPaymentsAllowed())) return NextResponse.json({ error: CARD_PAUSED_MESSAGE }, { status: 409 })
     const { payoutId } = await request.json()
 
     if (!payoutId) {
