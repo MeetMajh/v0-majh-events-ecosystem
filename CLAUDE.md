@@ -738,3 +738,13 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   and by the 5-minute sweep (`sweepSquareFees`, `store_orders_square_fees_due`) until it appears; never estimated. Booked once by
   `store_order_processor_fee` (service role) on MAJH's "MAJH checkout: Square", category 6460 "Opex — Card processing fees", external_id
   `store_fee:<order>:payment|refund`, which `store_order_unbook` does not reverse. Columns `processor_fee_cents`, `processor_refund_fee_cents`.
+
+## Sold is not delivered (migration 235, founder 2026-12-28)
+
+- A paid order is a promise owed until handed over (pickup) or downloaded (digital). Stock leaves the shelf count only at handover:
+  the 'sale' stock move is written by `store_order_collect`, not at payment. `core.store_held` = holds + checkout + paid-not-handed-over,
+  so available = on the shelf - committed everywhere (catalog, checkout, carts, holds); a recount counts items set aside. A refund returns
+  stock only if `collected_at` is set. Checkout takes a lock per product (no two buyers take the last unit); settle flags `oversold`.
+- Digital: `store_products.edition_size` (null = unlimited) via `store_product_edition_set` (managers, never below sold + checkout);
+  `core.store_digital_sold` / `core.store_digital_left` count every sale, downloaded or not. Team view `core.store_product_stock` inside
+  `store_inventory().products[].stock` (on_shelf, held_for_pickup, in_checkout, owed, delivered, available | sold, owed, delivered, left).

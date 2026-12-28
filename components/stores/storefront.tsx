@@ -133,7 +133,7 @@ export function BookingForm({ floor, signedIn }: { floor: Floor; signedIn: boole
 }
 
 type Product = { id: string; name: string; category: string; subcategory: string | null; brand: string | null; variant: string | null; condition: string | null
-  price_cents: number; image_url: string | null; description: string | null; preorder: boolean; release_date: string | null; available: number; delivery?: "pickup" | "digital" }
+  price_cents: number; image_url: string | null; description: string | null; preorder: boolean; release_date: string | null; available: number; delivery?: "pickup" | "digital"; edition_size?: number | null }
 type Catalog = { ok: boolean; store: { id: string; name: string; slug: string }; checkout: boolean; categories: Array<{ key: string; label: string; count: number }>; products: Product[]; hold_days: number }
 
 export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
@@ -191,7 +191,7 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
               )}
               <p className="text-lg font-semibold">{money(p.price_cents)}</p>
               <p className={p.available > 0 ? "text-emerald-600" : "text-muted-foreground"}>
-                {p.delivery === "digital" ? (p.available > 0 ? "Instant download after payment" : "Coming soon") : p.preorder ? `Pre-order${p.release_date ? ` · out ${p.release_date}` : ""}` : p.available > 0 ? `${p.available} in stock` : "Out of stock"}
+                {p.delivery === "digital" ? (p.available > 0 ? `Instant download after payment${p.edition_size ? ` · limited edition of ${p.edition_size}${p.available < 20 ? `, ${p.available} left` : ""}` : ""}` : p.edition_size ? "Sold out" : "Coming soon") : p.preorder ? `Pre-order${p.release_date ? ` · out ${p.release_date}` : ""}` : p.available > 0 ? `${p.available} in stock` : "Out of stock"}
               </p>
               {(p.available > 0 || p.preorder) && (signedIn ? (
                 <div className="flex flex-wrap gap-2">

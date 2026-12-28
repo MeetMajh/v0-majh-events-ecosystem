@@ -27,7 +27,28 @@ async function call(fn: string, args: Record<string, unknown>): Promise<Res> {
 type Product = { id: string; sku: string; barcode: string | null; name: string; category: string; category_label: string; subcategory: string | null; brand: string | null
   manufacturer: string | null; variant: string | null; condition: string | null; price_cents: number; cost_cents: number | null; tax_category: string | null; reorder_at: number
   supplier: string | null; storage_location: string | null; preorder: boolean; release_date: string | null; active: boolean; image_url: string | null; description: string | null
-  on_hand: number; held: number; reorder: boolean; delivery?: "pickup" | "digital"; file_name?: string | null; file_bytes?: number | null }
+  on_hand: number; held: number; reorder: boolean; delivery?: "pickup" | "digital"; file_name?: string | null; file_bytes?: number | null
+  edition_size?: number | null; stock?: StockPicture }
+// migration 235: sold is not delivered. Pickup: on the shelf (counted) - owed (paid, not handed over) - holds - checkout = available.
+// Digital: every sale counts against an edition (if set) whether or not it has been downloaded; "owed" = paid, not downloaded yet.
+type StockPicture = { on_shelf?: number; held_for_pickup?: number; in_checkout?: number; owed?: number; delivered?: number; available?: number
+  sold?: number; edition_size?: number | null; left?: number | null }
+function stockLabel(p: Product) {
+  const st = p.stock ?? {}
+  if (p.delivery === "digital") {
+    const parts = [`${st.sold ?? 0} sold`]
+    if (st.owed) parts.push(`${st.owed} not downloaded yet`)
+    if (st.in_checkout) parts.push(`${st.in_checkout} in checkout`)
+    parts.push(p.edition_size ? `${st.left ?? 0} of ${p.edition_size} left` : "unlimited")
+    return parts.join(" · ")
+  }
+  const parts = [`${st.on_shelf ?? p.on_hand} on the shelf`]
+  if (st.owed) parts.push(`${st.owed} paid, to hand over`)
+  if (st.held_for_pickup) parts.push(`${st.held_for_pickup} held`)
+  if (st.in_checkout) parts.push(`${st.in_checkout} in checkout`)
+  parts.push(`${st.available ?? Math.max(p.on_hand - p.held, 0)} available`)
+  return parts.join(" · ")
+}
 type Inv = { ok: boolean; reason?: string; manager: boolean; products: Product[]; holds: Array<{ id: string; product: string; sku: string; qty: number; who: string; expires_at: string; created_at: string }>
   moves: Array<{ id: number; product: string; qty: number; reason: string; note: string | null; ref: string | null; who: string | null; at: string }>
   categories: Array<{ key: string; label: string; examples: string }>; tax_categories: string[] }
@@ -103,9 +124,10 @@ export function Retail({ floor, platformAdmin = false }: { floor: Floor; platfor
               <span className="min-w-0 flex-1"><b>{p.name}</b> <span className="text-muted-foreground">{p.category_label}{p.variant ? ` · ${p.variant}` : ""}{p.condition ? ` · ${p.condition.replace(/_/g, " ")}` : ""}</span></span>
               <span>{money(p.price_cents)}</span>
               {inv.manager && p.cost_cents != null && <span className="text-xs text-muted-foreground">cost {money(p.cost_cents)}</span>}
-              <Badge variant={p.reorder ? "destructive" : "secondary"}>{p.on_hand} on hand{p.held ? ` · ${p.held} held` : ""}</Badge>
-              <Button size="sm" variant="outline" onClick={() => move(p, "sale")}>Sold</Button>
-              {inv.manager && <>
+              <Badge variant={p.reorder ? "destructive" : "secondary"} title="Paid orders stay on the shelf count until they are handed over, so a recount includes items set aside for pickup.">{stockLabel(p)}</Badge>
+              {p.delivery !== "digital" && <Button size="sm" variant="outline" onClick={() => move(p, "sale")}>Sold</Button>}
+              {inv.manager && p.delivery === "digital" && <Button size="sm" variant="outline" onClick={() => setEdit(p)}>Edit</Button>}
+              {inv.manager && p.delivery !== "digital" && <>
                 <Button size="sm" variant="outline" onClick={() => move(p, "receive")}>Receive</Button>
                 <select aria-label="More" className="h-8 rounded-md border bg-background px-1 text-xs" value="" onChange={(e) => {
                   const v = e.target.value; if (!v) return
@@ -185,6 +207,7 @@ function ProductForm({ storeId, product, inv, onDone }: { storeId: string; produ
           <option value="digital">Digital download</option>
         </select></label>
       {f.delivery === "digital" && p && <DigitalFile productId={p.id} fileName={p.file_name ?? null} fileBytes={p.file_bytes ?? null} />}
+      {f.delivery === "digital" && p && <EditionSize productId={p.id} size={p.edition_size ?? null} sold={p.stock?.sold ?? 0} />}
       {f.delivery === "digital" && !p && <p className="text-xs text-muted-foreground sm:col-span-3">Add the product first, then open it again to attach the file.</p>}
       <label className="text-xs sm:col-span-4">Description<Textarea className="mt-1" rows={2} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
       <div className="flex gap-2 sm:col-span-4">
@@ -514,6 +537,28 @@ function StoreMoney({ floor, platformAdmin }: { floor: Floor; platformAdmin: boo
 
 /* The file a digital product delivers (migration 228): uploaded from the browser straight to MAJH's private storage with a
    15-minute link from /api/stores/products/<id>/file, then checked and recorded. Buyers download it from My store visits. */
+/* Limited edition (migration 235): how many can ever be sold. Every sale counts, downloaded or not; it can't go below what is sold. */
+function EditionSize({ productId, size, sold }: { productId: string; size: number | null; sold: number }) {
+  const [v, setV] = useState(size ? String(size) : "")
+  const [note, setNote] = useState<string | null>(null)
+  async function save() {
+    const n = v.trim() === "" ? null : Math.trunc(Number(v))
+    const { data } = await createClient().rpc("store_product_edition_set", { p_product: productId, p_size: n })
+    const r = data as { ok: boolean; reason?: string; sold?: number; left?: number | null } | null
+    setNote(r?.ok ? (n ? `Limited to ${n}: ${r.left ?? 0} left to sell.` : "Unlimited copies.")
+      : r?.reason === "below_sold" ? `${r.sold} are already sold or in checkout; the edition can't be smaller than that.` : reasonText(r?.reason))
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs sm:col-span-3">
+      <span>Edition size</span>
+      <Input className="h-8 w-24" inputMode="numeric" value={v} placeholder="unlimited" onChange={(e) => setV(e.target.value.replace(/\D/g, ""))} aria-label="Edition size" />
+      <Button size="sm" variant="outline" onClick={save}>Save</Button>
+      <span className="text-muted-foreground">{sold} sold so far. Leave empty for unlimited; every sale counts, downloaded or not.</span>
+      {note && <span>{note}</span>}
+    </div>
+  )
+}
+
 function DigitalFile({ productId, fileName, fileBytes }: { productId: string; fileName: string | null; fileBytes: number | null }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
