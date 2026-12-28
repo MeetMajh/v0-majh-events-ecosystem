@@ -90,7 +90,7 @@ export async function confirmSquareOrder(orderId: string, squareOrderId: string)
   const { order } = await sq<{ order: { id: string; reference_id?: string; tenders?: Array<{ id: string; payment_id?: string }> } }>(`/v2/orders/${encodeURIComponent(squareOrderId)}`)
   const tender = (order.tenders ?? [])[0]
   if (!tender) return { ok: false, reason: "not_paid" as const }
-  const { payment } = await sq<{ payment: { id: string; status: string; amount_money?: Money; total_money?: Money; order_id?: string } }>(
+  const { payment } = await sq<{ payment: SquarePayment }>(
     `/v2/payments/${encodeURIComponent(tender.payment_id ?? tender.id)}`,
   )
   if (payment.order_id && payment.order_id !== squareOrderId) return { ok: false, reason: "order_mismatch" as const }
@@ -100,7 +100,49 @@ export async function confirmSquareOrder(orderId: string, squareOrderId: string)
     p_amount_cents: payment.total_money?.amount ?? payment.amount_money?.amount ?? null, p_live: squareLive(),
   })
   if (error) return { ok: false, reason: error.message }
-  return data as { ok: boolean; reason?: string; number?: string; duplicate?: boolean }
+  const placed = data as { ok: boolean; reason?: string; number?: string; duplicate?: boolean }
+  if (placed?.ok) await recordSquareFee(orderId, "payment", payment.id, payment.processing_fee).catch(() => null) // else the sweep books it
+  return placed
+}
+
+type SquarePayment = { id: string; status: string; amount_money?: Money; total_money?: Money; order_id?: string; processing_fee?: ProcessingFee[] }
+type ProcessingFee = { amount_money?: Money; type?: string }
+
+/*
+  Square's processing fee (migration 234): the real amount Square reports, never an estimate. It can appear a little after the payment
+  completes, so an empty list means "not yet" and the sweep asks again. On a refund, Square reports any fee it returns as negative.
+*/
+async function recordSquareFee(orderId: string, kind: "payment" | "refund", ref: string, fees: ProcessingFee[] | undefined) {
+  if (!fees || fees.length === 0) return { ok: false, reason: "not_reported_yet" }
+  const cents = fees.reduce((t, f) => t + (f.amount_money?.amount ?? 0), 0)
+  const { data } = await createAdminClient().rpc("store_order_processor_fee", { p_order: orderId, p_kind: kind, p_fee_cents: cents, p_ref: ref })
+  return data as { ok: boolean; reason?: string }
+}
+
+/* Sweep: Square fees not booked yet (payments, and refunds older than a day that report no returned fee count as 0 returned). */
+async function sweepSquareFees() {
+  const { data } = await createAdminClient().rpc("store_orders_square_fees_due")
+  const due = (data as Array<{ id: string; kind: "payment" | "refund"; ref: string; at: string }> | null) ?? []
+  let booked = 0
+  for (const d of due) {
+    try {
+      if (d.kind === "payment") {
+        const { payment } = await sq<{ payment: SquarePayment }>(`/v2/payments/${encodeURIComponent(d.ref)}`)
+        if ((await recordSquareFee(d.id, "payment", payment.id, payment.processing_fee))?.ok) booked++
+      } else {
+        const { refund } = await sq<{ refund: { id: string; status: string; processing_fee?: ProcessingFee[] } }>(`/v2/refunds/${encodeURIComponent(d.ref)}`)
+        if (refund.status !== "COMPLETED") continue
+        const oldEnough = Date.now() - new Date(d.at).getTime() > 24 * 3600 * 1000
+        const fees = refund.processing_fee && refund.processing_fee.length > 0 ? refund.processing_fee : oldEnough ? [] as ProcessingFee[] : undefined
+        if (fees === undefined) continue
+        const r = fees.length === 0
+          ? (await createAdminClient().rpc("store_order_processor_fee", { p_order: d.id, p_kind: "refund", p_fee_cents: 0, p_ref: refund.id })).data as { ok: boolean }
+          : await recordSquareFee(d.id, "refund", refund.id, fees)
+        if (r?.ok) booked++
+      }
+    } catch { /* asked again on the next sweep */ }
+  }
+  return { due: due.length, booked }
 }
 
 /** Refund a Square payment once per order (idempotency key per order). */
@@ -125,5 +167,5 @@ export async function sweepSquareOrders() {
       if (r.ok && !("duplicate" in r && r.duplicate)) paid++
     } catch { failed++ }
   }
-  return { checked: open.length, paid, failed }
+  return { checked: open.length, paid, failed, fees: await sweepSquareFees() }
 }

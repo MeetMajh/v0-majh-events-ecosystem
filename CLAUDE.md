@@ -731,3 +731,10 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   when the same store, method and exact items match: card = an open pending order (same checkout page again); wallet = one paid within
   `store_order_duplicate_seconds` (a row, 10). The storefront also ignores a second press (`paying` ref; reset on Back via `pageshow`).
 - 233 is a correction made with an exact one-line replace of the function text (checked to change exactly one occurrence).
+
+## Square processing fees in the books (migration 234, founder 2026-12-28)
+
+- The fee is what Square reports (`processing_fee` on the payment; on a refund, any fee Square returns, negative), read in `confirmSquareOrder`
+  and by the 5-minute sweep (`sweepSquareFees`, `store_orders_square_fees_due`) until it appears; never estimated. Booked once by
+  `store_order_processor_fee` (service role) on MAJH's "MAJH checkout: Square", category 6460 "Opex — Card processing fees", external_id
+  `store_fee:<order>:payment|refund`, which `store_order_unbook` does not reverse. Columns `processor_fee_cents`, `processor_refund_fee_cents`.
