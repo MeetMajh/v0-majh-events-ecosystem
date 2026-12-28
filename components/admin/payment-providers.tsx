@@ -31,6 +31,18 @@ export function PaymentProvidersAdmin({ overview }: { overview: Overview }) {
     const r = await fetch("/api/admin/storage-cors", { method: "POST" }).then((x) => x.json()).catch(() => null) as { ok?: boolean; detail?: string } | null
     setCors(r?.ok ? r.detail ?? "Done." : `Not saved: ${r?.detail ?? "no answer"}. In Cloudflare, add a CORS rule on the bucket allowing PUT and GET from https://majhevents.com and https://www.majhevents.com.`)
   }
+  const [test, setTest] = useState<string | null>(null)
+  async function testUploads() {
+    setTest("Testing...")
+    const start = await fetch("/api/admin/storage-cors").then((x) => x.json()).catch(() => null) as { ok?: boolean; key?: string; url?: string; detail?: string } | null
+    if (!start?.ok || !start.url) { setTest(`Couldn't start: ${start?.detail ?? "no answer"}`); return }
+    const body = "MAJH upload check"
+    const put = await fetch(start.url, { method: "PUT", body, headers: { "Content-Type": "text/plain" } }).catch(() => null)
+    if (!put) { setTest("Blocked: the browser couldn't reach storage. The bucket's CORS rule isn't allowing this site yet (it can take a minute to apply)."); return }
+    if (!put.ok) { setTest(`Storage answered ${put.status}. The upload link was refused.`); return }
+    const done = await fetch(`/api/admin/storage-cors?key=${encodeURIComponent(start.key!)}`, { method: "DELETE" }).then((x) => x.json()).catch(() => null) as { ok?: boolean; size?: number } | null
+    setTest(done?.ok && done.size === body.length ? "Working: a test file went from this browser to storage, arrived whole, and was deleted." : "The upload went through but the file couldn't be found afterwards.")
+  }
   return (
     <div className="space-y-3">
       <Card>
@@ -71,8 +83,12 @@ export function PaymentProvidersAdmin({ overview }: { overview: Overview }) {
         <CardHeader className="pb-2"><CardTitle className="text-base">Storage uploads</CardTitle>
           <CardDescription>Digital products are uploaded from the browser straight to MAJH&apos;s private storage. Allow it once.</CardDescription></CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <Button size="sm" variant="outline" onClick={allowUploads}>Allow uploads from majhevents.com</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={allowUploads}>Allow uploads from majhevents.com</Button>
+            <Button size="sm" variant="outline" onClick={testUploads}>Test uploads</Button>
+          </div>
           {cors && <p>{cors}</p>}
+          {test && <p>{test}</p>}
         </CardContent>
       </Card>
     </div>
