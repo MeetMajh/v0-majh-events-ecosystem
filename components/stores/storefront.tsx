@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
@@ -224,6 +224,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
   setCart: (f: (c: Record<string, number>) => Record<string, number>) => void; onDone: () => void }) {
   const [quote, setQuote] = useState<Quote | null>(null)
   const [busy, setBusy] = useState(false)
+  const paying = useRef(false) // a second click before the button greys out is ignored (the database also returns the same order, migration 232)
   const [note, setNote] = useState<string | null>(null)
   // Card provider per store (migration 225): MAJH's own stores pay by card through Square; others only if Stripe runs again.
   const [cardProvider, setCardProvider] = useState<string | null | undefined>(undefined)
@@ -236,16 +237,24 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
     void createClient().rpc("store_checkout_quote", { p_store: storeId, p_items: items }).then(({ data }) => { if (live) setQuote(data as Quote) })
     return () => { live = false }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  // coming back with the browser's Back button from the card page restores this page as it was: let the buyer press again
+  useEffect(() => {
+    const back = (e: PageTransitionEvent) => { if (e.persisted) { paying.current = false; setBusy(false) } }
+    window.addEventListener("pageshow", back)
+    return () => window.removeEventListener("pageshow", back)
+  }, [])
   async function pay(method: "wallet" | "card") {
+    if (paying.current) return
+    paying.current = true
     setBusy(true); setNote(null)
     const r = await fetch("/api/stores/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store: storeId, items, method }) })
     const j = await r.json().catch(() => ({})) as { ok?: boolean; reason?: string; url?: string; number?: string; total_cents?: number; balance_cents?: number }
-    setBusy(false)
+    if (method === "card" && j.ok && j.url) { window.location.href = j.url; return } // stays greyed out while the card page opens
+    setBusy(false); paying.current = false
     if (!j.ok) {
       setNote(j.reason === "insufficient_funds" ? `Your wallet has ${money(j.balance_cents ?? 0)}; this order is ${money(j.total_cents ?? 0)}.` : reasonText(j.reason))
       return
     }
-    if (method === "card" && j.url) { window.location.href = j.url; return }
     setCart(() => ({})); onDone()
     setNote(`Paid: order ${j.number}. It's in My store visits: downloads are there, anything else is picked up at the counter.`)
   }

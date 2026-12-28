@@ -724,3 +724,10 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   bought from that store's cart (`core.store_cart_clear_on_paid`). Prices, stock and tax are always read fresh at checkout.
 - App: `lib/use-saved-cart.ts` (`useSavedCart`, used by the storefront `Shelf`; fires `majh:cart`), `<CartButton>` in the header,
   `/dashboard/carts` (`<YourCarts>`), store shelf anchor `#shop`. FAQ `saved-carts`.
+
+## One click, one order (migrations 232-233, founder's live test 2026-12-28)
+
+- `store_order_place` takes a per-buyer advisory lock and returns the buyer's existing order (`reused: true`) instead of making a new one
+  when the same store, method and exact items match: card = an open pending order (same checkout page again); wallet = one paid within
+  `store_order_duplicate_seconds` (a row, 10). The storefront also ignores a second press (`paying` ref; reset on Back via `pageshow`).
+- 233 is a correction made with an exact one-line replace of the function text (checked to change exactly one occurrence).
