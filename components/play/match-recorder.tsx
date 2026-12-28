@@ -124,6 +124,12 @@ export function MatchRecorder({ title }: { title: string }) {
     const g = canvas.getContext("2d")!
     const ctx = new AudioContext()
     const dest = ctx.createMediaStreamDestination()
+    // a silent source keeps the sound track flowing: with no mic on in the room, Chrome's recorder would wait and record nothing
+    const silence = ctx.createConstantSource(), mute = ctx.createGain()
+    mute.gain.value = 0
+    silence.connect(mute).connect(dest)
+    silence.start()
+    void ctx.resume()
     audio.current = { ctx, dest, sources: new Map() }
 
     const draw = () => {
@@ -233,13 +239,17 @@ export function MatchRecorder({ title }: { title: string }) {
         </div>
       ) : done ? (
         <div className="space-y-2">
-          <p>Recorded {mmss(done.seconds)} ({(done.blob.size / 1048576).toFixed(1)} MB). Save it to your library or download it.</p>
+          {done.blob.size < 1024 ? (
+            <p className="text-amber-300">Nothing was captured in that recording. Try again; if it keeps happening, use your device&apos;s screen recorder.</p>
+          ) : (
+            <p>Recorded {mmss(done.seconds)} ({done.blob.size >= 1048576 ? `${(done.blob.size / 1048576).toFixed(1)} MB` : `${Math.round(done.blob.size / 1024)} KB`}). Save it to your library or download it.</p>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <input className="h-8 min-w-48 flex-1 rounded border border-white/20 bg-black/40 px-2 text-sm" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} aria-label="Title" />
             <select className="h-8 rounded border border-white/20 bg-black/40 px-2 text-sm" value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)} aria-label="Who can see it">
               <option value="private">Only me</option><option value="unlisted">Anyone with the link</option><option value="public">Public</option>
             </select>
-            <Button size="sm" disabled={upload != null} onClick={save}>{upload != null ? <><Loader2 className="mr-1 h-3 w-3 animate-spin" />{upload}%</> : <><Upload className="mr-1 h-3 w-3" />Save to my library</>}</Button>
+            <Button size="sm" disabled={upload != null || done.blob.size < 1024} onClick={save}>{upload != null ? <><Loader2 className="mr-1 h-3 w-3 animate-spin" />{upload}%</> : <><Upload className="mr-1 h-3 w-3" />Save to my library</>}</Button>
             <Button size="sm" variant="secondary" onClick={download}><Download className="mr-1 h-3 w-3" />Download</Button>
             <Button size="sm" variant="ghost" className="text-white/70" onClick={() => setDone(null)}>Discard</Button>
           </div>
