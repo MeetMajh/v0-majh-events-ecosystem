@@ -700,3 +700,18 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - App: `lib/payments/providers.ts` (`paymentProviderFor`), `lib/payments/store-checkout.ts` (`STORE_ADAPTERS` square + stripe:
   startCheckout / refund; `refundAdapterFor(charge_route)`; Stripe refunds still work while it is paused). A new provider = its rows, its
   switch, an adapter. Never pick a provider in code.
+
+## Usage meter and "Record this match" (migration 230, founder 2026-12-27)
+
+- LiveKit Cloud webhook `POST /api/livekit/webhook` (signed, `WebhookReceiver`) -> `public.livekit_usage_record` (service role, idempotent on
+  the event id): sessions per participant (`core.livekit_sessions`, recorder bots `EG_*` excluded), recordings (`core.livekit_egress`).
+  Minutes are derived (`core.livekit_usage_month`), limits are rows (`livekit_free_connection_minutes` 5000, `livekit_free_egress_minutes` 60,
+  `livekit_usage_warn_pct` 80); platform admins are notified once a month per meter at the warning and at the limit (`core.usage_alerts`).
+  Page `/dashboard/admin/media-usage` (`media_usage_report()`). The founder sets the webhook URL in LiveKit Cloud once.
+- `<MatchRecorder>` (`components/play/match-recorder.tsx`) in match/friends room video for players: draws the room's panels onto a
+  1280x720 canvas (worker-timed, keeps going behind other tabs), mixes all audio (Web Audio), records with MediaRecorder (`RECORDER_OPTIONS`,
+  90 min cap), announces itself to the room every 10 s (data topic `majh-rec`; others see "X is recording"), then Save to library
+  (`uploadVideo`, `full_match`, private by default) / Download / Discard. No LiveKit recording minutes, no server. FAQ `record-a-match`.
+- Next (founder 2026-12-27): MAJH Recorder (own Chromium + ffmpeg worker pulling jobs from the database; extra route, never a dependency;
+  no OBS fallbacks: MAJH viewers watch in-app, external copies resume when a recorder is online), replays from R2, self-hosted LiveKit when the
+  meter nears the free limit.

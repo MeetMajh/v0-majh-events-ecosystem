@@ -12,6 +12,7 @@ import { canShareScreen } from "@/lib/streaming/use-media-devices"
 import { nativeScreen } from "@/lib/native-screen"
 import { NativeScreenShare } from "@/components/mobile/native-screen-share"
 import { Button } from "@/components/ui/button"
+import { MatchRecorder } from "@/components/play/match-recorder"
 
 /*
   Video in a tournament match room (T-STREAM Rooms, D-036 step 4, LiveKit). Room name: match-<room id>.
@@ -168,6 +169,7 @@ function MatchStage({ canPublish, roomName }: { canPublish: boolean; roomName: s
           )}
         </div>
       )}
+      {canPublish && <MatchRecorder title={`Match ${new Date().toLocaleDateString()}`} />}
     </div>
   )
 }
