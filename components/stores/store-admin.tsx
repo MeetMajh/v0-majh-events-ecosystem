@@ -404,7 +404,7 @@ function StoreOrders({ floor, onChange }: { floor: Floor; onChange: () => void }
     setBusy(true)
     const r = await fetch(`/api/stores/orders/${o.id}/refund`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason }) })
     const j = await r.json().catch(() => ({})) as { ok?: boolean; reason?: string }
-    setBusy(false); setNote(j.ok ? `${o.number} refunded; stock is back on the shelf.` : reasonText(j.reason)); void load(); onChange()
+    setBusy(false); setNote(j.ok ? `${o.number} refunded.${o.collected_at ? " Anything handed over is back on the shelf count." : ""}` : reasonText(j.reason)); void load(); onChange()
   }
   if (!d?.ok) return null
   const open = d.orders.filter((o) => o.status === "paid")
@@ -445,6 +445,9 @@ function CheckoutSetup({ floor }: { floor: Floor }) {
   const [d, setD] = useState<Setup | null>(null)
   const [biz, setBiz] = useState(""); const [tax, setTax] = useState("")
   const [note, setNote] = useState<string | null>(null)
+  // who takes cards for this store, from the provider layer (migration 229): 'square' for MAJH's own stores, null while none runs
+  const [cardProvider, setCardProvider] = useState<string | null | undefined>(undefined)
+  useEffect(() => { void createClient().rpc("store_card_provider", { p_store: floor.store.id }).then(({ data }) => setCardProvider((data as string | null) ?? null)) }, [floor.store.id])
   const load = useCallback(async () => {
     const r = (await call("store_checkout_setup", { p_store: floor.store.id })) as unknown as Setup
     setD(r); if (r.ok) { setBiz(r.business?.platform_tenant ?? ""); setTax(r.store.tax_jurisdiction ?? "") }
@@ -462,7 +465,9 @@ function CheckoutSetup({ floor }: { floor: Floor }) {
   return (
     <Card>
       <CardHeader><CardTitle className="text-base">Online checkout {d.store.checkout_enabled ? <Badge className="ml-1">On</Badge> : <Badge variant="outline" className="ml-1">Off</Badge>}</CardTitle>
-        <CardDescription>Customers pay from their MAJH wallet and pick up at the counter (card payments are paused on MAJH while we move to a new payment provider). Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee.</CardDescription></CardHeader>
+        <CardDescription>{cardProvider === undefined ? "Customers pay online and pick up at the counter or download." : cardProvider
+          ? `Customers pay by card (through ${cardProvider === "square" ? "Square" : "Stripe"}) or from their MAJH wallet, then pick up at the counter or download.`
+          : "Customers pay from their MAJH wallet and pick up at the counter (card payments aren't available for this store yet)."} Each sale is recorded in your business's own books: the sale, the sales tax you collected and file, and MAJH's fee.</CardDescription></CardHeader>
       <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
         <label className="text-xs">1. The business that sells (seller of record)
           <select className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm" value={biz} disabled={d.business_fixed} onChange={(e) => setBiz(e.target.value)}>
