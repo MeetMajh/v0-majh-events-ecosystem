@@ -114,7 +114,7 @@ export default async function StorePage({ params, searchParams }: { params: Prom
         <CardContent><BookingForm floor={floor} signedIn={!!user} /></CardContent>
       </Card>
 
-      <Card>
+      <Card id="shop" className="scroll-mt-24">
         <CardHeader><CardTitle className="text-base">On the shelf</CardTitle></CardHeader>
         <CardContent><Shelf slug={s.slug} signedIn={!!user} /></CardContent>
       </Card>

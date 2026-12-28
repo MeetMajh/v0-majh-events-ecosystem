@@ -715,3 +715,12 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - Next (founder 2026-12-27): MAJH Recorder (own Chromium + ffmpeg worker pulling jobs from the database; extra route, never a dependency;
   no OBS fallbacks: MAJH viewers watch in-app, external copies resume when a recorder is online), replays from R2, self-hosted LiveKit when the
   meter nears the free limit.
+
+## Saved carts (migration 231, founder 2026-12-26 "like Uber Eats")
+
+- One cart per person per store (`store_carts`, `store_cart_items`; functions only): `store_cart_save(store, [{product, qty}])` replaces it
+  (empty list removes it), `store_cart(store)`, `my_carts()` (all stores, prices, buyable, subtotal; tax added at checkout), `my_cart_count()`.
+  Each store still checks out on its own (its own provider and order). Paying (`store_orders` status -> paid/collected) removes what was
+  bought from that store's cart (`core.store_cart_clear_on_paid`). Prices, stock and tax are always read fresh at checkout.
+- App: `lib/use-saved-cart.ts` (`useSavedCart`, used by the storefront `Shelf`; fires `majh:cart`), `<CartButton>` in the header,
+  `/dashboard/carts` (`<YourCarts>`), store shelf anchor `#shop`. FAQ `saved-carts`.

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { useSavedCart } from "@/lib/use-saved-cart"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -146,7 +147,8 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
     setData(d as Catalog)
   }
   useEffect(() => { void load(null, "") }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const [cart, setCart] = useState<Record<string, number>>({})
+  // the cart is saved on the buyer's account (migration 231): it waits here, on any device, until they check out
+  const [cart, setCart] = useSavedCart(data?.store.id ?? null, signedIn)
   function addToCart(p: Product) {
     setCart((c) => {
       const have = c[p.id] ?? 0
@@ -245,7 +247,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
     }
     if (method === "card" && j.url) { window.location.href = j.url; return }
     setCart(() => ({})); onDone()
-    setNote(`Paid: order ${j.number}. Pick it up at the counter; it's in My store visits.`)
+    setNote(`Paid: order ${j.number}. It's in My store visits: downloads are there, anything else is picked up at the counter.`)
   }
   const name = (id: string) => products.find((p) => p.id === id)?.name ?? "Item"
   return (
