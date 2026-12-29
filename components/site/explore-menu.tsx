@@ -13,7 +13,7 @@ export type MenuSection = { key: string; label: string; pages: Array<{ path: str
 export function ExploreMenu({ sections }: { sections: MenuSection[] }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+      <DropdownMenuTrigger className="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
         Explore <ChevronDown className="h-3.5 w-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-64">
