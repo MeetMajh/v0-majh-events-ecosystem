@@ -216,6 +216,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Live and recording usage", href: "/dashboard/admin/media-usage", icon: Video },
       { label: "MAJH Recorder", href: "/dashboard/admin/recorder", icon: Video },
       { label: "Pathways", href: "/dashboard/admin/pathways", icon: LifeBuoy },
+      { label: "Spotlight and cameos", href: "/dashboard/admin/spotlight", icon: LifeBuoy },
       { label: "Guardians", href: "/dashboard/admin/guardians", icon: LifeBuoy },
       { label: "Sponsor review", href: "/dashboard/admin/sponsor-review", icon: BadgeDollarSign },
       { label: "Revenue shares", href: "/dashboard/admin/revenue-shares", icon: BadgeDollarSign },

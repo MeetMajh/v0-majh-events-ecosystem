@@ -783,3 +783,20 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   reason required, logged in `core.site_page_log`). A page without a row gets its section from `lib/site-directory.ts` (path rules).
 - Ways in for everyone: `/explore` ("Everything on MAJH", search, sections with their Guardian), the header "Explore" menu, the footer,
   the dashboard sidebar. Admin: `/dashboard/admin/pathways` (pages with one way in or none found, edit/archive).
+
+## Guardians on the page and the monthly spotlight (migration 240, founder 2026-12-29)
+
+- **Art:** Cael the Stag, Brix the Badger, Nexo the Octopus have five poses each (welcome, thinking, trophy, arms_folded, strength); the
+  Unicorn adds welcome/trophy and a poster; the Fish a poster. Files in `public/guardians/poses|posters/`, paths in `core.guardians.art`;
+  `core.guardian_pose(guardian, pose)` falls back to `full`, then the avatar.
+- **Cameos:** `public.guardian_cameos` rows (path, or prefix ending `*`; Guardian + pose; entrance walk_left | walk_right | rise | peek; one
+  line; optional companion who walks in to join; one action: a Guardian skill or a link; audience; feature_key = only while it runs).
+  `guardian_cameo_for(path)` picks the most specific row. `<GuardianCameo>` (root layout) walks it in, folds to a portrait after 20 s,
+  X hides it until its words change (`version`). A skill action fires the window event `majh:guardian` {skill, label}, which
+  `<GuardianDock>` answers. Writers: `guardian_cameo_set` (platform admins, reason, logged).
+- **Spotlight:** themes are rows (`public.spotlight_themes`, months int[]; `spotlight_schedule` dated overrides), "Did you know" cards with
+  articles in `public.feature_spotlights` (feature_key: shown only while running). `spotlight_now()` (theme, its cards, two from elsewhere
+  rotating daily, the week's article by ISO week); `spotlight_articles()`, `spotlight_article(key)`; `spotlight_track(key, view|click|read,
+  viewer)` = one row per viewer per day (`core.spotlight_events`), never counters. Admin `spotlight_report`, `spotlight_set`,
+  `spotlight_theme_set`, `spotlight_schedule_set` (reason, logged; switching off hides, nothing deleted). Front page `<FeatureSpotlight>`,
+  `/spotlight`, `/spotlight/<key>`, admin `/dashboard/admin/spotlight`. A spotlight's words must stay true: change them when the feature changes.

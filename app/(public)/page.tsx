@@ -8,11 +8,16 @@ import { LivePulse } from "@/components/landing/live-pulse"
 import { IMAGES } from "@/lib/images"
 import { Crown, ArrowRight, X } from "lucide-react"
 import { getHomepageSections, getSiteInfo, HomepageSections } from "@/lib/site-settings-actions"
+import { FeatureSpotlight } from "@/components/spotlight/feature-spotlight"
+import { createClient } from "@/lib/supabase/server"
+import type { SpotlightNow } from "@/lib/spotlight"
 
 export default async function HomePage() {
-  const [sections, siteInfo] = await Promise.all([
+  const supabase = await createClient()
+  const [sections, siteInfo, spotlight] = await Promise.all([
     getHomepageSections(),
     getSiteInfo(),
+    supabase.rpc("spotlight_now").then(({ data }) => (data ?? null) as SpotlightNow | null),
   ])
 
   // Sort sections by order and filter visible ones
@@ -32,6 +37,9 @@ export default async function HomePage() {
 
       {/* Live Pulse - Shows real-time activity */}
       <LivePulse />
+
+      {/* This month's theme and "Did you know" (migration 240) */}
+      <FeatureSpotlight initial={spotlight} />
 
       {sortedSections.map((sectionKey) => {
         switch (sectionKey) {

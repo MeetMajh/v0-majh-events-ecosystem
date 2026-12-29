@@ -1,9 +1,9 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 225,
+ "pages": 228,
  "summary": {
-  "reachable": 118,
-  "single_path": 69,
+  "reachable": 119,
+  "single_path": 71,
   "orphan": 13,
   "entry": 25
  },
@@ -102,7 +102,7 @@
    "title": "Log In",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 115,
+   "inbound": 116,
    "sources": [
     "app/(public)/community/[threadId]/page.tsx",
     "app/(public)/community/new/page.tsx",
@@ -1052,6 +1052,20 @@
    "file": "app/dashboard/admin/sponsor-review/page.tsx",
    "area": "admin",
    "title": "Sponsor review",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/spotlight",
+   "file": "app/dashboard/admin/spotlight/page.tsx",
+   "area": "admin",
+   "title": "Spotlight and Guardian cameos",
    "dynamic": false,
    "signed_in": true,
    "inbound": 1,
@@ -3345,6 +3359,36 @@
    "sources": [],
    "in_nav": false,
    "status": "orphan"
+  },
+  {
+   "path": "/spotlight",
+   "file": "app/(public)/spotlight/page.tsx",
+   "area": "public",
+   "title": "Spotlight",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/spotlight/[key]/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/spotlight/[key]",
+   "file": "app/(public)/spotlight/[key]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/spotlight/page.tsx",
+    "components/admin/spotlight-admin.tsx",
+    "components/spotlight/feature-spotlight.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
   },
   {
    "path": "/stores",

@@ -5,6 +5,7 @@ import { ServiceWorkerRegistration } from '@/components/pwa/service-worker-regis
 import { RealtimeProvider } from '@/components/providers/realtime-provider'
 import { AppProblemNotice } from '@/components/mobile/app-problem-notice'
 import { GuardianDock } from '@/components/guardians/guardian-dock'
+import { GuardianCameo } from '@/components/guardians/guardian-cameo'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] })
@@ -76,6 +77,7 @@ export default function RootLayout({
         </RealtimeProvider>
         <ServiceWorkerRegistration />
         <AppProblemNotice />
+        <GuardianCameo />
         <GuardianDock />
         <Analytics />
       </body>

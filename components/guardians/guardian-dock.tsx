@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
   Deployment key: the MAJH site's own row in core.guardian_deployments.
 */
 const SITE_KEY = "pk_majh_site"
-const HIDE = [/^\/overlay\//, /^\/studio\/camera\//, /^\/auth\//, /^\/embed\//]
+export const GUARDIAN_HIDE = [/^\/overlay\//, /^\/studio\/camera\//, /^\/auth\//, /^\/embed\//]
 
 type Guardian = { key: string; name: string; title: string; greeting: string; accent: string; avatar: string; art?: { thinking?: string };
   menu: Array<{ key: string; title: string; description: string; kind: string; href: string | null; sign_in: boolean }> }
@@ -101,11 +101,25 @@ export function GuardianDock({ deploymentKey, embedded = false, host }: { deploy
       body: JSON.stringify({ key: KEY, session: session.current, thumbs: { log: logId, value }, host }) }).catch(() => undefined)
   }
 
+  // other parts of the page (a Guardian cameo, a spotlight) open the Guardians with a skill: window event "majh:guardian" { skill, label }
+  const sendRef = useRef(send)
+  sendRef.current = send
+  useEffect(() => {
+    if (embedded) return
+    const onAsk = (e: Event) => {
+      const d = (e as CustomEvent<{ skill?: string; label?: string }>).detail ?? {}
+      setOpen(true)
+      if (d.skill) void sendRef.current({ type: "skill", key: d.skill }, d.label)
+    }
+    window.addEventListener("majh:guardian", onAsk)
+    return () => window.removeEventListener("majh:guardian", onAsk)
+  }, [embedded])
+
   function switchTo(key: string) {
     send({ type: "skill", key: key === "lion" ? "lion.tour" : `lion.meet_${key}` }, byKey(key)?.name)
   }
 
-  if (!embedded && (HIDE.some((r) => r.test(path)) || pip)) return null
+  if (!embedded && (GUARDIAN_HIDE.some((r) => r.test(path)) || pip)) return null
   const linkProps = embedded ? { target: "_blank", rel: "noreferrer" } : {}
 
   return (
