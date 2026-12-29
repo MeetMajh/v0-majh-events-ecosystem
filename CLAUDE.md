@@ -429,7 +429,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   return `{ok, text, actions}`; anything that isn't read/explain shows a confirmation card whose one-time token is kept server-side.
   The service client only reads rows (`guardian_engine_rows`) and writes sessions/log (`guardian_session_*`, `guardian_log_add`).
 - UI: `<GuardianDock>` in `app/layout.tsx` (hidden on /overlay, /studio/camera, /auth and in picture-in-picture). Avatars in
-  `public/guardians/`: KapMedia9's art for the Lion, Tigress, Unicorn and Fish (2026-12-26), interim crops for the rest (same file names).
+  `public/guardians/`: all eight Guardians are drawn by KapMedia9 (`core.guardians.art.artist`, migration 242).
   `core.guardians.art` (migration 214) holds each Guardian's `thinking` avatar (shown while it answers), full-body `poses`, `poster`
   and `artist`; files under `public/guardians/poses|posters/`. New art = files + an update to that row, never a list in code.
 - **Cases and escalation:** `guardian_case_open` -> reference `MJ-YYYY-NNNNN`; ladder staff -> moderator -> tournament coordinator ->
@@ -786,7 +786,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 
 ## Guardians on the page and the monthly spotlight (migration 240, founder 2026-12-29)
 
-- **Art:** Cael the Stag, Brix the Badger, Nexo the Octopus have five poses each (welcome, thinking, trophy, arms_folded, strength); the
+- **Art (all by KapMedia9; Solen the Owl added in 242):** Cael the Stag, Brix the Badger, Nexo the Octopus and Solen the Owl have five poses each (welcome, thinking, trophy, arms_folded, strength); the
   Unicorn adds welcome/trophy and a poster; the Fish a poster. Files in `public/guardians/poses|posters/`, paths in `core.guardians.art`;
   `core.guardian_pose(guardian, pose)` falls back to `full`, then the avatar.
 - **Cameos:** `public.guardian_cameos` rows (path, or prefix ending `*`; Guardian + pose; entrance walk_left | walk_right | rise | peek; one
