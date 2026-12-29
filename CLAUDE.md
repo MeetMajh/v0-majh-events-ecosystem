@@ -771,3 +771,15 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `-flags +global_header` + `repeat-headers=1`), restarts Chromium/ffmpeg, joins pieces into a faststart MP4, poster frame, 64 MB multipart
   upload. SIGTERM: a page recording is saved; a broadcast is left for the queue. Settings in `.env` (`RECORDER_WIDTH/HEIGHT/FPS/VIDEO_KBPS`).
   Admin page `/dashboard/admin/recorder` (add/revoke, setup steps, test "Record a page", jobs). FAQ `majh-recorder`.
+
+## Pathways and the page directory (migration 239, founder 2026-12-29)
+
+- **Archive, never delete.** A page, capability or tool is never removed for looking unused: a pass-through page may be the only way into a
+  whole section. Real pathways first, then measure use. Archived pages stay listed (in their section's archive) and open.
+- Which pages exist comes from the code: `scripts/site-map.py` writes `lib/site-map.generated.json` (path, title, who links to it, reach:
+  reachable | single_path | orphan | entry). CI runs `site-map.py --check`: a new page means re-running the script and committing the JSON.
+- Rows add the human parts: `public.site_sections` (each owned by a Guardian; audience public | admin) and `public.site_pages` (title,
+  description, section, status live | archived, archive note). Read `site_directory_meta()`; write only `site_page_set` (platform admins,
+  reason required, logged in `core.site_page_log`). A page without a row gets its section from `lib/site-directory.ts` (path rules).
+- Ways in for everyone: `/explore` ("Everything on MAJH", search, sections with their Guardian), the header "Explore" menu, the footer,
+  the dashboard sidebar. Admin: `/dashboard/admin/pathways` (pages with one way in or none found, edit/archive).

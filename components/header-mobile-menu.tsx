@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { label: "CARBARDMV", href: "/carbardmv" },
   { label: "News", href: "/news" },
   { label: "Community", href: "/community" },
+  { label: "Everything on MAJH", href: "/explore" },
 ]
 
 export function HeaderMobileMenu({ isLoggedIn }: { isLoggedIn: boolean }) {

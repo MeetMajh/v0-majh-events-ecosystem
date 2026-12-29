@@ -1,0 +1,3511 @@
+{
+ "generated_by": "scripts/site-map.py",
+ "pages": 225,
+ "summary": {
+  "reachable": 118,
+  "single_path": 69,
+  "orphan": 13,
+  "entry": 25
+ },
+ "rows": [
+  {
+   "path": "/",
+   "file": "app/(public)/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 9,
+   "sources": [
+    "app/(public)/checkout/cancel/page.tsx",
+    "app/(public)/checkout/success/page.tsx",
+    "app/auth/error/page.tsx",
+    "app/not-found.tsx",
+    "app/offline/page.tsx",
+    "app/share/page.tsx",
+    "components/logo.tsx",
+    "lib/actions.ts",
+    "lib/business-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/about",
+   "file": "app/(public)/about/page.tsx",
+   "area": "public",
+   "title": "About",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/footer.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/admin/highlights",
+   "file": "app/(dashboard)/admin/highlights/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/admin/moderation",
+   "file": "app/(dashboard)/admin/moderation/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/auth/error",
+   "file": "app/auth/error/page.tsx",
+   "area": "auth",
+   "title": "Auth Error",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/auth/forgot-password",
+   "file": "app/auth/forgot-password/page.tsx",
+   "area": "auth",
+   "title": "Forgot Password",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/auth/login/page.tsx",
+    "lib/actions.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/auth/login",
+   "file": "app/auth/login/page.tsx",
+   "area": "auth",
+   "title": "Log In",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 115,
+   "sources": [
+    "app/(public)/community/[threadId]/page.tsx",
+    "app/(public)/community/new/page.tsx",
+    "app/(public)/esports/teams/create/page.tsx",
+    "app/(public)/media/[id]/page.tsx",
+    "app/(public)/media/page.tsx",
+    "app/(public)/onboarding/page.tsx",
+    "app/(public)/play/friend/page.tsx",
+    "app/api/billing/invoice/[id]/route.ts",
+    "app/api/billing/portal/route.ts",
+    "app/api/wallet/global-payouts/onboard/route.ts",
+    "app/auth/error/page.tsx",
+    "app/auth/forgot-password/page.tsx"
+   ],
+   "in_nav": true,
+   "status": "entry"
+  },
+  {
+   "path": "/auth/sign-up",
+   "file": "app/auth/sign-up/page.tsx",
+   "area": "auth",
+   "title": "Sign Up",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 8,
+   "sources": [
+    "app/(public)/page.tsx",
+    "components/footer.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/play/friend-room-join.tsx",
+    "lib/actions.ts",
+    "lib/guardians/engine.ts"
+   ],
+   "in_nav": true,
+   "status": "entry"
+  },
+  {
+   "path": "/auth/sign-up-success",
+   "file": "app/auth/sign-up-success/page.tsx",
+   "area": "auth",
+   "title": "Check Your Email",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "lib/actions.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/auth/update-password",
+   "file": "app/auth/update-password/page.tsx",
+   "area": "auth",
+   "title": "Update Password",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "lib/actions.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/bar-cafe",
+   "file": "app/(public)/bar-cafe/page.tsx",
+   "area": "public",
+   "title": "Bar & Cafe - Order Online",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 6,
+   "sources": [
+    "app/dashboard/orders/page.tsx",
+    "components/footer.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx",
+    "components/landing/service-cards.tsx",
+    "lib/shop-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/calendar",
+   "file": "app/(public)/calendar/page.tsx",
+   "area": "public",
+   "title": "Event Calendar",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/capabilities",
+   "file": "app/(public)/capabilities/page.tsx",
+   "area": "public",
+   "title": "MAJH capabilities: eight Guardians, one platform",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/guardians/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/carbardmv",
+   "file": "app/(public)/carbardmv/page.tsx",
+   "area": "public",
+   "title": "CARBARDMV - Mobile Entertainment Hub",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/page.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/catering",
+   "file": "app/(public)/catering/page.tsx",
+   "area": "public",
+   "title": "Catering Services | CARBARDMV - MAJH EVENTS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/carbardmv/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/checkout/cancel",
+   "file": "app/(public)/checkout/cancel/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/api/v1/tickets/purchase/route.ts",
+    "lib/subscription-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/checkout/success",
+   "file": "app/(public)/checkout/success/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/api/v1/tickets/purchase/route.ts",
+    "lib/carbardmv-actions.ts",
+    "lib/subscription-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/clips",
+   "file": "app/(public)/clips/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 10,
+   "sources": [
+    "app/(public)/media/page.tsx",
+    "app/(public)/onboarding/page.tsx",
+    "app/(public)/watch/clip/[id]/page.tsx",
+    "app/dashboard/media/library/page.tsx",
+    "app/dashboard/page.tsx",
+    "components/engagement/whats-next.tsx",
+    "components/esports/mobile-nav.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx",
+    "components/landing/live-pulse.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/community",
+   "file": "app/(public)/community/page.tsx",
+   "area": "public",
+   "title": "Community Forums",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/community/[threadId]/page.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/community/[threadId]",
+   "file": "app/(public)/community/[threadId]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/community/page.tsx",
+    "components/community/new-thread-form.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/community/chat",
+   "file": "app/(public)/community/chat/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/community/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/community/chat/[slug]",
+   "file": "app/(public)/community/chat/[slug]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/community/chat/page.tsx",
+    "components/community/chat-sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/community/new",
+   "file": "app/(public)/community/new/page.tsx",
+   "area": "public",
+   "title": "New Thread",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/community/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/contact",
+   "file": "app/(public)/contact/page.tsx",
+   "area": "public",
+   "title": "Contact Us",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/(public)/about/page.tsx",
+    "app/(public)/capabilities/page.tsx",
+    "app/(public)/sponsors/page.tsx",
+    "components/footer.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/create",
+   "file": "app/(public)/create/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/page.tsx",
+    "components/mobile/go-hub.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard",
+   "file": "app/dashboard/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 17,
+   "sources": [
+    "app/(dashboard)/settings/notifications/page.tsx",
+    "app/(public)/checkout/success/page.tsx",
+    "app/dashboard/admin/control-panel/layout.tsx",
+    "app/dashboard/admin/permissions/page.tsx",
+    "app/dashboard/financial/layout.tsx",
+    "app/dashboard/role-requests/page.tsx",
+    "app/dashboard/studio/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/footer.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx",
+    "components/profile/account-switcher.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin",
+   "file": "app/dashboard/admin/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/analytics",
+   "file": "app/dashboard/admin/analytics/page.tsx",
+   "area": "admin",
+   "title": "Analytics - Admin - MAJH EVENTS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/dashboard/admin/broadcast",
+   "file": "app/dashboard/admin/broadcast/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/tournaments/rooms-broadcast-card.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/compliance",
+   "file": "app/dashboard/admin/compliance/page.tsx",
+   "area": "admin",
+   "title": "Compliance Dashboard | Admin",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/console-access",
+   "file": "app/dashboard/admin/console-access/page.tsx",
+   "area": "admin",
+   "title": "Admin console access Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel",
+   "file": "app/dashboard/admin/control-panel/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/audit-log",
+   "file": "app/dashboard/admin/control-panel/audit-log/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/chaos",
+   "file": "app/dashboard/admin/control-panel/chaos/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/escrow",
+   "file": "app/dashboard/admin/control-panel/escrow/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/incidents",
+   "file": "app/dashboard/admin/control-panel/incidents/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/payouts",
+   "file": "app/dashboard/admin/control-panel/payouts/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/predeploy",
+   "file": "app/dashboard/admin/control-panel/predeploy/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/reconciliation",
+   "file": "app/dashboard/admin/control-panel/reconciliation/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/reversals",
+   "file": "app/dashboard/admin/control-panel/reversals/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/settings",
+   "file": "app/dashboard/admin/control-panel/settings/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/system",
+   "file": "app/dashboard/admin/control-panel/system/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/transactions",
+   "file": "app/dashboard/admin/control-panel/transactions/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx",
+    "components/control-panel/overview-dashboard.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/control-panel/withdrawals",
+   "file": "app/dashboard/admin/control-panel/withdrawals/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/financials",
+   "file": "app/dashboard/admin/financials/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/admin/ops/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "lib/escrow-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/guardians",
+   "file": "app/dashboard/admin/guardians/page.tsx",
+   "area": "admin",
+   "title": "Guardians",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/help",
+   "file": "app/dashboard/admin/help/page.tsx",
+   "area": "admin",
+   "title": "Edit help and FAQ",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/help/page.tsx",
+    "app/dashboard/admin/guardians/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/inbox",
+   "file": "app/dashboard/admin/inbox/page.tsx",
+   "area": "admin",
+   "title": "Inbox - MAJH OS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/admin/rewards/page.tsx",
+    "app/dashboard/admin/rewards/rewards-finance-client.tsx",
+    "app/dashboard/architect/ai-assistant-client.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/inventory",
+   "file": "app/dashboard/admin/inventory/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/admin/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "lib/admin-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/media",
+   "file": "app/dashboard/admin/media/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/media-retention",
+   "file": "app/dashboard/admin/media-retention/page.tsx",
+   "area": "admin",
+   "title": "Video retention rules",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/media/retention-section.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/media-usage",
+   "file": "app/dashboard/admin/media-usage/page.tsx",
+   "area": "admin",
+   "title": "Live and recording usage",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/menu",
+   "file": "app/dashboard/admin/menu/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/dashboard/admin/page.tsx",
+    "components/admin/menu-item-form.tsx",
+    "components/dashboard/sidebar.tsx",
+    "lib/admin-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/menu/[id]",
+   "file": "app/dashboard/admin/menu/[id]/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/menu/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/menu/new",
+   "file": "app/dashboard/admin/menu/new/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/menu/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/news",
+   "file": "app/dashboard/admin/news/page.tsx",
+   "area": "admin",
+   "title": "News Management",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/admin/article-form.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/news/[id]",
+   "file": "app/dashboard/admin/news/[id]/page.tsx",
+   "area": "admin",
+   "title": "Edit Article",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/news/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/news/new",
+   "file": "app/dashboard/admin/news/new/page.tsx",
+   "area": "admin",
+   "title": "New Article",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/news/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/ops",
+   "file": "app/dashboard/admin/ops/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/orders",
+   "file": "app/dashboard/admin/orders/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/organizers",
+   "file": "app/dashboard/admin/organizers/page.tsx",
+   "area": "admin",
+   "title": "TO Requests | Admin",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "lib/admin-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/pathways",
+   "file": "app/dashboard/admin/pathways/page.tsx",
+   "area": "admin",
+   "title": "Pathways",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/payments",
+   "file": "app/dashboard/admin/payments/page.tsx",
+   "area": "admin",
+   "title": "Payments",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/permissions",
+   "file": "app/dashboard/admin/permissions/page.tsx",
+   "area": "admin",
+   "title": "Permission Manager Events",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/reconciliation",
+   "file": "app/dashboard/admin/reconciliation/page.tsx",
+   "area": "admin",
+   "title": "Financial Reconciliation | Admin",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/recorder",
+   "file": "app/dashboard/admin/recorder/page.tsx",
+   "area": "admin",
+   "title": "MAJH Recorder",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/revenue-shares",
+   "file": "app/dashboard/admin/revenue-shares/page.tsx",
+   "area": "admin",
+   "title": "Revenue shares",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/rewards",
+   "file": "app/dashboard/admin/rewards/page.tsx",
+   "area": "admin",
+   "title": "Rewards & Points - MAJH OS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/site",
+   "file": "app/dashboard/admin/site/page.tsx",
+   "area": "admin",
+   "title": "Site Settings",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/sponsor-review",
+   "file": "app/dashboard/admin/sponsor-review/page.tsx",
+   "area": "admin",
+   "title": "Sponsor review",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/admin/staff",
+   "file": "app/dashboard/admin/staff/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "lib/admin-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/streams",
+   "file": "app/dashboard/admin/streams/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/ops/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/switchboard",
+   "file": "app/dashboard/admin/switchboard/page.tsx",
+   "area": "admin",
+   "title": "Switchboard - MAJH OS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/media/archive-controls.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/tournaments",
+   "file": "app/dashboard/admin/tournaments/page.tsx",
+   "area": "admin",
+   "title": "Tournament Admin",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/admin/ops/page.tsx",
+    "app/dashboard/admin/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/users",
+   "file": "app/dashboard/admin/users/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/dashboard/admin/users/[id]/roles/page.tsx",
+    "app/dashboard/admin/users/audit/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "lib/admin-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/users/[id]/roles",
+   "file": "app/dashboard/admin/users/[id]/roles/page.tsx",
+   "area": "admin",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/users/audit/page.tsx",
+    "app/dashboard/admin/users/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/admin/users/audit",
+   "file": "app/dashboard/admin/users/audit/page.tsx",
+   "area": "admin",
+   "title": "Role audit log - MAJH EVENTS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/users/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/ads",
+   "file": "app/dashboard/ads/page.tsx",
+   "area": "dashboard",
+   "title": "Ads Manager | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/ads/create-campaign-wizard.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/ads/create",
+   "file": "app/dashboard/ads/create/page.tsx",
+   "area": "dashboard",
+   "title": "Create Campaign | Ads Manager",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "components/ads/ads-data-table.tsx",
+    "components/ads/ads-manager-header.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/architect",
+   "file": "app/dashboard/architect/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/dashboard/boards",
+   "file": "app/dashboard/boards/page.tsx",
+   "area": "dashboard",
+   "title": "Lower thirds",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/sponsors/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/tips/tips-dashboard.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/boards/[boardId]",
+   "file": "app/dashboard/boards/[boardId]/page.tsx",
+   "area": "dashboard",
+   "title": "Lower thirds",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/boards/page.tsx",
+    "components/overlay/new-board-form.tsx",
+    "components/overlay/open-board-button.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv",
+   "file": "app/dashboard/carbardmv/page.tsx",
+   "area": "dashboard",
+   "title": "CARBARDMV Overview | Dashboard",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/carbardmv/catering",
+   "file": "app/dashboard/carbardmv/catering/page.tsx",
+   "area": "dashboard",
+   "title": "Catering Management | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/clients",
+   "file": "app/dashboard/carbardmv/clients/page.tsx",
+   "area": "dashboard",
+   "title": "Clients CRM | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/clients/[id]",
+   "file": "app/dashboard/carbardmv/clients/[id]/page.tsx",
+   "area": "dashboard",
+   "title": "Client Details | CARBARDMV",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/clients/page.tsx",
+    "components/carbardmv/reports/top-clients-table.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/events",
+   "file": "app/dashboard/carbardmv/events/page.tsx",
+   "area": "dashboard",
+   "title": "Event Bookings | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/inventory",
+   "file": "app/dashboard/carbardmv/inventory/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/carbardmv/invoices",
+   "file": "app/dashboard/carbardmv/invoices/page.tsx",
+   "area": "dashboard",
+   "title": "Invoices | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/carbardmv/clients/[id]/page.tsx",
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/marketing",
+   "file": "app/dashboard/carbardmv/marketing/page.tsx",
+   "area": "dashboard",
+   "title": "Marketing | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/marketing/templates/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/marketing/templates",
+   "file": "app/dashboard/carbardmv/marketing/templates/page.tsx",
+   "area": "dashboard",
+   "title": "Email Templates | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/carbardmv/marketing/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/carbardmv/prep",
+   "file": "app/dashboard/carbardmv/prep/page.tsx",
+   "area": "dashboard",
+   "title": "Prep Lists | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/carbardmv/proposals",
+   "file": "app/dashboard/carbardmv/proposals/page.tsx",
+   "area": "dashboard",
+   "title": "Proposals | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/carbardmv/clients/[id]/page.tsx",
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/rentals",
+   "file": "app/dashboard/carbardmv/rentals/page.tsx",
+   "area": "dashboard",
+   "title": "Rental Bookings | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/reports",
+   "file": "app/dashboard/carbardmv/reports/page.tsx",
+   "area": "dashboard",
+   "title": "Reports & Analytics | CARBARDMV",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/carbardmv/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/carbardmv/segments",
+   "file": "app/dashboard/carbardmv/segments/page.tsx",
+   "area": "dashboard",
+   "title": "Customer Segments | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/carbardmv/staff",
+   "file": "app/dashboard/carbardmv/staff/page.tsx",
+   "area": "dashboard",
+   "title": "Staff Schedule | CARBARDMV",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/carts",
+   "file": "app/dashboard/carts/page.tsx",
+   "area": "dashboard",
+   "title": "Your carts",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/stores/cart-button.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/creator/analytics",
+   "file": "app/dashboard/creator/analytics/page.tsx",
+   "area": "dashboard",
+   "title": "Creator Analytics | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/creator/clip-analytics-detail.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/creator/analytics/[clipId]",
+   "file": "app/dashboard/creator/analytics/[clipId]/page.tsx",
+   "area": "dashboard",
+   "title": "Clip Analytics | Dashboard",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/creator/clips/page.tsx",
+    "components/creator/analytics-dashboard.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/creator/clips",
+   "file": "app/dashboard/creator/clips/page.tsx",
+   "area": "dashboard",
+   "title": "My Clips | Creator Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/studio/page.tsx",
+    "components/creator/analytics-dashboard.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/events",
+   "file": "app/dashboard/events/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/checkout/success/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/financial",
+   "file": "app/dashboard/financial/page.tsx",
+   "area": "dashboard",
+   "title": "Wallet | Financial Dashboard Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/api/checkout/create-session/route.ts",
+    "app/dashboard/financial/layout.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financial/api-keys",
+   "file": "app/dashboard/financial/api-keys/page.tsx",
+   "area": "dashboard",
+   "title": "API Keys | Financial Dashboard Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/financial/layout.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financial/payouts",
+   "file": "app/dashboard/financial/payouts/page.tsx",
+   "area": "dashboard",
+   "title": "Payouts | Financial Dashboard Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/financial/layout.tsx",
+    "components/financial/wallet-dashboard.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financial/transactions",
+   "file": "app/dashboard/financial/transactions/page.tsx",
+   "area": "dashboard",
+   "title": "Transactions | Financial Dashboard Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/financial/layout.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/financial/wallet-dashboard.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financial/usage",
+   "file": "app/dashboard/financial/usage/page.tsx",
+   "area": "dashboard",
+   "title": "Usage & Billing | Financial Dashboard Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/api/billing/portal/route.ts",
+    "app/dashboard/financial/layout.tsx",
+    "components/feature-gate.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financials",
+   "file": "app/dashboard/financials/page.tsx",
+   "area": "dashboard",
+   "title": "Wallet & Earnings | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 5,
+   "sources": [
+    "app/api/stripe/webhook/route.ts",
+    "components/financials/withdraw-form.tsx",
+    "lib/player-payout-actions.ts",
+    "lib/stripe-payout-service.ts",
+    "lib/tournament-financial-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financials/claim",
+   "file": "app/dashboard/financials/claim/page.tsx",
+   "area": "dashboard",
+   "title": "Claim Prize | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "lib/escrow-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/financials/payout-methods",
+   "file": "app/dashboard/financials/payout-methods/page.tsx",
+   "area": "dashboard",
+   "title": "Payout Methods | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 7,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/financial/payouts-manager.tsx",
+    "components/financials/claim-prize-form.tsx",
+    "components/financials/withdraw-form.tsx",
+    "components/organizer/financial-dashboard.tsx",
+    "lib/stripe-payout-service.ts",
+    "lib/subscription-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/financials/withdraw",
+   "file": "app/dashboard/financials/withdraw/page.tsx",
+   "area": "dashboard",
+   "title": "Withdraw Funds | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/api/wallet/global-payouts/onboard/route.ts",
+    "components/financials/wallet-overview.tsx",
+    "lib/payouts/global.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/kds",
+   "file": "app/dashboard/kds/page.tsx",
+   "area": "dashboard",
+   "title": "Kitchen Display - MAJH EVENTS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/media/library",
+   "file": "app/dashboard/media/library/page.tsx",
+   "area": "dashboard",
+   "title": "VODs and clips",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 5,
+   "sources": [
+    "app/(public)/live/vods/page.tsx",
+    "app/dashboard/media/storage/page.tsx",
+    "app/dashboard/recordings/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/mobile/go-hub.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/media/storage",
+   "file": "app/dashboard/media/storage/page.tsx",
+   "area": "dashboard",
+   "title": "Video storage",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/admin/media-retention/page.tsx",
+    "app/dashboard/media/library/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/media/upload",
+   "file": "app/dashboard/media/upload/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/dashboard/creator/analytics/page.tsx",
+    "app/dashboard/creator/clips/page.tsx",
+    "app/dashboard/media/library/page.tsx",
+    "components/feed/unified-feed.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/my-bookings",
+   "file": "app/dashboard/my-bookings/page.tsx",
+   "area": "dashboard",
+   "title": "My Bookings",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/my-bookings/[id]/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/my-bookings/[id]",
+   "file": "app/dashboard/my-bookings/[id]/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/my-bookings/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/my-events",
+   "file": "app/dashboard/my-events/page.tsx",
+   "area": "dashboard",
+   "title": "My Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/my-events/[id]/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/my-events/[id]",
+   "file": "app/dashboard/my-events/[id]/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/dashboard/my-sales",
+   "file": "app/dashboard/my-sales/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/my-store",
+   "file": "app/dashboard/my-store/page.tsx",
+   "area": "dashboard",
+   "title": "My store visits",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/stores/[slug]/page.tsx",
+    "app/dashboard/store/[id]/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/orders",
+   "file": "app/dashboard/orders/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "lib/shop-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/organizer/financials",
+   "file": "app/dashboard/organizer/financials/page.tsx",
+   "area": "dashboard",
+   "title": "Organizer Financials | Dashboard",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/dashboard/player-controller",
+   "file": "app/dashboard/player-controller/page.tsx",
+   "area": "dashboard",
+   "title": "Player Controller Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 7,
+   "sources": [
+    "app/(public)/help/page.tsx",
+    "app/dashboard/my-events/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/play/tournament-room-panel.tsx",
+    "components/stores/my-store-life.tsx",
+    "lib/engagement-triggers.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/player-portal",
+   "file": "app/dashboard/player-portal/page.tsx",
+   "area": "dashboard",
+   "title": "Player Portal Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/player-portal/[id]/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/player/player-controller.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/player-portal/[id]",
+   "file": "app/dashboard/player-portal/[id]/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 4,
+   "sources": [
+    "app/dashboard/my-events/page.tsx",
+    "app/dashboard/player-controller/page.tsx",
+    "app/dashboard/player-portal/page.tsx",
+    "lib/discord/outbox.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/pos",
+   "file": "app/dashboard/pos/page.tsx",
+   "area": "dashboard",
+   "title": "POS Terminal - MAJH EVENTS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/profile",
+   "file": "app/dashboard/profile/page.tsx",
+   "area": "dashboard",
+   "title": "Profile",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 8,
+   "sources": [
+    "app/api/discord/interactions/route.ts",
+    "app/dashboard/admin/control-panel/layout.tsx",
+    "app/dashboard/player-controller/page.tsx",
+    "app/profile/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "lib/actions.ts",
+    "lib/engagement-triggers.ts",
+    "lib/subscription-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/recordings",
+   "file": "app/dashboard/recordings/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/dashboard/rentals",
+   "file": "app/dashboard/rentals/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/checkout/success/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/rewards",
+   "file": "app/dashboard/rewards/page.tsx",
+   "area": "dashboard",
+   "title": "MAJH Points & Rewards",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/role-requests",
+   "file": "app/dashboard/role-requests/page.tsx",
+   "area": "dashboard",
+   "title": "Role Requests",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/business/no-business.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/settings/verification",
+   "file": "app/dashboard/settings/verification/page.tsx",
+   "area": "dashboard",
+   "title": "Identity Verification | Settings",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 5,
+   "sources": [
+    "app/api/kyc/create-session/route.ts",
+    "app/api/wallet/withdraw/route.ts",
+    "app/dashboard/rewards/rewards-client.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/financials/withdraw-form.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/sponsors",
+   "file": "app/dashboard/sponsors/page.tsx",
+   "area": "dashboard",
+   "title": "Sponsors",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/sponsors/[id]/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/overlay/board-controller.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/sponsors/[id]",
+   "file": "app/dashboard/sponsors/[id]/page.tsx",
+   "area": "dashboard",
+   "title": "Sponsor",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/sponsors/page.tsx",
+    "components/overlay/sponsor-desk.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/staff",
+   "file": "app/dashboard/staff/page.tsx",
+   "area": "dashboard",
+   "title": "Staff portal",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 5,
+   "sources": [
+    "app/dashboard/support/desk/page.tsx",
+    "app/dashboard/tournaments/[id]/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/tournaments/tournament-controller.tsx",
+    "lib/discord/outbox.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/store",
+   "file": "app/dashboard/store/page.tsx",
+   "area": "dashboard",
+   "title": "My stores",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/store/[id]",
+   "file": "app/dashboard/store/[id]/page.tsx",
+   "area": "dashboard",
+   "title": "Run the store",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 5,
+   "sources": [
+    "app/(public)/stores/[slug]/page.tsx",
+    "app/dashboard/store/page.tsx",
+    "components/stores/my-store-life.tsx",
+    "components/stores/store-admin.tsx",
+    "components/stores/store-commerce.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/stream",
+   "file": "app/dashboard/stream/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 6,
+   "sources": [
+    "app/(public)/live/page.tsx",
+    "app/dashboard/page.tsx",
+    "app/dashboard/stream/multistream/page.tsx",
+    "app/dashboard/stream/tools/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/mobile/phone-game-stream.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/stream/multistream",
+   "file": "app/dashboard/stream/multistream/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/stream/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/stream/tools",
+   "file": "app/dashboard/stream/tools/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/stream/page.tsx",
+    "app/dashboard/studio/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/studio",
+   "file": "app/dashboard/studio/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 5,
+   "sources": [
+    "app/(public)/live/page.tsx",
+    "app/dashboard/media/library/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/streaming/phone-camera.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/support",
+   "file": "app/dashboard/support/page.tsx",
+   "area": "dashboard",
+   "title": "My support cases",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "lib/guardians/engine.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/support/desk",
+   "file": "app/dashboard/support/desk/page.tsx",
+   "area": "dashboard",
+   "title": "Support desk",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/guardians/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/team",
+   "file": "app/dashboard/team/page.tsx",
+   "area": "dashboard",
+   "title": "Team Management Events",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/ticketing",
+   "file": "app/dashboard/ticketing/page.tsx",
+   "area": "dashboard",
+   "title": "Ticketing Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/ticketing/scanner/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/ticketing/event-detail-view.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/ticketing/[eventId]",
+   "file": "app/dashboard/ticketing/[eventId]/page.tsx",
+   "area": "dashboard",
+   "title": null,
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 7,
+   "sources": [
+    "app/dashboard/ticketing/[eventId]/access/page.tsx",
+    "app/dashboard/ticketing/[eventId]/edit/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/ticketing/check-in-scanner.tsx",
+    "components/ticketing/create-event-dialog.tsx",
+    "components/ticketing/edit-event-form.tsx",
+    "components/ticketing/events-manager.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/ticketing/[eventId]/access",
+   "file": "app/dashboard/ticketing/[eventId]/access/page.tsx",
+   "area": "dashboard",
+   "title": "Passes and staff Ticketing",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/ticketing/check-in-scanner.tsx",
+    "components/ticketing/event-detail-view.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/ticketing/[eventId]/check-in",
+   "file": "app/dashboard/ticketing/[eventId]/check-in/page.tsx",
+   "area": "dashboard",
+   "title": "Gate Ticketing",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 4,
+   "sources": [
+    "app/dashboard/ticketing/[eventId]/access/page.tsx",
+    "app/dashboard/ticketing/scanner/page.tsx",
+    "components/ticketing/event-detail-view.tsx",
+    "components/ticketing/events-manager.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/ticketing/[eventId]/edit",
+   "file": "app/dashboard/ticketing/[eventId]/edit/page.tsx",
+   "area": "dashboard",
+   "title": "Edit event Ticketing",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/ticketing/event-detail-view.tsx",
+    "components/ticketing/events-manager.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/ticketing/scanner",
+   "file": "app/dashboard/ticketing/scanner/page.tsx",
+   "area": "dashboard",
+   "title": "Check-In Scanner Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/tickets",
+   "file": "app/dashboard/tickets/page.tsx",
+   "area": "dashboard",
+   "title": "My tickets",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/dashboard/tips",
+   "file": "app/dashboard/tips/page.tsx",
+   "area": "dashboard",
+   "title": "Tips",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/overlay/tip-alerts.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/tournaments",
+   "file": "app/dashboard/tournaments/page.tsx",
+   "area": "dashboard",
+   "title": "My Tournaments | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 5,
+   "sources": [
+    "app/dashboard/tournaments/[id]/page.tsx",
+    "app/dashboard/tournaments/new/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/tournaments/create-tournament-form.tsx",
+    "components/tournaments/tournament-controller.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/tournaments/[id]",
+   "file": "app/dashboard/tournaments/[id]/page.tsx",
+   "area": "dashboard",
+   "title": "Tournament Controller | Dashboard",
+   "dynamic": true,
+   "signed_in": true,
+   "inbound": 10,
+   "sources": [
+    "app/api/stripe/webhook/route.ts",
+    "app/dashboard/tournaments/[id]/production/page.tsx",
+    "app/dashboard/tournaments/[id]/review/page.tsx",
+    "app/dashboard/tournaments/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/staff/round-status-card.tsx",
+    "components/staff/staff-portal.tsx",
+    "components/stores/store-ops.tsx",
+    "components/tournaments/create-tournament-form.tsx",
+    "lib/escrow-actions.ts"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/tournaments/[id]/production",
+   "file": "app/dashboard/tournaments/[id]/production/page.tsx",
+   "area": "dashboard",
+   "title": "Production desk Events",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/admin/recorder-admin.tsx",
+    "components/tournaments/tournament-controller.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/tournaments/[id]/review",
+   "file": "app/dashboard/tournaments/[id]/review/page.tsx",
+   "area": "dashboard",
+   "title": "Tournament review",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "components/staff/staff-portal.tsx",
+    "components/tournaments/tournament-controller.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/tournaments/new",
+   "file": "app/dashboard/tournaments/new/page.tsx",
+   "area": "dashboard",
+   "title": "Create Tournament | Dashboard",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/tournaments/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/stores/store-ops.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/wallet",
+   "file": "app/dashboard/wallet/page.tsx",
+   "area": "dashboard",
+   "title": "Wallet",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/page.tsx",
+    "components/stores/storefront.tsx",
+    "lib/wallet-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/embed/store/[slug]",
+   "file": "app/embed/store/[slug]/page.tsx",
+   "area": "embed",
+   "title": "Store widget",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/stores/store-admin.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/esports",
+   "file": "app/(public)/esports/page.tsx",
+   "area": "esports",
+   "title": "Esports Arena",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 13,
+   "sources": [
+    "app/(public)/esports/games/[slug]/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/cast/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/live/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/page.tsx",
+    "app/(public)/page.tsx",
+    "app/dashboard/page.tsx",
+    "app/share/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/esports/mobile-nav.tsx",
+    "components/footer.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/games/[slug]",
+   "file": "app/(public)/esports/games/[slug]/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/esports/leaderboards",
+   "file": "app/(public)/esports/leaderboards/page.tsx",
+   "area": "esports",
+   "title": "Global Leaderboards",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 7,
+   "sources": [
+    "app/(public)/esports/games/[slug]/page.tsx",
+    "app/(public)/esports/page.tsx",
+    "app/(public)/esports/players/[id]/page.tsx",
+    "app/dashboard/my-events/page.tsx",
+    "app/dashboard/player-controller/page.tsx",
+    "components/engagement/whats-next.tsx",
+    "components/landing/hero-stats.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/players/[id]",
+   "file": "app/(public)/esports/players/[id]/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 13,
+   "sources": [
+    "app/(public)/esports/teams/[slug]/page.tsx",
+    "app/(public)/media/[id]/page.tsx",
+    "app/(public)/players/[id]/page.tsx",
+    "app/(public)/watch/[sessionId]/page.tsx",
+    "app/(public)/watch/live/[id]/page.tsx",
+    "app/dashboard/my-events/page.tsx",
+    "components/engagement/whats-next.tsx",
+    "components/esports/leaderboard-table.tsx",
+    "components/esports/player-card.tsx",
+    "components/esports/tournament-tabs.tsx",
+    "components/feed/feed-item-card.tsx",
+    "components/media/media-card.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/teams",
+   "file": "app/(public)/esports/teams/page.tsx",
+   "area": "esports",
+   "title": "Teams",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/esports/page.tsx",
+    "app/(public)/esports/teams/[slug]/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/teams/[slug]",
+   "file": "app/(public)/esports/teams/[slug]/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/esports/players/[id]/page.tsx",
+    "app/(public)/esports/teams/page.tsx",
+    "components/esports/create-team-form.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/teams/create",
+   "file": "app/(public)/esports/teams/create/page.tsx",
+   "area": "esports",
+   "title": "Create Team",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/esports/teams/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/esports/tournaments",
+   "file": "app/(public)/esports/tournaments/page.tsx",
+   "area": "esports",
+   "title": "Tournaments",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 16,
+   "sources": [
+    "app/(public)/esports/games/[slug]/page.tsx",
+    "app/(public)/esports/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/page.tsx",
+    "app/(public)/live/page.tsx",
+    "app/dashboard/my-events/page.tsx",
+    "app/dashboard/page.tsx",
+    "app/dashboard/player-controller/page.tsx",
+    "app/dashboard/player-portal/page.tsx",
+    "app/not-found.tsx",
+    "components/engagement/whats-next.tsx",
+    "components/esports/external-tournaments.tsx",
+    "components/esports/mobile-nav.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/tournaments/[slug]",
+   "file": "app/(public)/esports/tournaments/[slug]/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 29,
+   "sources": [
+    "app/(public)/esports/players/[id]/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/cast/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/live/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/overview/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/review/page.tsx",
+    "app/(public)/match/[id]/watch/page.tsx",
+    "app/(public)/media/[id]/page.tsx",
+    "app/(public)/news/[slug]/page.tsx",
+    "app/(public)/stores/[slug]/page.tsx",
+    "app/api/live/activity/route.ts",
+    "app/dashboard/my-events/page.tsx",
+    "app/dashboard/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/tournaments/[slug]/cast",
+   "file": "app/(public)/esports/tournaments/[slug]/cast/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/esports/tournaments/[slug]/page.tsx",
+    "app/dashboard/admin/broadcast/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/tournaments/[slug]/live",
+   "file": "app/(public)/esports/tournaments/[slug]/live/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 7,
+   "sources": [
+    "app/(public)/esports/tournaments/[slug]/overview/page.tsx",
+    "app/(public)/esports/tournaments/[slug]/page.tsx",
+    "app/(public)/live/page.tsx",
+    "app/(public)/match/[id]/watch/page.tsx",
+    "components/esports/stream-manager.tsx",
+    "components/player/player-controller.tsx",
+    "components/tournaments/production-desk.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/tournaments/[slug]/overview",
+   "file": "app/(public)/esports/tournaments/[slug]/overview/page.tsx",
+   "area": "esports",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/(public)/esports/tournaments/[slug]/page.tsx",
+    "app/api/live/activity/route.ts",
+    "components/player/player-controller.tsx",
+    "components/tournaments/tournament-controller.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/esports/tournaments/[slug]/review",
+   "file": "app/(public)/esports/tournaments/[slug]/review/page.tsx",
+   "area": "esports",
+   "title": "Tournament review",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/esports/tournaments/[slug]/overview/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/events",
+   "file": "app/(public)/events/page.tsx",
+   "area": "events",
+   "title": "CARBARDMV Events - Book Your Event",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 9,
+   "sources": [
+    "app/(public)/carbardmv/page.tsx",
+    "app/(public)/checkout/cancel/page.tsx",
+    "app/dashboard/events/page.tsx",
+    "app/dashboard/my-bookings/page.tsx",
+    "app/dashboard/tickets/page.tsx",
+    "app/share/page.tsx",
+    "components/engagement/whats-next.tsx",
+    "components/footer.tsx",
+    "components/landing/service-cards.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/explore",
+   "file": "app/(public)/explore/page.tsx",
+   "area": "public",
+   "title": "Everything on MAJH",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/footer.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/site/explore-menu.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/go",
+   "file": "app/(public)/go/page.tsx",
+   "area": "public",
+   "title": "Play, stream or post",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/esports/mobile-nav.tsx"
+   ],
+   "in_nav": true,
+   "status": "entry"
+  },
+  {
+   "path": "/go/[code]",
+   "file": "app/(public)/go/[code]/page.tsx",
+   "area": "public",
+   "title": "Sponsor link",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/help",
+   "file": "app/(public)/help/page.tsx",
+   "area": "help",
+   "title": "Help and FAQ",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 9,
+   "sources": [
+    "app/(public)/capabilities/page.tsx",
+    "app/dashboard/support/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/footer.tsx",
+    "components/guardians/guardian-dock.tsx",
+    "components/help/help-center.tsx",
+    "components/help/help-editor.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/play/match-video.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/invoice/[token]",
+   "file": "app/(public)/invoice/[token]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/carbardmv/invoices/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/live",
+   "file": "app/(public)/live/page.tsx",
+   "area": "live",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 18,
+   "sources": [
+    "app/(public)/esports/page.tsx",
+    "app/(public)/go/[code]/page.tsx",
+    "app/(public)/live/vods/page.tsx",
+    "app/(public)/match/[id]/watch/page.tsx",
+    "app/(public)/watch/[sessionId]/page.tsx",
+    "app/(public)/watch/live/[id]/page.tsx",
+    "app/(public)/watch/stream/[id]/page.tsx",
+    "app/(public)/watch/vod/[id]/page.tsx",
+    "app/api/live-pulse/route.ts",
+    "app/dashboard/stream/page.tsx",
+    "app/dashboard/studio/page.tsx",
+    "components/engagement/whats-next.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/live/vods",
+   "file": "app/(public)/live/vods/page.tsx",
+   "area": "live",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/media/library/page.tsx",
+    "components/header.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/match/[id]/watch",
+   "file": "app/(public)/match/[id]/watch/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "components/esports/feature-match-card.tsx",
+    "components/esports/trending-match-card.tsx",
+    "lib/notification-actions.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/media",
+   "file": "app/(public)/media/page.tsx",
+   "area": "media",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 5,
+   "sources": [
+    "app/(public)/clips/page.tsx",
+    "app/(public)/esports/page.tsx",
+    "app/(public)/media/[id]/page.tsx",
+    "app/not-found.tsx",
+    "components/media/player-media-section.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/media/[id]",
+   "file": "app/(public)/media/[id]/page.tsx",
+   "area": "media",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 17,
+   "sources": [
+    "app/(public)/create/page.tsx",
+    "app/(public)/live/page.tsx",
+    "app/(public)/live/vods/page.tsx",
+    "app/api/live/activity/route.ts",
+    "app/dashboard/admin/media/page.tsx",
+    "app/dashboard/media/library/page.tsx",
+    "app/dashboard/media/storage/page.tsx",
+    "components/admin/recorder-admin.tsx",
+    "components/admin/reported-media-queue.tsx",
+    "components/feed/feed-item-card.tsx",
+    "components/media/media-card.tsx",
+    "components/media/media-upload-form.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/news",
+   "file": "app/(public)/news/page.tsx",
+   "area": "public",
+   "title": "News",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/news/[slug]/page.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/news/[slug]",
+   "file": "app/(public)/news/[slug]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/news/page.tsx",
+    "components/admin/article-form.tsx",
+    "components/content/news-filter.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/notifications",
+   "file": "app/(dashboard)/notifications/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/admin/control-panel/layout.tsx",
+    "app/dashboard/financial/layout.tsx",
+    "components/notifications/notification-bell.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/offline",
+   "file": "app/offline/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/onboarding",
+   "file": "app/(public)/onboarding/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/overlay/board/[boardId]",
+   "file": "app/overlay/board/[boardId]/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/boards/[boardId]/page.tsx",
+    "components/overlay/board-controller.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/match/[matchId]",
+   "file": "app/overlay/match/[matchId]/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/esports/tournaments/[slug]/cast/page.tsx",
+    "app/dashboard/admin/broadcast/page.tsx",
+    "components/tournaments/tournament-controller.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/program/[id]",
+   "file": "app/overlay/program/[id]/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/api/recorder/claim/route.ts",
+    "lib/streaming/production.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/studio/match/[matchId]",
+   "file": "app/overlay/studio/match/[matchId]/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/studio/stream/[sessionId]",
+   "file": "app/overlay/studio/stream/[sessionId]/page.tsx",
+   "area": "overlay",
+   "title": "MAJH Studio recording",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "lib/streaming/recording.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/timer",
+   "file": "app/overlay/timer/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/tournament/[slug]/bracket",
+   "file": "app/overlay/tournament/[slug]/bracket/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/broadcast/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/tournament/[slug]/match",
+   "file": "app/overlay/tournament/[slug]/match/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/admin/broadcast/page.tsx",
+    "components/tournaments/rooms-broadcast-card.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/tournament/[slug]/scene",
+   "file": "app/overlay/tournament/[slug]/scene/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/broadcast/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/overlay/tournament/[slug]/standings",
+   "file": "app/overlay/tournament/[slug]/standings/page.tsx",
+   "area": "overlay",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/admin/broadcast/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/play",
+   "file": "app/(public)/play/page.tsx",
+   "area": "play",
+   "title": "Play: find a match",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 12,
+   "sources": [
+    "app/(public)/live/page.tsx",
+    "app/(public)/play/[game]/page.tsx",
+    "app/(public)/play/friend/page.tsx",
+    "app/not-found.tsx",
+    "components/header-mobile-menu.tsx",
+    "components/header.tsx",
+    "components/landing/hero-stats.tsx",
+    "components/landing/live-pulse.tsx",
+    "components/live/activity-lists.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/play/history-client.tsx",
+    "components/play/room-client.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/play/[game]",
+   "file": "app/(public)/play/[game]/page.tsx",
+   "area": "play",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 6,
+   "sources": [
+    "app/(public)/play/join/[code]/page.tsx",
+    "app/(public)/play/page.tsx",
+    "components/live/activity-lists.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/play/queue-client.tsx",
+    "components/play/room-client.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/play/friend",
+   "file": "app/(public)/play/friend/page.tsx",
+   "area": "play",
+   "title": "Play a friend on camera",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/(public)/play/join/[code]/page.tsx",
+    "app/(public)/play/page.tsx",
+    "components/mobile/go-hub.tsx",
+    "components/play/room-client.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/play/history",
+   "file": "app/(public)/play/history/page.tsx",
+   "area": "play",
+   "title": "My record",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/play/page.tsx",
+    "components/play/room-client.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/play/join/[code]",
+   "file": "app/(public)/play/join/[code]/page.tsx",
+   "area": "play",
+   "title": "Join a friend",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/play/friend-invite.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/play/room/[id]",
+   "file": "app/(public)/play/room/[id]/page.tsx",
+   "area": "play",
+   "title": "Match room",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 7,
+   "sources": [
+    "components/mobile/go-hub.tsx",
+    "components/play/friend-room-create.tsx",
+    "components/play/friend-room-join.tsx",
+    "components/play/history-client.tsx",
+    "components/play/my-tournament-room-banner.tsx",
+    "components/play/play-companion.tsx",
+    "components/play/queue-client.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/players/[id]",
+   "file": "app/(public)/players/[id]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/privacy",
+   "file": "app/(public)/privacy/page.tsx",
+   "area": "public",
+   "title": "Privacy Policy",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/footer.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/profile",
+   "file": "app/profile/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/esports/mobile-nav.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/proposal/[token]",
+   "file": "app/(public)/proposal/[token]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/carbardmv/proposals/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/recruitment",
+   "file": "app/(public)/recruitment/page.tsx",
+   "area": "public",
+   "title": "Join Us",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/about/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/rentals",
+   "file": "app/(public)/rentals/page.tsx",
+   "area": "public",
+   "title": "Equipment Rentals | CARBARDMV - MAJH EVENTS",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/(public)/carbardmv/page.tsx",
+    "app/dashboard/rentals/page.tsx",
+    "components/footer.tsx",
+    "components/landing/service-cards.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/settings/notifications",
+   "file": "app/(dashboard)/settings/notifications/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(dashboard)/notifications/page.tsx",
+    "components/notifications/notification-bell.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/share",
+   "file": "app/share/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/sponsors",
+   "file": "app/(public)/sponsors/page.tsx",
+   "area": "public",
+   "title": "Sponsors",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/stores",
+   "file": "app/(public)/stores/page.tsx",
+   "area": "stores",
+   "title": "Game stores on MAJH",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/dashboard/my-store/page.tsx",
+    "components/stores/my-store-life.tsx",
+    "components/stores/your-carts.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/stores/[slug]",
+   "file": "app/(public)/stores/[slug]/page.tsx",
+   "area": "stores",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 6,
+   "sources": [
+    "app/(public)/stores/page.tsx",
+    "app/dashboard/store/[id]/page.tsx",
+    "components/stores/embed-store.tsx",
+    "components/stores/my-store-life.tsx",
+    "components/stores/your-carts.tsx",
+    "lib/payments/store-checkout.ts"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/stores/[slug]/board/[tournamentId]",
+   "file": "app/(public)/stores/[slug]/board/[tournamentId]/page.tsx",
+   "area": "stores",
+   "title": "Pairings and tables",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/(public)/stores/[slug]/page.tsx",
+    "components/stores/store-ops.tsx"
+   ],
+   "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/studio/camera/[token]",
+   "file": "app/studio/camera/[token]/page.tsx",
+   "area": "studio",
+   "title": "Phone camera for MAJH Studio",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/api/studio/phone/route.ts"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/terms",
+   "file": "app/(public)/terms/page.tsx",
+   "area": "public",
+   "title": "Terms of Service",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "components/footer.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
+   "path": "/tip/[user]",
+   "file": "app/(public)/tip/[user]/page.tsx",
+   "area": "public",
+   "title": "Send a tip",
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 2,
+   "sources": [
+    "app/api/tips/checkout/route.ts",
+    "components/tips/tips-dashboard.tsx"
+   ],
+   "in_nav": false,
+   "status": "entry"
+  },
+  {
+   "path": "/watch/[sessionId]",
+   "file": "app/(public)/watch/[sessionId]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/api/streams/[id]/share/route.ts"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/watch/clip/[id]",
+   "file": "app/(public)/watch/clip/[id]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/dashboard/creator/clips/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/watch/live/[id]",
+   "file": "app/(public)/watch/live/[id]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 0,
+   "sources": [],
+   "in_nav": false,
+   "status": "orphan"
+  },
+  {
+   "path": "/watch/stream/[id]",
+   "file": "app/(public)/watch/stream/[id]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/live/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  },
+  {
+   "path": "/watch/vod/[id]",
+   "file": "app/(public)/watch/vod/[id]/page.tsx",
+   "area": "public",
+   "title": null,
+   "dynamic": true,
+   "signed_in": false,
+   "inbound": 1,
+   "sources": [
+    "app/(public)/watch/live/[id]/page.tsx"
+   ],
+   "in_nav": false,
+   "status": "single_path"
+  }
+ ]
+}

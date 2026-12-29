@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button"
 import { HeaderMobileMenu } from "@/components/header-mobile-menu"
 import { NotificationBellWithPanel } from "@/components/notifications/notification-bell"
 import { CartButton } from "@/components/stores/cart-button"
+import { ExploreMenu } from "@/components/site/explore-menu"
+import { loadDirectory, visibleDirectory } from "@/lib/site-directory"
 
 const NAV_ITEMS = [
   { label: "Esports", href: "/esports" },
@@ -21,6 +23,9 @@ const NAV_ITEMS = [
 export async function Header() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  // every section and its pages (migration 239); signed-out visitors see the public sections
+  const menu = visibleDirectory(await loadDirectory()).filter((s) => s.key !== "system")
+    .map((s) => ({ key: s.key, label: s.label, pages: s.pages.slice(0, 12).map((p) => ({ path: p.path, title: p.title })) }))
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/80 backdrop-blur-xl">
@@ -37,6 +42,7 @@ export async function Header() {
                 {item.label}
               </Link>
             ))}
+            <ExploreMenu sections={menu} />
           </nav>
         </div>
         <div className="hidden items-center gap-3 md:flex">

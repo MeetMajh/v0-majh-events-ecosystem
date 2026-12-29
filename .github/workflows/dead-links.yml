@@ -25,3 +25,5 @@ jobs:
           python-version: "3.12"
       - name: Every link goes to a page that exists; every click does something
         run: python3 scripts/check-dead-links.py
+      - name: Every page is in the directory (run scripts/site-map.py and commit lib/site-map.generated.json)
+        run: python3 scripts/site-map.py --check
