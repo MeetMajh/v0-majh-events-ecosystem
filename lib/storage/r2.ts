@@ -217,3 +217,71 @@ export async function r2EnsureUploadCors(origins: string[]): Promise<{ ok: boole
   if (res.ok) return { ok: true, detail: `Uploads from ${origins.join(", ")} are allowed.` }
   return { ok: false, detail: `R2 answered ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}` }
 }
+
+/*
+  Presigned links for MAJH Recorder (migration 236): a recorder holds no storage keys, so the app signs exactly the requests one job
+  needs. Any method, any extra query (multipart part numbers), only the host signed. Links last at most an hour.
+*/
+export function r2Presign(method: "GET" | "PUT" | "POST" | "DELETE", key: string, expiresSeconds = 15 * 60, extra: Record<string, string> = {}): string {
+  const c = r2Config()
+  if (!c) throw new Error(`R2 is not set up (missing ${r2Missing().join(", ")})`)
+  const host = `${c.account}.r2.cloudflarestorage.com`
+  const path = `/${c.bucket}/${encKey(key)}`
+  const { amz, date } = stamp()
+  const scope = `${date}/auto/s3/aws4_request`
+  const query: Record<string, string> = {
+    ...extra,
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential": `${c.keyId}/${scope}`,
+    "X-Amz-Date": amz,
+    "X-Amz-Expires": String(Math.min(Math.max(60, expiresSeconds), 3600)),
+    "X-Amz-SignedHeaders": "host",
+  }
+  const canonical = [method, path, canonicalQuery(query), `host:${host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n")
+  const toSign = ["AWS4-HMAC-SHA256", amz, scope, sha256(canonical)].join("\n")
+  const signature = createHmac("sha256", signingKey(c.secret, date)).update(toSign).digest("hex")
+  return `https://${host}${path}?${canonicalQuery(query)}&X-Amz-Signature=${signature}`
+}
+
+/** Starts a multipart upload; returns its id. */
+export async function r2MultipartStart(key: string, contentType: string): Promise<string> {
+  const res = await expectOk(await r2Request("POST", key, { query: { uploads: "" }, headers: { "content-type": contentType } }), "start upload")
+  const id = /<UploadId>([^<]+)<\/UploadId>/.exec(await res.text())?.[1]
+  if (!id) throw new Error("R2 did not return an upload id")
+  return id
+}
+
+/** Finishes a multipart upload from its parts' numbers and tags. */
+export async function r2MultipartComplete(key: string, uploadId: string, parts: Array<{ n: number; etag: string }>) {
+  const xml = `<CompleteMultipartUpload>${[...parts].sort((a, b) => a.n - b.n).map((p) => `<Part><PartNumber>${p.n}</PartNumber><ETag>${p.etag.replace(/[<>&]/g, "")}</ETag></Part>`).join("")}</CompleteMultipartUpload>`
+  await expectOk(await r2Request("POST", key, { query: { uploadId }, body: xml, headers: { "content-type": "application/xml" } }), "finish upload")
+}
+
+export async function r2MultipartAbort(key: string, uploadId: string) {
+  await r2Request("DELETE", key, { query: { uploadId } }).catch(() => undefined)
+}
+
+/** Keys under a prefix (up to `max`). */
+export async function r2List(prefix: string, max = 5000): Promise<string[]> {
+  const keys: string[] = []
+  let token: string | undefined
+  do {
+    const query: Record<string, string> = { "list-type": "2", prefix, "max-keys": "1000" }
+    if (token) query["continuation-token"] = token
+    const res = await expectOk(await r2Request("GET", "", { query }), "list")
+    const xml = await res.text()
+    for (const m of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) keys.push(m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">"))
+    token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1] : undefined
+  } while (token && keys.length < max)
+  return keys
+}
+
+/** Deletes many keys, 1000 per request. */
+export async function r2DeleteMany(keys: string[]) {
+  const x = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  for (let i = 0; i < keys.length; i += 1000) {
+    const body = `<Delete><Quiet>true</Quiet>${keys.slice(i, i + 1000).map((k) => `<Object><Key>${x(k)}</Key></Object>`).join("")}</Delete>`
+    const md5 = createHash("md5").update(body).digest("base64")
+    await expectOk(await r2Request("POST", "", { query: { delete: "" }, body, headers: { "content-type": "application/xml", "content-md5": md5 } }), "delete many")
+  }
+}

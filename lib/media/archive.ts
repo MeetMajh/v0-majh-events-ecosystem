@@ -57,7 +57,14 @@ export async function runArchiveSweep(budgetMs = 600_000): Promise<SweepResult> 
     // a big copy can take minutes: don't start a new one late in the run (the next run picks it up)
     if (Date.now() - started > budgetMs) { skipped++; continue }
     try {
-      if (d.action === "archive" || d.action === "archive_early") {
+      if ((d.action === "archive" || d.action === "archive_early") && d.storage_path?.startsWith("r2:")) {
+        // already in R2 (a MAJH Recorder replay, migration 236): archiving is just the state change, nothing to copy
+        const key = d.storage_path.slice(3)
+        const bytes = await r2Size(key)
+        if (!bytes) { done.push({ id: d.id, step: "archive", note: "The R2 file is missing." }); continue }
+        const poster = (await r2Size(posterKey(d.id)).catch(() => null)) != null
+        if (await step(d.id, "preparing")) await step(d.id, "archived", { key, bytes, poster })
+      } else if (d.action === "archive" || d.action === "archive_early") {
         const assetId = await assetFor(d)
         if (!assetId) { await step(d.id, "preparing"); await step(d.id, "revert", { note: "No Mux video on record for this item." }); continue }
         await withTimeout(mux.video.assets.updateMasterAccess(assetId, { master_access: "temporary" }))

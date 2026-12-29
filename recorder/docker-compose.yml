@@ -1,0 +1,12 @@
+# Start:  docker compose up -d --build      Logs:  docker compose logs -f      Stop:  docker compose down
+services:
+  recorder:
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    shm_size: "1gb"           # Chromium needs more shared memory than Docker's 64 MB default
+    stop_grace_period: 3m     # time to save a page recording on shutdown (a broadcast moves to the next recorder instead)
+    volumes:
+      - work:/home/rec/work
+volumes:
+  work:

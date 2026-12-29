@@ -748,3 +748,26 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - Digital: `store_products.edition_size` (null = unlimited) via `store_product_edition_set` (managers, never below sold + checkout);
   `core.store_digital_sold` / `core.store_digital_left` count every sale, downloaded or not. Team view `core.store_product_stock` inside
   `store_inventory().products[].stock` (on_shelf, held_for_pickup, in_checkout, owed, delivered, available | sold, owed, delivered, left).
+
+## MAJH Recorder (migrations 236-238, founder 2026-12-27/28)
+
+- MAJH's own capture worker (`recorder/`: `worker.mjs`, Dockerfile, compose; Node 22, Chromium, ffmpeg, Xvfb, PulseAudio, no npm packages) on any
+  computer. **An extra route, never a dependency:** `startProduction` calls `recorder_broadcast_start` first; only while `recorder_online()`
+  (a non-revoked worker checked in within `recorder_online_seconds`, switch `majh_recorder` on) does a broadcast go through it, else LiveKit
+  egress as before. A broadcast whose recorder goes quiet (`recorder_stale_seconds`) goes back to the queue (`core.recorder_sweep`, pg_cron
+  `recorder-sweep`) and resumes on the next recorder; its replay then covers the time from the restart.
+- Queue: `public.recorder_jobs` (broadcast | page_record; `media_id` fixed up front, file `archive/<media_id>.mp4` + `.jpg`), workers
+  `core.recorder_workers` (token = `mrec_` + 48 hex, only its sha256 stored; `recorder_worker_create` shows it once, `recorder_worker_revoke`).
+  Worker calls (service role, through the app): `recorder_claim`, `recorder_heartbeat` (state live -> production live; returns stop),
+  `recorder_finish` (a recording becomes a `player_media` row: source_type `r2`, tier hot, `/api/media/<id>/play`; broadcasts public
+  full_match tied to `tournament_broadcasts`, page recordings private), `recorder_job_check`. People: `recorder_page_record` (platform
+  admins, a path on the site), `recorder_job_stop`, `recorder_broadcast_stop` (service), `recorder_overview`. No browser access to the tables.
+- App routes (Bearer token, `lib/recorder/server.ts`): `/api/recorder/claim` (adds the program-page pass via `production_key_issue` and the
+  destinations via `production_outputs`), `/heartbeat`, `/sign` (presigned R2 links for this job only: HLS `live/<job>/*`, multipart
+  recording, poster; `r2Presign`, `r2Multipart*`), `/finish` (checks the size in R2 before filing; deletes `live/<job>/`). In-app live video:
+  `/api/live/recorder/<job>/index.m3u8` (public while the job runs; segment lines become 10-minute signed R2 links), played with MuxPlayer
+  `src` in `<ProductionPlayer>`. Play/poster routes accept hot `r2:` media; the archive sweep archives an `r2:` video without copying.
+- Worker: kiosk Chromium on the virtual screen, ffmpeg tee (MPEG-TS recording pieces, HLS 2 s, RTMP per destination with onfail=ignore,
+  `-flags +global_header` + `repeat-headers=1`), restarts Chromium/ffmpeg, joins pieces into a faststart MP4, poster frame, 64 MB multipart
+  upload. SIGTERM: a page recording is saved; a broadcast is left for the queue. Settings in `.env` (`RECORDER_WIDTH/HEIGHT/FPS/VIDEO_KBPS`).
+  Admin page `/dashboard/admin/recorder` (add/revoke, setup steps, test "Record a page", jobs). FAQ `majh-recorder`.

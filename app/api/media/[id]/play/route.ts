@@ -13,7 +13,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const supabase = await createClient()
   const { data: m } = await supabase.from("player_media").select("id, title, storage_tier, storage_path").eq("id", id).maybeSingle()
   if (!m) return NextResponse.json({ error: "This video isn't available to you." }, { status: 404 })
-  if (m.storage_tier !== "archived" || !m.storage_path?.startsWith("r2:")) {
+  // archived videos, and MAJH Recorder replays that were made straight into R2 (migration 236)
+  if (m.storage_tier === "deleted" || !m.storage_path?.startsWith("r2:") || !["archived", "hot"].includes(m.storage_tier ?? "")) {
     return NextResponse.json({ error: m.storage_tier === "deleted" ? "This video was deleted after two notices." : "This video isn't in the archive." }, { status: 410 })
   }
   const download = new URL(request.url).searchParams.get("download") === "1"

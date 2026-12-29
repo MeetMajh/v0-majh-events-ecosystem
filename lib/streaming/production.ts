@@ -31,7 +31,7 @@ async function record(tournamentId: string, fields: Record<string, unknown>) {
     .upsert({ tournament_id: tournamentId, ...fields, updated_at: new Date().toISOString() }, { onConflict: "tournament_id" })
 }
 
-export type ProductionResult = { ok: boolean; reason?: string; playbackId?: string | null; outputs?: number }
+export type ProductionResult = { ok: boolean; reason?: string; playbackId?: string | null; outputs?: number; route?: "livekit" | "recorder" }
 
 export async function startProduction(tournamentId: string, userId: string, origin: string): Promise<ProductionResult> {
   const admin = createAdminClient()
@@ -41,10 +41,17 @@ export async function startProduction(tournamentId: string, userId: string, orig
   const { data: current } = await admin.from("tournament_productions").select("status, egress_id").eq("tournament_id", tournamentId).maybeSingle()
   if (current?.status === "live" || current?.status === "starting") return { ok: false, reason: "This production is already on air." }
 
-  for (const feature of ["tstream_feature_table", "tstream_egress"]) {
-    const running = await featureRunning(feature, { db: admin, tenantId: t.tenant_id })
-    if (!running.running) return { ok: false, reason: notRunningMessage(running) ?? `${feature} is switched off on the switchboard.` }
-  }
+  const table = await featureRunning("tstream_feature_table", { db: admin, tenantId: t.tenant_id })
+  if (!table.running) return { ok: false, reason: notRunningMessage(table) ?? "tstream_feature_table is switched off on the switchboard." }
+
+  // MAJH Recorder first (migration 236): while one is online it renders the program page, pushes it to the destinations, gives MAJH
+  // viewers the live video in the app and keeps the replay in R2. It is an extra route, never a dependency: without one, LiveKit egress.
+  const { data: viaRecorder } = await admin.rpc("recorder_broadcast_start", { p_tournament: tournamentId, p_user: userId })
+  const rec = viaRecorder as { ok?: boolean; outputs?: number } | null
+  if (rec?.ok) return { ok: true, playbackId: null, outputs: rec.outputs ?? 0, route: "recorder" }
+
+  const egressOn = await featureRunning("tstream_egress", { db: admin, tenantId: t.tenant_id })
+  if (!egressOn.running) return { ok: false, reason: notRunningMessage(egressOn) ?? "tstream_egress is switched off on the switchboard." }
 
   await record(tournamentId, { status: "starting", note: null, started_by: userId, started_at: new Date().toISOString(), ended_at: null })
   try {
@@ -71,7 +78,7 @@ export async function startProduction(tournamentId: string, userId: string, orig
       status: "live", egress_id: egress.egressId, mux_live_stream_id: mux.muxStreamId, mux_playback_id: mux.playbackId ?? null,
       outputs: urls.length,
     })
-    return { ok: true, playbackId: mux.playbackId ?? null, outputs: urls.length }
+    return { ok: true, playbackId: mux.playbackId ?? null, outputs: urls.length, route: "livekit" }
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
     console.error("[production] start failed", tournamentId, err)
@@ -82,7 +89,17 @@ export async function startProduction(tournamentId: string, userId: string, orig
 
 export async function stopProduction(tournamentId: string): Promise<ProductionResult> {
   const admin = createAdminClient()
-  const { data: p } = await admin.from("tournament_productions").select("status, egress_id, mux_live_stream_id").eq("tournament_id", tournamentId).maybeSingle()
+  const { data: p } = await admin.from("tournament_productions").select("status, egress_id, mux_live_stream_id, route").eq("tournament_id", tournamentId).maybeSingle()
+  if (p?.route === "recorder") {
+    // the recorder finishes its upload, then the database closes the production and files the replay
+    const { data } = await admin.rpc("recorder_broadcast_stop", { p_tournament: tournamentId })
+    const r = data as { ok?: boolean; reason?: string } | null
+    if (r?.ok || r?.reason === "no_recorder_broadcast") {
+      if (!r?.ok) await record(tournamentId, { status: "idle", ended_at: new Date().toISOString() })
+      return { ok: true, route: "recorder" }
+    }
+    return { ok: false, reason: r?.reason ?? "Could not stop the recorder." }
+  }
   if (p?.mux_live_stream_id) {
     // the recording is made by Mux once the stream goes idle; the webhook (or findRecording) files it
     await admin.from("tournament_broadcasts").update({ ended_at: new Date().toISOString(), recording_status: "processing" })

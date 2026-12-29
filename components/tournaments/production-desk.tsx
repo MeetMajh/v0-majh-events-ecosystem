@@ -23,7 +23,7 @@ import { PastBroadcasts } from "@/components/tournaments/past-broadcasts"
   page and streams it to the site (Mux) and every destination at once.
 */
 
-type Production = { status: string; mux_playback_id: string | null; outputs: number; note: string | null; started_at: string | null }
+type Production = { status: string; mux_playback_id: string | null; outputs: number; note: string | null; started_at: string | null; route?: string }
 type Dest = { id: string; platform: string; label: string | null; rtmp_url: string; has_key: boolean; enabled: boolean }
 type Match = { id: string; table_number: number | null; is_bye: boolean; player1: { display_name: string } | null; player2: { display_name: string } | null }
 
@@ -45,13 +45,16 @@ export function ProductionDesk({ tournamentId, tournamentSlug, roundId, matches 
   const [dests, setDests] = useState<Dest[]>([])
   const [rooms, setRooms] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<string | null>(null)
+  // MAJH Recorder (migration 236): while one is online, Go live goes through it; otherwise LiveKit egress
+  const [recorderOnline, setRecorderOnline] = useState<boolean | null>(null)
   const [nd, setNd] = useState({ platform: "youtube", rtmp_url: DEFAULT_URL.youtube, stream_key: "", label: "" })
 
   const load = useCallback(async () => {
     const [{ data: p }, { data: d }] = await Promise.all([
-      supabase.from("tournament_productions").select("status, mux_playback_id, outputs, note, started_at").eq("tournament_id", tournamentId).maybeSingle(),
+      supabase.from("tournament_productions").select("status, mux_playback_id, outputs, note, started_at, route").eq("tournament_id", tournamentId).maybeSingle(),
       supabase.rpc("tournament_destinations", { p_tournament: tournamentId }),
     ])
+    void supabase.rpc("recorder_online").then(({ data }) => setRecorderOnline(data === true))
     setProd((p as Production | null) ?? { status: "idle", mux_playback_id: null, outputs: 0, note: null, started_at: null })
     setDests((d as Dest[] | null) ?? [])
   }, [supabase, tournamentId])
@@ -79,7 +82,8 @@ export function ProductionDesk({ tournamentId, tournamentSlug, roundId, matches 
     const r = await res.json().catch(() => ({}))
     setBusy(null)
     if (!r.ok) toast({ title: action === "start" ? "Couldn't go live" : "Couldn't stop", description: r.reason, variant: "destructive" })
-    else toast({ title: action === "start" ? `On air to ${r.outputs} output(s)` : "Broadcast ended" })
+    else toast({ title: action === "start" ? (r.route === "recorder" ? `Starting through MAJH Recorder (${r.outputs} destination(s))` : `On air to ${r.outputs} output(s)`)
+      : r.route === "recorder" ? "Ending: MAJH Recorder is saving the replay" : "Broadcast ended" })
     load()
   }
 
@@ -111,12 +115,19 @@ export function ProductionDesk({ tournamentId, tournamentSlug, roundId, matches 
               <Badge variant={live ? "destructive" : "secondary"}>{prod?.status ?? "…"}</Badge>
             </CardTitle>
             <CardDescription>
-              {live ? `On air to ${prod?.outputs} output(s) since ${prod?.started_at ? new Date(prod.started_at).toLocaleTimeString() : "now"}.` : "Off air."}
+              {live ? `On air to ${prod?.outputs} output(s) since ${prod?.started_at ? new Date(prod.started_at).toLocaleTimeString() : "now"}${prod?.route === "recorder" ? ", through MAJH Recorder" : ""}.`
+                : prod?.status === "starting" ? (prod.note ?? "Starting...")
+                : prod?.status === "stopping" ? "Ending: the replay is being saved." : "Off air."}
               {prod?.status === "failed" && prod.note ? ` Last attempt failed: ${prod.note}` : ""}
+              {!live && prod?.status !== "starting" && recorderOnline !== null && (
+                <span className="block text-xs">{recorderOnline
+                  ? "MAJH Recorder is online: Go live sends the broadcast through it (no LiveKit recording minutes) and keeps the replay in MAJH's storage."
+                  : "No MAJH Recorder is online: Go live uses LiveKit's recorder (60 free minutes a month), with the replay on Mux."}</span>
+              )}
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            {live ? (
+            {live || (prod?.route === "recorder" && prod?.status === "starting") ? (
               <Button variant="destructive" onClick={() => golive("stop")} disabled={!!busy}>
                 {busy === "stop" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Square className="mr-2 h-4 w-4" />}End broadcast
               </Button>
