@@ -18,3 +18,9 @@ export function viewerKey() {
     return k
   } catch { return "no-storage-viewer" }
 }
+
+/** Count a view, click or read. Supabase sends a call only when its result is awaited, so this awaits it (and ignores failures). */
+export async function trackSpotlight(key: string, kind: "view" | "click" | "read") {
+  const { createClient } = await import("@/lib/supabase/client")
+  await createClient().rpc("spotlight_track", { p_key: key, p_kind: kind, p_viewer: viewerKey() }).then(() => undefined, () => undefined)
+}

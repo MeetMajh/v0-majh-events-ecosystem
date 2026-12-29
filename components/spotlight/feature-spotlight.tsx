@@ -3,9 +3,8 @@
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, ChevronLeft, ChevronRight, Newspaper, Sparkles } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { CameoStyles } from "@/components/guardians/guardian-cameo"
-import { viewerKey, type Spotlight, type SpotlightNow } from "@/lib/spotlight"
+import { trackSpotlight, type Spotlight, type SpotlightNow } from "@/lib/spotlight"
 
 /*
   Front-page spotlight (migration 240): this month's theme with its Guardian, rotating "Did you know" cards (this theme's, then two
@@ -30,11 +29,11 @@ export function FeatureSpotlight({ initial }: { initial: SpotlightNow | null }) 
   useEffect(() => {
     if (!card || counted.current.has(card.key)) return
     counted.current.add(card.key)
-    void createClient().rpc("spotlight_track", { p_key: card.key, p_kind: "view", p_viewer: viewerKey() })
+    void trackSpotlight(card.key, "view")
   }, [card])
 
   if (!data?.theme || !card) return null
-  const click = (key: string) => void createClient().rpc("spotlight_track", { p_key: key, p_kind: "click", p_viewer: viewerKey() })
+  const click = (key: string) => void trackSpotlight(key, "click")
   const g = card.guardian ?? data.theme.guardian
   const accent = g?.accent ?? "#6b21a8"
 
