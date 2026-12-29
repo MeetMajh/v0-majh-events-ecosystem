@@ -17,7 +17,7 @@ async function load(key: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ key: string }> }) {
   const a = await load((await params).key)
-  return { title: a ? `${a.article_title} | MAJH EVENTS` : "Spotlight | MAJH EVENTS", description: a?.body }
+  return { title: a ? a.article_title : "Spotlight", description: a?.body }
 }
 
 /* One spotlight story (migration 240). Plain paragraphs; the story ends at the thing it describes. */

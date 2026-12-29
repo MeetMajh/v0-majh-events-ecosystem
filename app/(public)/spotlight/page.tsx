@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import type { Spotlight } from "@/lib/spotlight"
 
 export const dynamic = "force-dynamic"
-export const metadata = { title: "Spotlight | MAJH EVENTS", description: "A new story every week about something MAJH can do for you." }
+export const metadata = { title: "Spotlight", description: "A new story every week about something MAJH can do for you." }
 
 /* /spotlight: this week's story and every past one, by theme (migration 240). */
 export default async function SpotlightIndex() {

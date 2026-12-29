@@ -2,7 +2,7 @@ import { SiteDirectory } from "@/components/site/site-directory"
 import { loadDirectory, visibleDirectory } from "@/lib/site-directory"
 
 export const dynamic = "force-dynamic"
-export const metadata = { title: "Everything on MAJH | MAJH EVENTS", description: "Every page on MAJH Events, by section, each looked after by a Guardian." }
+export const metadata = { title: "Everything on MAJH", description: "Every page on MAJH Events, by section, each looked after by a Guardian." }
 
 /* /explore: every page MAJH serves, by section (migration 239). Nothing disappears: archived pages stay listed and open. */
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<{ q?: string; section?: string }> }) {
