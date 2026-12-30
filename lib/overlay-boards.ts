@@ -127,6 +127,7 @@ const REASONS: Record<string, string> = {
   slot_has_no_seats: "That place isn't tied to a seat.",
   bad_window: "The end time has to be after the start and in the future.",
   slot_taken: "Something is already running there. End or pause it first.",
+  not_qualified: "MAJH-sold sponsors run on streamers who meet the monthly threshold. Your progress is on the Sponsors page.",
   already_ended: "That placement has already ended.",
   owner_resumes: "Only the stream or event side can resume a placement.",
   one_scope: "Pick a sponsor or a stream owner for the report.",

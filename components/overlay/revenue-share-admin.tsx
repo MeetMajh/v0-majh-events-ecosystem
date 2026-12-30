@@ -106,12 +106,29 @@ export function RevenueShareAdmin({ shares, sponsors }: { shares: ShareAdmin; sp
     const r = await callRpc("revenue_share_override_set", { p_user: user, p_kind: kind, p_share_bps: null, p_reason: reason })
     if (!r.ok) flash.err(r.error!); else router.refresh()
   }
-  const classify = async (id: string, cls: "external" | "house", name: string) => {
+  const classify = async (id: string, cls: "external" | "house" | "related_party", name: string) => {
     const business = cls === "house" ? (biz[id] || home?.id) : null
-    const reason = prompt(`Why is ${name} ${cls === "house" ? "a house sponsor (a MAJH business promoting itself)" : "an external sponsor"}? (at least 5 characters)`)
+    const what = cls === "house" ? "a house sponsor (a MAJH business promoting itself)" : cls === "related_party" ? "a related party (someone tied to MAJH, such as the founder, paying for placements)" : "an external sponsor"
+    const reason = prompt(`Why is ${name} ${what}? (at least 5 characters)`)
     if (!reason) return
     const r = await callRpc("sponsor_classify", { p_sponsor: id, p_class: cls, p_business: business ?? null, p_reason: reason })
     if (!r.ok) flash.err(r.error!); else { flash.ok(`${name} classified.`); router.refresh() }
+  }
+
+  const setBroughtBy = async (id: string, name: string) => {
+    const who = prompt(`Who brought ${name}? Their exact MAJH username or e-mail (leave empty to clear).`)
+    if (who === null) return
+    let user: string | null = null
+    if (who.trim()) {
+      const { data } = await createClient().rpc("overlay_find_person", { p_query: who.trim() })
+      const f = (data ?? {}) as { found?: boolean; user_id?: string }
+      if (!f.found || !f.user_id) { flash.err("No MAJH account has that exact username or e-mail."); return }
+      user = f.user_id
+    }
+    const reason = prompt("Why? (at least 5 characters; kept on the sponsor)")
+    if (!reason) return
+    const r = await callRpc("sponsor_relationship_set", { p_sponsor: id, p_user: user, p_until: null, p_reason: reason })
+    if (!r.ok) flash.err(r.error!); else { flash.ok(user ? `${name} is now marked as brought by that streamer (85% on their streams).` : `${name} no longer belongs to a streamer.`); router.refresh() }
   }
 
   return (
@@ -158,16 +175,20 @@ export function RevenueShareAdmin({ shares, sponsors }: { shares: ShareAdmin; sp
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Sponsor classes</CardTitle>
-          <CardDescription>External sponsors pay MAJH, and streamers share it. A house sponsor is a MAJH business promoting itself: no money changes hands, so no share applies.</CardDescription>
+          <CardDescription>External sponsors pay MAJH, and streamers share it. A related party (such as the founder paying as pilot sponsor) also pays real shares, but stays out of traction figures. A house sponsor is a MAJH business promoting itself: no money changes hands, so no share applies. A sponsor a streamer brought pays that streamer 85%.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           {sponsors.sponsors.length === 0 ? <p className="text-muted-foreground">No sponsor accounts yet.</p> : sponsors.sponsors.map((s) => (
             <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2">
               <span className="font-medium">{s.name}</span>
-              <Badge variant={s.sponsor_class === "house" ? "secondary" : "outline"}>{s.sponsor_class === "house" ? `House · ${s.business ?? "?"}` : "External"}</Badge>
+              <Badge variant={s.sponsor_class === "house" ? "secondary" : "outline"}>{s.sponsor_class === "house" ? `House · ${s.business ?? "?"}` : s.sponsor_class === "related_party" ? "Related party" : "External"}</Badge>
               {s.status === "suspended" && <Badge variant="destructive">Suspended</Badge>}
               <span className="flex-1 text-xs text-muted-foreground">{s.members} {s.members === 1 ? "person" : "people"} · {s.assets} {s.assets === 1 ? "asset" : "assets"} · {s.live_placements} live</span>
-              {s.sponsor_class === "house" ? (
+              {s.sponsor_class !== "house" && <Button type="button" size="sm" variant="ghost" onClick={() => setBroughtBy(s.id, s.name)}>Brought by…</Button>}
+              {s.sponsor_class !== "related_party" && s.sponsor_class !== "house" && (
+                <Button type="button" size="sm" variant="ghost" onClick={() => classify(s.id, "related_party", s.name)}>Related party</Button>
+              )}
+              {s.sponsor_class !== "external" ? (
                 <Button type="button" size="sm" variant="ghost" onClick={() => classify(s.id, "external", s.name)}>Make external</Button>
               ) : (
                 <span className="flex items-center gap-1">
@@ -182,5 +203,82 @@ export function RevenueShareAdmin({ shares, sponsors }: { shares: ShareAdmin; sp
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+type MonetizationAdmin = {
+  qualification: Array<{ id: number; effective_from: string; enforced: boolean; window_days: number; min_streams: number; min_stream_minutes: number;
+    min_hours: number; min_avg_viewers: number; verified_view_seconds: number; min_brand_safe_replays: number; reason: string }>
+  minimums: Array<{ id: number; scope: string; min_cents: number; effective_from: string; reason: string }>
+  founding_bonus: { running: boolean; terms: { amount_cents: number; max_streamers: number; budget_cents: number; days_after_start: number } | null }
+  relationships: Array<{ sponsor: string; class: string; sourced_by: string | null; sourced_until: string | null; note: string | null }>
+}
+const usd = (c: number) => `$${(c / 100).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+const SCOPE: Record<string, string> = { streamer_month: "One streamer, 30 days", event_night: "One event night", network_package: "Network package" }
+
+/* Qualification threshold, minimum prices and the Founding Streamer bonus (migration 243). New versions only; nothing is edited. */
+export function MonetizationPolicyAdmin({ data }: { data: MonetizationAdmin }) {
+  const router = useRouter()
+  const flash = useFlash()
+  const q = data.qualification[0]
+  const current = new Map<string, MonetizationAdmin["minimums"][number]>()
+  for (const m of data.minimums) if (!current.has(m.scope) && new Date(m.effective_from) <= new Date()) current.set(m.scope, m)
+  const toggleEnforced = async () => {
+    const reason = prompt(q.enforced ? "Why stop enforcing the threshold? (at least 5 characters)" : "Why start enforcing the threshold now? For example: the pilot has ended. (at least 5 characters)")
+    if (!reason) return
+    const r = await callRpc("streamer_qualification_policy_set", { p_values: { enforced: !q.enforced }, p_reason: reason, p_effective_from: null })
+    if (!r.ok) flash.err(r.error!); else { flash.ok(q.enforced ? "Threshold no longer enforced." : "Threshold enforced from now."); router.refresh() }
+  }
+  const changeMinimum = async (scope: string) => {
+    const v = prompt(`New minimum for "${SCOPE[scope]}" in dollars`)
+    if (!v || !Number.isFinite(Number(v)) || Number(v) < 0) return
+    const reason = prompt("Why? (at least 5 characters)")
+    if (!reason) return
+    const r = await callRpc("placement_price_minimum_set", { p_scope: scope, p_min_cents: Math.round(Number(v) * 100), p_reason: reason })
+    if (!r.ok) flash.err(r.error!); else { flash.ok("Minimum changed from now on."); router.refresh() }
+  }
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Who MAJH sells for, and for how much</CardTitle>
+        <CardDescription>Founder decisions of 2026-12-30: qualify, then 50%. The threshold, prices and bonus are dated versions; change them here with a reason.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <Flash msg={flash.msg} />
+        {q && (
+          <div className="rounded-md border p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">Qualification threshold</span>
+              <Badge variant={q.enforced ? "default" : "outline"}>{q.enforced ? "Enforced" : "Pilot: not enforced"}</Badge>
+              <Button type="button" size="sm" variant="ghost" className="ml-auto" onClick={toggleEnforced}>{q.enforced ? "Stop enforcing" : "Start enforcing"}</Button>
+            </div>
+            <p className="mt-1 text-muted-foreground">
+              In the last {q.window_days} days on MAJH: {q.min_streams}+ streams of {q.min_stream_minutes}+ minutes, {Number(q.min_hours)}+ hours,
+              {" "}{Number(q.min_avg_viewers)} average viewers watching at once (a viewer counts after {Math.round(q.verified_view_seconds / 60)} minutes), {q.min_brand_safe_replays} brand-safe replay.
+            </p>
+          </div>
+        )}
+        <div className="grid gap-2 sm:grid-cols-3">
+          {Object.keys(SCOPE).map((k) => (
+            <div key={k} className="rounded-md border p-3">
+              <p className="text-xs text-muted-foreground">Minimum sale: {SCOPE[k]}</p>
+              <p className="text-xl font-semibold">{current.get(k) ? usd(current.get(k)!.min_cents) : "—"}</p>
+              <Button type="button" size="sm" variant="ghost" className="-ml-2" onClick={() => changeMinimum(k)}>Change</Button>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">Placements don&apos;t carry a price yet; these are the least that paid placements must charge when they arrive.</p>
+        {data.founding_bonus.terms && (
+          <div className="rounded-md border p-3">
+            <div className="flex items-center gap-2"><span className="font-medium">Founding Streamer bonus</span>
+              <Badge variant={data.founding_bonus.running ? "default" : "outline"}>{data.founding_bonus.running ? "On" : "Off"}</Badge></div>
+            <p className="mt-1 text-muted-foreground">
+              {usd(data.founding_bonus.terms.amount_cents)} once to each of the first {data.founding_bonus.terms.max_streamers} streamers to qualify, from a {usd(data.founding_bonus.terms.budget_cents)} budget,
+              for {data.founding_bonus.terms.days_after_start} days after it&apos;s switched on. Switch it on in the switchboard only once the budget is set aside.
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }

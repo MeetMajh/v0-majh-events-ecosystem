@@ -800,3 +800,23 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   viewer)` = one row per viewer per day (`core.spotlight_events`), never counters. Admin `spotlight_report`, `spotlight_set`,
   `spotlight_theme_set`, `spotlight_schedule_set` (reason, logged; switching off hides, nothing deleted). Front page `<FeatureSpotlight>`,
   `/spotlight`, `/spotlight/<key>`, admin `/dashboard/admin/spotlight`. A spotlight's words must stay true: change them when the feature changes.
+
+## Streamer monetization: qualify, then 50% (migrations 243-244, founder 2026-12-30)
+
+- **Shares:** MAJH-sold placements 50% (`sponsor_placement`, the floor; above it only by personal contract); sponsors a streamer brought
+  85% (`self_sourced_sponsor`): the relationship is written on the sponsor (`sourced_by`, `sourced_until`, default
+  `platform_config.sponsor_relationship_months` = 12) by platform admins with `sponsor_relationship_set`; `placement_create` picks the kind.
+  Growth earns priority, features and promotion, never a higher percentage.
+- **Threshold:** versioned rows `core.streamer_qualification_policies` (never edited; `streamer_qualification_policy_set`, admins, reason):
+  30 days on MAJH, 8+ studio streams of 45+ minutes, 12+ hours, 15 verified average concurrent viewers (a device watching 5+ minutes; the
+  streamer's own viewing and other platforms never count), 1 brand-safe replay, no upheld report. `streamer_qualification(user)` (self or
+  admins). NOT enforced during the pilot; once enforced, `placement_create` refuses MAJH-sold placements on an unqualified streamer's board
+  (`not_qualified`). OBS-only streams have no per-broadcast record yet, so they can't qualify until one exists.
+- **Minimum sale prices:** `core.placement_price_minimums` (streamer_month $100, event_night $50, network_package $250; `placement_price_minimum_set`).
+  Placements carry no price yet: paid placements (step 4) must charge at least these.
+- **Related-party sponsors:** `sponsor_class` external | house | related_party (the founder paying his own company). Related parties pay real
+  shares; keep them out of traction figures and the "two outside sponsors paying again" test.
+- **Founding Streamer bonus:** terms in `core.founding_bonus_terms` ($25 once, first 10 to qualify, $250 budget, 90 days), switch
+  `founding_streamer_bonus` OFF until the budget is set aside. Awarding and paying it come with streamer payouts (step 4).
+- UI: `<MyQualification>` and three share cards on `/dashboard/sponsors`; `<MonetizationPolicyAdmin>` plus related-party and "Brought by…"
+  on `/dashboard/admin/revenue-shares`.

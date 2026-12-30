@@ -395,7 +395,7 @@ export function MyRevenueShare() {
   useEffect(() => { createClient().rpc("my_revenue_share").then(({ data }) => setRows((data as ShareRow[]) ?? [])) }, [])
   if (!rows) return null
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 sm:grid-cols-3">
       {rows.map((r) => (
         <div key={r.kind} className="rounded-lg border p-3">
           <p className="text-xs text-muted-foreground">{r.label}</p>
@@ -403,6 +403,52 @@ export function MyRevenueShare() {
           <p className="text-xs text-muted-foreground">{r.share.status === "locked" ? `Your share of ${r.basis.charAt(0).toLowerCase()}${r.basis.slice(1)}.` : "MAJH has switched sharing off for this kind of revenue for now."}</p>
         </div>
       ))}
+    </div>
+  )
+}
+
+type Qualification = {
+  ok: boolean; qualified: boolean; enforced: boolean; missing: string[]
+  measures: { streams: number; short_streams: number; hours: number; avg_viewers: number; brand_safe_replays: number; strikes: number }
+  thresholds: { window_days: number; streams: number; stream_minutes: number; hours: number; avg_viewers: number; verified_view_seconds: number; brand_safe_replays: number }
+}
+
+/* Where the streamer stands against the monthly threshold for MAJH-sold sponsorship (streamer_qualification, migration 243). */
+export function MyQualification() {
+  const [q, setQ] = useState<Qualification | null>(null)
+  useEffect(() => { createClient().rpc("streamer_qualification", {}).then(({ data }) => setQ((data as Qualification) ?? null)) }, [])
+  if (!q?.ok) return null
+  const t = q.thresholds, m = q.measures
+  const rows: Array<[string, number, number, string]> = [
+    [`Streams of ${t.stream_minutes}+ minutes`, m.streams, t.streams, ""],
+    ["Hours streamed", Number(m.hours), Number(t.hours), " h"],
+    ["Average viewers watching at once", Number(m.avg_viewers), Number(t.avg_viewers), ""],
+    ["Brand-safe replays", m.brand_safe_replays, t.brand_safe_replays, ""],
+  ]
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">Your last {t.window_days} days on MAJH</p>
+        <span className={`rounded-full px-2 py-0.5 text-xs ${q.qualified ? "bg-green-500/15 text-green-600" : "bg-muted text-muted-foreground"}`}>
+          {q.qualified ? "Qualified for MAJH-sold sponsors" : "Not qualified yet"}
+        </span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        {rows.map(([label, have, need, unit]) => (
+          <div key={label}>
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="text-lg font-semibold">{have}{unit} <span className="text-xs font-normal text-muted-foreground">of {need}{unit}</span></p>
+            <div className="mt-1 h-1.5 rounded bg-muted"><div className="h-1.5 rounded bg-primary" style={{ width: `${Math.min(100, need ? (have / need) * 100 : 100)}%` }} /></div>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        A viewer counts after watching {Math.round(t.verified_view_seconds / 60)} minutes on MAJH; your own viewing and other platforms' counts never do.
+        {m.short_streams > 0 ? ` ${m.short_streams} shorter stream${m.short_streams === 1 ? "" : "s"} didn't count.` : ""}
+        {m.strikes > 0 ? " An upheld report in this period pauses qualification." : ""}
+        {q.enforced ? "" : " During the pilot every streamer can carry MAJH-sold sponsors; the threshold starts when the pilot ends."}
+        {" "}Sponsors you bring yourself pay you 85% whether or not you qualify.
+      </p>
     </div>
   )
 }

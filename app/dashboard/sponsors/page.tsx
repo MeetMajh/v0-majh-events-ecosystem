@@ -2,7 +2,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { MyPlacementsReport, MyRevenueShare, NewSponsorForm, type Sponsor } from "@/components/overlay/sponsor-desk"
+import { MyPlacementsReport, MyQualification, MyRevenueShare, NewSponsorForm, type Sponsor } from "@/components/overlay/sponsor-desk"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -52,8 +52,9 @@ export default async function SponsorsPage() {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Sponsors on your streams</h2>
         <p className="text-sm text-muted-foreground">Every sponsor asset you placed on your boards or tournaments, with the same numbers the sponsor sees.
-          When a sponsor pays MAJH for placements on your streams, you get this share of what MAJH actually receives. It is locked into each placement when you make it.</p>
+          When a sponsor pays MAJH for placements on your streams, you get this share of what MAJH actually receives: half of what MAJH sells, and 85% of sponsors you bring yourself. It is locked into each placement when you make it.</p>
         <MyRevenueShare />
+        <MyQualification />
         <MyPlacementsReport />
       </section>
     </div>
