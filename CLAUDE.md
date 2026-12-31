@@ -895,3 +895,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   confirmation `confirmConnectOrder` (return page, webhook, sweep) -> `store_order_square_paid` (either route). Books (settle): the store's
   "Square: own account" gets sale, tax payable and the fee; MAJH books its fee on "MAJH: Square app fees" (4960). Refunds `scr_<order>` with the
   fee returned (`app_fee_money` on the refund). UI `<StoreSquarePayments>` (store Retail tab, `#square`). FAQ `store-square`.
+- **Etsy listing downloads (256-257):** the import reads Etsy's file as it comes (TITLE, DESCRIPTION, PRICE, CURRENCY_CODE, QUANTITY, IMAGE1,
+  SKU). A row with no SKU or barcode gets `platform_config.store_import_generated_sku_prefix` + 10 hex of md5(lower(name)): stable, so a
+  re-import updates the same product (option `generate_sku` false turns it off; same name twice = a problem row). A `currency` column must equal
+  `store_import_currency` (USD). Etsy's API is not used: new Etsy apps only reach their owner's shop, and a multi-seller app needs Commercial Access.

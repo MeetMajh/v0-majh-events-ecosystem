@@ -27,7 +27,7 @@ async function call(fn: string, args: Record<string, unknown>): Promise<Res> {
 type ImportResult = { ok: boolean; reason?: string; committed: boolean; mapping: Record<string, string>; unmapped: string[]
   counts: { rows: number; create: number; update: number; stock_moves: number; blank: number; problems: number }
   problems: Array<{ row: number; sku: string | null; name: string | null; reason: string }>
-  sample: Array<{ row: number; action: string | null; sku: string | null; name: string | null; category: string | null; condition: string | null; variant: string | null; price_cents: number | null; qty: number | null; problem: string | null }>
+  sample: Array<{ row: number; action: string | null; sku: string | null; name: string | null; category: string | null; condition: string | null; variant: string | null; price_cents: number | null; qty: number | null; problem: string | null; generated_sku?: boolean }>
   headers?: string[] }
 type History = { ok: boolean; runs: Array<{ id: string; file: string | null; rows: number; created: number; updated: number; stock_moves: number; failed: number; at: string; by: string }>
   columns: Array<{ field: string; aliases: string[]; description: string }>; categories: Array<{ key: string; label: string }> }
@@ -75,7 +75,7 @@ export function ProductImport({ storeId, onDone }: { storeId: string; onDone: ()
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Import products from a spreadsheet</CardTitle>
-        <CardDescription>Upload the CSV your point of sale exports (Shopify, Square, TCGplayer, BinderPOS or your own sheet). Rows are matched to your products by SKU: new ones are added, existing ones updated, and the count column sets the shelf count. You see a preview before anything changes.</CardDescription>
+        <CardDescription>Upload the CSV your point of sale or shop exports (Shopify, Square, Etsy, TCGplayer, BinderPOS or your own sheet). Rows are matched to your products by SKU: new ones are added, existing ones updated, and the count column sets the shelf count. A product with no SKU gets one made from its name, the same every time, so a fresh export updates the same products. You see a preview before anything changes. From Etsy: Shop Manager → Settings → Options → Download Data → Download CSV.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <div className="flex flex-wrap items-end gap-3">
@@ -116,7 +116,7 @@ export function ProductImport({ storeId, onDone }: { storeId: string; onDone: ()
                   <tbody>{preview.sample.map((r) => (
                     <tr key={r.row} className={r.problem ? "text-destructive" : ""}>
                       <td>{r.row}</td><td>{r.action === "create" ? "New" : r.action === "update" ? "Update" : r.action === "skip" ? "Skip" : "Problem"}</td>
-                      <td className="font-mono">{r.sku}</td><td>{r.name}{r.variant ? ` · ${r.variant}` : ""}{r.condition ? ` · ${r.condition.replace(/_/g, " ")}` : ""}</td>
+                      <td className="font-mono">{r.sku}{r.generated_sku ? <span className="ml-1 font-sans text-muted-foreground">(made from name)</span> : null}</td><td>{r.name}{r.variant ? ` · ${r.variant}` : ""}{r.condition ? ` · ${r.condition.replace(/_/g, " ")}` : ""}</td>
                       <td>{r.category ?? ""}</td><td>{r.price_cents != null ? money(r.price_cents) : ""}</td><td>{r.qty ?? ""}</td>
                     </tr>))}</tbody>
                 </table>
