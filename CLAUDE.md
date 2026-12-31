@@ -875,3 +875,23 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `core.overlay_interactive_sweep` (cron every minute). UI `components/overlay/interactive.tsx`: `<OverlayInteractive>` (OBS), `<InteractiveControls>`
   (board controller), `<StreamSponsors>`. FAQ `polls-and-drops`. Sponsor-funded bounties are NOT built: a cash prize on a game's result touches the
   prize rules (REWARDS-001, W-9 tiers, the prize wall of 213) and waits for counsel.
+
+## Prediction history, stores on their own Square accounts (migrations 252-255, founder 2026-12-31)
+
+- **Prediction history (252):** `prediction_history(owner)` (settled predictions on production boards, how many predicted / called it, best predictors
+  with 3+ settled), `watch_predictions(kind, id)`, `my_predictions()` (record, streaks). UI `components/overlay/predictions.tsx`: `<StreamPredictions>`
+  on watch pages, `/dashboard/predictions` (sidebar "Predictions"). A record only: never money or points.
+- **Square connect (253-255), switch `square_connect` OFF until the founder's live test:** a store of another business connects its own Square account to
+  MAJH's Square app; card orders are charged with ITS token on ITS location and Square takes MAJH's fee (`app_fee_money` = `store_orders.fee_cents`).
+  The store is the merchant of record; nothing is held. Vercel env: `SQUARE_APPLICATION_ID`, `SQUARE_APPLICATION_SECRET`, `SQUARE_WEBHOOK_SIGNATURE_KEY`.
+  Redirect URL `https://majhevents.com/api/square/oauth/callback`; webhook `https://majhevents.com/api/square/webhook` (constants in `lib/square-connect.ts`).
+- Flow: `/api/square/oauth/start?store=` -> `square_connect_start` (one-time state, hash only, 15 min; scopes from `platform_config.square_oauth_scopes`) ->
+  Square -> `/api/square/oauth/callback` -> `square_connect_complete` (service role; scopes saved are Square's own `token/status` answer; the store's
+  card location from merchant main location). Tokens only in `core.store_integration_credentials`; refreshed by the 5-minute Square sweep
+  (`square_connections_due` / `square_tokens_saved`). Disconnect: `/api/stores/square/disconnect` (`square_connect_disconnect` + revoke in Square);
+  webhook `oauth.authorization.revoked` -> `square_revoked`; `payment.updated` -> confirm the order at once.
+- Checkout: `store_card_provider` answers `square_connect` when the switch runs and `core.store_square_ready(store)` (connected, location, fee
+  permission). Adapter `square_connect` in `lib/payments/store-checkout.ts` (`store_order_square_connect_target`, idempotency `sc_<order>`);
+  confirmation `confirmConnectOrder` (return page, webhook, sweep) -> `store_order_square_paid` (either route). Books (settle): the store's
+  "Square: own account" gets sale, tax payable and the fee; MAJH books its fee on "MAJH: Square app fees" (4960). Refunds `scr_<order>` with the
+  fee returned (`app_fee_money` on the refund). UI `<StoreSquarePayments>` (store Retail tab, `#square`). FAQ `store-square`.

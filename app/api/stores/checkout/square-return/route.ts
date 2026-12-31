@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createAdminClient, createClient } from "@/lib/supabase/server"
 import { confirmSquareOrder } from "@/lib/square"
+import { confirmConnectOrder } from "@/lib/square-connect"
 import { siteUrl } from "@/lib/site-url"
 
 export const dynamic = "force-dynamic"
@@ -20,9 +21,10 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.redirect(`${base}/auth/login?next=${encodeURIComponent("/dashboard/my-store")}`)
   const { data: o } = await createAdminClient().from("store_orders")
     .select("id, number, buyer_id, charge_route, square_order_id").eq("id", order).maybeSingle()
-  if (!o || o.buyer_id !== user.id || o.charge_route !== "square" || !o.square_order_id) return NextResponse.redirect(`${base}/dashboard/my-store`)
+  if (!o || o.buyer_id !== user.id || !["square", "square_connect"].includes(o.charge_route ?? "") || !o.square_order_id) return NextResponse.redirect(`${base}/dashboard/my-store`)
   try {
-    const r = await confirmSquareOrder(o.id, o.square_order_id)
+    // An order on a store's own Square account (migration 253) is asked about with that store's token.
+    const r = o.charge_route === "square_connect" ? await confirmConnectOrder(o.id) : await confirmSquareOrder(o.id, o.square_order_id)
     if (r.ok) return NextResponse.redirect(`${base}/dashboard/my-store?paid=${encodeURIComponent(o.number)}`)
   } catch { /* the sweep will try again */ }
   return NextResponse.redirect(`${base}/dashboard/my-store?pending=${encodeURIComponent(o.number)}`)

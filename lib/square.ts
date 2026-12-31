@@ -1,5 +1,6 @@
 import "server-only"
 import { createAdminClient } from "@/lib/supabase/server"
+import { confirmConnectOrder, refreshSquareConnections } from "@/lib/square-connect"
 
 /*
   MAJH's own Square account (migration 225). Plain HTTPS to Square's API (no SDK). Keys live only in Vercel:
@@ -159,15 +160,16 @@ export async function refundSquarePayment(orderId: string, paymentId: string, am
 export async function sweepSquareOrders() {
   const admin = createAdminClient()
   const { data } = await admin.rpc("store_orders_square_open")
-  const open = (data as Array<{ id: string; square_order_id: string }> | null) ?? []
+  const open = (data as Array<{ id: string; square_order_id: string; route?: string }> | null) ?? []
   let paid = 0, failed = 0
   for (const o of open) {
     try {
-      const r = await confirmSquareOrder(o.id, o.square_order_id)
+      const r = o.route === "square_connect" ? await confirmConnectOrder(o.id) : await confirmSquareOrder(o.id, o.square_order_id)
       if (r.ok && !("duplicate" in r && r.duplicate)) paid++
     } catch { failed++ }
   }
-  return { checked: open.length, paid, failed, fees: await sweepSquareFees(), sponsorships: await sweepSponsorshipOrders() }
+  return { checked: open.length, paid, failed, fees: await sweepSquareFees(), sponsorships: await sweepSponsorshipOrders(),
+    connections: await refreshSquareConnections().catch((e) => ({ error: e instanceof Error ? e.message : "refresh failed" })) }
 }
 
 /* ------------------------------------------------------------------ sponsorships (migration 245)

@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/server"
 import { stripe } from "@/lib/stripe"
 import { createSquarePaymentLink, refundSquarePayment, squareConfigured } from "@/lib/square"
+import { createConnectPaymentLink, refundConnectPayment, squareConnectConfigured } from "@/lib/square-connect"
 import type { StoreOrderRoute } from "@/lib/stores/payments"
 
 /*
@@ -125,9 +126,48 @@ const stripeAdapter: Adapter = {
   },
 }
 
-export const STORE_ADAPTERS: Record<string, Adapter> = { square, stripe: stripeAdapter }
+/* The store's own Square account (migration 253): charged with its token on its location; MAJH's fee rides on the payment as app_fee_money. */
+const squareConnect: Adapter = {
+  configured: squareConnectConfigured,
+  async startCheckout({ placed, origin, user }) {
+    const admin = createAdminClient()
+    try {
+      const { data: t } = await admin.rpc("store_order_square_connect_target", { p_order: placed.order })
+      const target = t as { ok: boolean; reason?: string; existing?: boolean; url?: string; number?: string; store_name?: string; access_token?: string; location?: string
+        fee_cents?: number; lines?: Array<{ name: string; qty: number; unit_price_cents: number }>; tax_cents?: number; total_cents?: number; jurisdiction?: string | null } | null
+      if (!target?.ok) throw new Error(target?.reason ?? "could not start the Square checkout")
+      if (target.existing && target.url) return { ok: true, url: target.url }
+      if (!target.access_token || !target.location) throw new Error("the store's Square account isn't ready")
+      const link = await createConnectPaymentLink({
+        token: target.access_token, location: target.location, orderId: placed.order!, number: target.number!,
+        storeName: target.store_name ?? placed.store_name ?? "Store", redirectUrl: `${origin}/api/stores/checkout/square-return?order=${placed.order}`,
+        buyerEmail: user.email ?? null, lines: target.lines ?? [], taxCents: target.tax_cents ?? 0, jurisdiction: target.jurisdiction ?? null, feeCents: target.fee_cents ?? 0,
+      })
+      if (link.totalCents != null && link.totalCents !== target.total_cents) {
+        await admin.rpc("store_order_card_expired", { p_order: placed.order })
+        return failed("The card total didn't match the order. Nothing was charged; please try again.", 500)
+      }
+      await admin.rpc("store_order_square_link", { p_order: placed.order, p_link: link.id, p_square_order: link.squareOrderId, p_url: link.url })
+      return { ok: true, url: link.url }
+    } catch (err) {
+      await admin.rpc("store_order_card_expired", { p_order: placed.order })
+      return failed(`Card payment isn't available right now (${err instanceof Error ? err.message : "Square error"}). Nothing was charged.`)
+    }
+  },
+  async refund(orderId, amountCents, reason) {
+    try {
+      const refund = await refundConnectPayment(orderId, amountCents, reason)
+      await createAdminClient().rpc("store_order_square_refunded", { p_order: orderId, p_refund: refund.id })
+      return { ok: true, refundId: refund.id }
+    } catch (err) {
+      return { ok: false, reason: `Square refused the refund: ${err instanceof Error ? err.message : "Square error"}` }
+    }
+  },
+}
+
+export const STORE_ADAPTERS: Record<string, Adapter> = { square, square_connect: squareConnect, stripe: stripeAdapter }
 
 /** The adapter that refunds an order, from the route it was charged on. */
 export function refundAdapterFor(chargeRoute: string | null): Adapter | null {
-  return chargeRoute === "square" ? square : chargeRoute === "platform" || chargeRoute === "direct" ? stripeAdapter : null
+  return chargeRoute === "square" ? square : chargeRoute === "square_connect" ? squareConnect : chargeRoute === "platform" || chargeRoute === "direct" ? stripeAdapter : null
 }

@@ -177,19 +177,19 @@ export function StorePayments({ storeId }: { storeId: string }) {
 
   if (!p?.ok) return null
   if (p.home) return null
-  // Migration 223: Stripe closed MAJH's account, so store accounts can't be connected or charged through it.
-  if (!p.running) return (
+  // Migration 223: Stripe closed MAJH's account. Migration 253: stores connect their own Square account instead.
+  if (!p.running) return <StoreSquarePayments storeId={storeId} fallback={
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Card payments <Badge variant="outline" className="ml-1">Paused</Badge></CardTitle>
         <CardDescription>
           Card payments are paused on MAJH while we move to a new payment provider. Your store still sells: customers pay from their MAJH
-          wallet online, or place a pickup hold and pay at your counter with your own till or card reader. This card will explain how to
-          connect once the new provider is ready.
+          wallet online, or place a pickup hold and pay at your counter with your own till or card reader. Card payments into your own
+          Square account open here once MAJH switches them on.
         </CardDescription>
       </CardHeader>
     </Card>
-  )
+  } />
   const a = p.account
   return (
     <Card>
@@ -266,6 +266,68 @@ export function StoreSync({ storeId }: { storeId: string }) {
           )
         })}
         {note && <p>{note}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+
+// ---------------------------------------------------------------- card payments into the store's own Square account (migration 253)
+type SquareStatus = { ok: boolean; running: boolean; can_connect: boolean; majh_store: boolean | null; status: string | null; merchant: string | null
+  location_name: string | null; last_error: string | null; connected_at: string | null; fee_permission: boolean; ready: boolean; provider: string | null; fee_bps: string | null }
+const SQUARE_OUTCOME: Record<string, string> = {
+  connected: "Square is connected. Card orders now go straight into your Square account.",
+  no_fee_permission: "Square connected, but without the permission that lets MAJH take its fee, so card orders can't use it yet. Connect again and allow every permission.",
+  no_card_location: "Square connected, but none of your Square locations takes card payments in US dollars. Turn on card processing for a location in Square, then connect again.",
+  declined: "You declined on Square's page, so nothing was connected.", cancelled: "Nothing was connected.",
+  merchant_on_another_store: "That Square account is already connected to another store on MAJH.", expired_or_used: "That connection link expired. Press Connect Square again.",
+  switched_off: "Connecting Square is switched off on MAJH right now.", not_allowed: "Only the store's owner, who must also run the business, can connect it.",
+  name_the_business_first: "First pick the business that sells (Online checkout, step 1).", not_configured: "MAJH's Square app isn't set up yet.", square_error: "Square didn't answer. Try again in a minute.",
+}
+
+export function StoreSquarePayments({ storeId, fallback }: { storeId: string; fallback?: React.ReactNode }) {
+  const params = useSearchParams()
+  const [s, setS] = useState<SquareStatus | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const load = useCallback(async () => setS((await call("store_square_status", { p_store: storeId })) as unknown as SquareStatus), [storeId])
+  useEffect(() => { void load() }, [load])
+  useEffect(() => { const o = params.get("square"); if (o) setNote(SQUARE_OUTCOME[o] ?? "Square didn't connect. Try again.") }, [params])
+  if (!s?.ok) return null
+  if (s.majh_store) return null
+  if (!s.running) return <>{fallback ?? null}</>
+  const disconnect = async () => {
+    if (!confirm("Disconnect Square? Card orders stop until you connect again; past orders and refunds stay in your Square dashboard.")) return
+    setBusy(true)
+    const res = await fetch("/api/stores/square/disconnect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ store: storeId }) })
+    const r = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; reason?: string }
+    setBusy(false); setNote(r.ok ? "Square disconnected." : reasonText(r.reason)); void load()
+  }
+  const connected = s.status === "connected"
+  return (
+    <Card id="square">
+      <CardHeader>
+        <CardTitle className="text-base">Card payments into your own Square account {s.ready ? <Badge className="ml-1">Taking cards</Badge> : connected ? <Badge variant="outline" className="ml-1">Needs attention</Badge> : <Badge variant="outline" className="ml-1">Not connected</Badge>}</CardTitle>
+        <CardDescription>
+          Connect your business&apos;s Square account and card orders are paid straight into it: you are the seller, Square pays you out on your usual schedule,
+          and refunds and disputes show in your Square dashboard. Square takes MAJH&apos;s {s.fee_bps ? (Number(s.fee_bps) / 100).toFixed(2) : "checkout"}% fee from each sale automatically; MAJH never holds your money.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {connected && (
+          <p>Connected{s.location_name ? ` · location "${s.location_name}"` : ""}{s.connected_at ? ` · since ${new Date(s.connected_at).toLocaleDateString()}` : ""}
+            {!s.fee_permission && <span className="text-destructive"> · the fee permission is missing: connect again and allow every permission</span>}</p>
+        )}
+        {s.last_error && <p className="text-destructive">{s.last_error}</p>}
+        {s.can_connect ? (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild disabled={busy}><a href={`/api/square/oauth/start?store=${storeId}`}>{connected ? "Connect again" : "Connect Square"}</a></Button>
+            {connected && <Button variant="outline" disabled={busy} onClick={disconnect}>Disconnect</Button>}
+          </div>
+        ) : (
+          <p className="text-muted-foreground">The store&apos;s owner, who must also run the business on MAJH, connects Square here.</p>
+        )}
+        {note && <p className="text-sm">{note}</p>}
       </CardContent>
     </Card>
   )
