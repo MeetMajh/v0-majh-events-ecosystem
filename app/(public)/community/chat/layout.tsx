@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { ChatSidebar } from "@/components/community/chat-sidebar"
 
 export const metadata = {
-  title: "Community Chat | MAJH EVENTS",
+  title: "Community Chat",
   description: "Real-time chat rooms for the MAJH community",
 }
 

@@ -7,7 +7,7 @@ import { formatDate } from "@/lib/format"
 import { MessageSquare, Pin, Lock, Plus, Hash } from "lucide-react"
 import { ForumCategoryFilter } from "@/components/community/forum-category-filter"
 
-export const metadata = { title: "Community Forums | MAJH EVENTS" }
+export const metadata = { title: "Community Forums" }
 
 const CATEGORY_COLORS: Record<string, string> = {
   general: "border-blue-500/30 bg-blue-500/10 text-blue-400",

@@ -3,7 +3,7 @@ import { LeaderboardTabs } from "@/components/esports/leaderboard-tabs"
 import { BarChart3, Trophy, TrendingUp, Users } from "lucide-react"
 
 export const metadata = { 
-  title: "Global Leaderboards | MAJH EVENTS",
+  title: "Global Leaderboards",
   description: "See who sits at the top across all game categories. Track rankings, win rates, and tournament performances."
 }
 

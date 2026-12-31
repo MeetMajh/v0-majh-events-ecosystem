@@ -12,7 +12,7 @@ import { ExternalTournaments } from "@/components/esports/external-tournaments"
 import { FeatureMatchCard, FeatureMatchGrid } from "@/components/esports/feature-match-card"
 
 export const metadata = {
-  title: "Esports Arena | MAJH EVENTS",
+  title: "Esports Arena",
   description: "Compete in console, TCG, PC, tabletop and sports tournaments.",
 }
 

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { NewThreadForm } from "@/components/community/new-thread-form"
 
-export const metadata = { title: "New Thread | MAJH EVENTS" }
+export const metadata = { title: "New Thread" }
 
 export default async function NewThreadPage() {
   const supabase = await createClient()

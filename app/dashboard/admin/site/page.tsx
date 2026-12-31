@@ -3,7 +3,7 @@ import { getHomepageSections, getSiteInfo } from "@/lib/site-settings-actions"
 import { HomepageEditor } from "@/components/admin/homepage-editor"
 
 export const metadata = {
-  title: "Site Settings | MAJH EVENTS",
+  title: "Site Settings",
   description: "Manage homepage layout and site-wide settings",
 }
 

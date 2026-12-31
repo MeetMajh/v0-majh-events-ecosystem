@@ -10,7 +10,7 @@ import { format } from "date-fns"
 import { formatCents } from "@/lib/format"
 
 export const metadata = {
-  title: "Tournament Admin | MAJH EVENTS",
+  title: "Tournament Admin",
   description: "Site-wide tournament management and oversight",
 }
 

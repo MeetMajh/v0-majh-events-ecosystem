@@ -2,7 +2,7 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { CreateTeamForm } from "@/components/esports/create-team-form"
 
-export const metadata = { title: "Create Team | MAJH EVENTS" }
+export const metadata = { title: "Create Team" }
 
 export default async function CreateTeamPage() {
   const supabase = await createClient()

@@ -7,7 +7,7 @@ import { AddFundsButton } from "@/components/wallet/add-funds-button"
 import { formatDistanceToNow } from "date-fns"
 
 export const metadata = {
-  title: "Wallet | MAJH EVENTS",
+  title: "Wallet",
   description: "Manage your wallet balance",
 }
 

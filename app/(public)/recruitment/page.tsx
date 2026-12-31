@@ -1,7 +1,7 @@
 import { RecruitmentForm } from "@/components/community/recruitment-form"
 import { UserPlus } from "lucide-react"
 
-export const metadata = { title: "Join Us | MAJH EVENTS" }
+export const metadata = { title: "Join Us" }
 
 export default function RecruitmentPage() {
   return (

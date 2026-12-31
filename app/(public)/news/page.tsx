@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { formatDate } from "@/lib/format"
 import { Newspaper } from "lucide-react"
 
-export const metadata = { title: "News | MAJH EVENTS" }
+export const metadata = { title: "News" }
 
 export default async function NewsPage() {
   const articles = await getArticles()

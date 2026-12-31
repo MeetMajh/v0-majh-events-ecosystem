@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Users, Shield } from "lucide-react"
 
-export const metadata = { title: "Teams | MAJH EVENTS" }
+export const metadata = { title: "Teams" }
 
 export default async function TeamsPage() {
   const supabase = await createClient()

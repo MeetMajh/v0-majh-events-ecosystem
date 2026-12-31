@@ -1,7 +1,7 @@
 import { Metadata } from "next"
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | MAJH EVENTS",
+  title: "Privacy Policy",
   description: "Privacy policy for MAJH EVENTS platform and services.",
 }
 

@@ -6,7 +6,7 @@ import { getNewsCategories } from "@/lib/content-actions"
 import { ArticleForm } from "@/components/admin/article-form"
 
 export const metadata = {
-  title: "Edit Article | MAJH EVENTS",
+  title: "Edit Article",
   description: "Edit news article",
 }
 

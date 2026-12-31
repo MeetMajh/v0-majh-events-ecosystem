@@ -5,7 +5,7 @@ import { PartyPopper } from "lucide-react"
 import { EventBookingWizard } from "@/components/carbardmv/event-booking-wizard"
 
 export const metadata = {
-  title: "CARBARDMV Events - Book Your Event | MAJH EVENTS",
+  title: "CARBARDMV Events - Book Your Event",
   description: "Full-service mobile entertainment events. Browse packages, customize add-ons, add catering, and book online with a secure deposit.",
 }
 

@@ -14,7 +14,7 @@ import {
 import { format, isPast, isFuture, isToday } from "date-fns"
 
 export const metadata = {
-  title: "My Bookings | MAJH EVENTS",
+  title: "My Bookings",
   description: "View and manage your CARBARDMV event bookings",
 }
 

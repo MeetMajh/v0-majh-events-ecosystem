@@ -18,7 +18,7 @@ import {
 } from "lucide-react"
 
 export const metadata = {
-  title: "CARBARDMV - Mobile Entertainment Hub | MAJH EVENTS",
+  title: "CARBARDMV - Mobile Entertainment Hub",
   description: "The ultimate mobile entertainment experience. Book events, order catering, and rent premium AV and gaming equipment throughout the DMV area.",
 }
 

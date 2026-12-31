@@ -15,7 +15,7 @@ import {
 } from "lucide-react"
 
 export const metadata = {
-  title: "News Management | MAJH EVENTS",
+  title: "News Management",
   description: "Create and manage news articles",
 }
 

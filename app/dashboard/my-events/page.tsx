@@ -14,7 +14,7 @@ import {
 import { format, formatDistanceToNow, isPast, isFuture } from "date-fns"
 
 export const metadata = {
-  title: "My Events | MAJH EVENTS",
+  title: "My Events",
   description: "View your tournament registrations and match history as a player",
 }
 

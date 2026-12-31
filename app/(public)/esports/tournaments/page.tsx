@@ -3,7 +3,7 @@ import { TournamentCard } from "@/components/esports/tournament-card"
 import { TournamentsFilter } from "@/components/esports/tournaments-filter"
 import { Trophy } from "lucide-react"
 
-export const metadata = { title: "Tournaments | MAJH EVENTS" }
+export const metadata = { title: "Tournaments" }
 
 export default async function TournamentsPage() {
   const [tournaments, games] = await Promise.all([

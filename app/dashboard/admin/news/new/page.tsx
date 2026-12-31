@@ -3,7 +3,7 @@ import { getNewsCategories } from "@/lib/content-actions"
 import { ArticleForm } from "@/components/admin/article-form"
 
 export const metadata = {
-  title: "New Article | MAJH EVENTS",
+  title: "New Article",
   description: "Create a new news article",
 }
 

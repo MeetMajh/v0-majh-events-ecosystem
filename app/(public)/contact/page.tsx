@@ -2,7 +2,7 @@ import { ContactForm } from "@/components/community/contact-form"
 import { getSocialLinks } from "@/lib/esports-actions"
 import { Mail, MapPin, ExternalLink } from "lucide-react"
 
-export const metadata = { title: "Contact Us | MAJH EVENTS" }
+export const metadata = { title: "Contact Us" }
 
 const SOCIAL_ICONS: Record<string, string> = {
   discord: "Discord",

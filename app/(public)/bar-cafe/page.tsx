@@ -4,7 +4,7 @@ import { IMAGES } from "@/lib/images"
 import { UtensilsCrossed } from "lucide-react"
 import { ShopMenu } from "@/components/shop/shop-menu"
 
-export const metadata = { title: "Bar & Cafe - Order Online | MAJH EVENTS" }
+export const metadata = { title: "Bar & Cafe - Order Online" }
 
 export default async function BarCafePage() {
   const supabase = await createClient()

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Award, ExternalLink } from "lucide-react"
 
-export const metadata = { title: "Sponsors | MAJH EVENTS" }
+export const metadata = { title: "Sponsors" }
 
 const TIER_ORDER = ["platinum", "gold", "silver", "bronze", "community"]
 const TIER_STYLES: Record<string, string> = {

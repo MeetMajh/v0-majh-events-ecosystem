@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Heart, Gamepad2, Coffee, PartyPopper, Users, ExternalLink } from "lucide-react"
 
-export const metadata = { title: "About | MAJH EVENTS" }
+export const metadata = { title: "About" }
 
 const PILLARS = [
   { icon: Gamepad2, title: "Esports", description: "Competitive gaming across console, TCG, PC, tabletop, and sports with 7 bracket formats." },

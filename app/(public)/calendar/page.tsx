@@ -2,7 +2,7 @@ import { getCalendarEvents } from "@/lib/content-actions"
 import { CalendarGrid } from "@/components/calendar-grid"
 import { CalendarDays } from "lucide-react"
 
-export const metadata = { title: "Event Calendar | MAJH EVENTS" }
+export const metadata = { title: "Event Calendar" }
 
 export default async function CalendarPage() {
   const events = await getCalendarEvents()
