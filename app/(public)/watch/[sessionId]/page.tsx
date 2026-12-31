@@ -33,6 +33,7 @@ import MuxPlayer from "@mux/mux-player-react"
 import { EngagementBar } from "@/components/streaming/engagement-bar"
 import { TipButton } from "@/components/tips/tip-form"
 import { StreamSponsors } from "@/components/overlay/interactive"
+import { StreamPredictions } from "@/components/overlay/predictions"
 import { FollowButton } from "@/components/esports/follow-button"
 import { createClient } from "@/lib/supabase/client"
 import { watchUrl } from "@/lib/streaming/kinds"
@@ -256,6 +257,7 @@ export default function WatchStreamPage() {
 
                 <EngagementBar kind="studio" id={session.id} track={isLive} live={isLive} className="mt-4" />
                 <StreamSponsors kind="studio" id={session.id} />
+                <StreamPredictions kind="studio" id={session.id} />
 
                 {session.description && (
                   <p className="mt-4 text-sm text-muted-foreground">

@@ -1,8 +1,8 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 230,
+ "pages": 231,
  "summary": {
-  "reachable": 120,
+  "reachable": 121,
   "single_path": 72,
   "orphan": 13,
   "entry": 25
@@ -102,7 +102,7 @@
    "title": "Log In",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 118,
+   "inbound": 119,
    "sources": [
     "app/(public)/community/[threadId]/page.tsx",
     "app/(public)/community/new/page.tsx",
@@ -1960,6 +1960,21 @@
    "status": "single_path"
   },
   {
+   "path": "/dashboard/predictions",
+   "file": "app/dashboard/predictions/page.tsx",
+   "area": "dashboard",
+   "title": "Predictions",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "components/dashboard/sidebar.tsx",
+    "components/overlay/interactive.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
    "path": "/dashboard/profile",
    "file": "app/dashboard/profile/page.tsx",
    "area": "dashboard",
@@ -2806,10 +2821,11 @@
    "title": "Help and FAQ",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 10,
+   "inbound": 11,
    "sources": [
     "app/(public)/capabilities/page.tsx",
     "app/(public)/sponsorship/page.tsx",
+    "app/dashboard/predictions/page.tsx",
     "app/dashboard/support/page.tsx",
     "components/dashboard/sidebar.tsx",
     "components/footer.tsx",

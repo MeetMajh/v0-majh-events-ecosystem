@@ -262,7 +262,7 @@ function VotePoll({ poll, onVoted }: { poll: Poll; onVoted: () => void }) {
           )
         })}
       </div>
-      {poll.status === "resolved" && poll.mine !== null && <p className="text-xs">{poll.mine === poll.correct_index ? "You called it." : "Not this time."}</p>}
+      {poll.status === "resolved" && poll.mine !== null && <p className="text-xs">{poll.mine === poll.correct_index ? "You called it." : "Not this time."} <Link href="/dashboard/predictions" className="underline">Your record</Link></p>}
       {err && <p className="text-xs text-destructive">{err}{err === REASON.sign_in ? <> <Link href={`/auth/login?next=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname : "/")}`} className="underline">Sign in</Link></> : null}</p>}
     </div>
   )

@@ -102,6 +102,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { label: "Lower thirds", href: "/dashboard/boards", icon: Layers },
   { label: "Sponsors", href: "/dashboard/sponsors", icon: BadgeDollarSign },
   { label: "Tips", href: "/dashboard/tips", icon: HandCoins },
+  { label: "Predictions", href: "/dashboard/predictions", icon: Layers },
   { label: "VODs and clips", href: "/dashboard/media/library", icon: Video },
   { label: "Help and FAQ", href: "/help", icon: LifeBuoy },
   { label: "Everything on MAJH", href: "/explore", icon: LifeBuoy },
