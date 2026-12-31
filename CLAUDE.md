@@ -811,12 +811,41 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   30 days on MAJH, 8+ studio streams of 45+ minutes, 12+ hours, 15 verified average concurrent viewers (a device watching 5+ minutes; the
   streamer's own viewing and other platforms never count), 1 brand-safe replay, no upheld report. `streamer_qualification(user)` (self or
   admins). NOT enforced during the pilot; once enforced, `placement_create` refuses MAJH-sold placements on an unqualified streamer's board
-  (`not_qualified`). OBS-only streams have no per-broadcast record yet, so they can't qualify until one exists.
+  (`not_qualified`). OBS streams count from migration 246 (`obs_broadcasts`).
 - **Minimum sale prices:** `core.placement_price_minimums` (streamer_month $100, event_night $50, network_package $250; `placement_price_minimum_set`).
-  Placements carry no price yet: paid placements (step 4) must charge at least these.
+  Paid placement orders (245) charge at least these.
 - **Related-party sponsors:** `sponsor_class` external | house | related_party (the founder paying his own company). Related parties pay real
   shares; keep them out of traction figures and the "two outside sponsors paying again" test.
 - **Founding Streamer bonus:** terms in `core.founding_bonus_terms` ($25 once, first 10 to qualify, $250 budget, 90 days), switch
   `founding_streamer_bonus` OFF until the budget is set aside. Awarding and paying it come with streamer payouts (step 4).
 - UI: `<MyQualification>` and three share cards on `/dashboard/sponsors`; `<MonetizationPolicyAdmin>` plus related-party and "Brought by…"
   on `/dashboard/admin/revenue-shares`.
+
+## Paid sponsor placements, streamer payouts, OBS record (migrations 245-248, founder 2026-12-30)
+
+- **Orders:** `public.placement_orders` (number `SP-YYYY-#####`; scope streamer_month | event_night | network_package; price >= `core.placement_price_minimums`)
+  and `placement_order_lines` (one per streamer; share kind/bps/policy LOCKED at order time: 50% MAJH-sold, 85% self-sourced). Functions only:
+  `placement_order_quote` (suggested = verified viewer-hours x `placement_rate_cents_per_viewer_hour`), `placement_order_create` (sponsor
+  owner/manager or admin; house sponsors refused; related_party only while switch `pilot_sponsorship` runs), `placement_order_cancel`.
+  Switch `paid_placements`. Event nights go to the organiser; a MAJH Events tournament owes no share.
+- **Payment:** provider is `sponsorship_payment_provider()` (rows: Square first, MAJH finance second). Card: `POST /api/placements/orders`
+  -> `createSponsorshipPaymentLink` (`sp_<order>`) -> `/api/placements/orders/square-return` / the 5-minute Square sweep ->
+  `placement_order_square_paid` (exact price, else critical `square_amount_mismatch`). Bank/check/cash: `placement_order_record_payment`
+  (platform admins, exact price, reference). Books on MAJH Events: 4980 sponsorship revenue, or 3050 owner contributions for a related party;
+  Square fee 6460 (`placement_order_processor_fee`).
+- **Delivery:** the streamer places a paid line with `placement_order_place(line, asset, slot, board)` (overwrites the placement's share with
+  the line's locked share). `core.placement_order_sweep` (pg_cron `placement-order-sweep`, 10 min): expire unpaid (`placement_order_pay_days`),
+  start, settle at the end (`core.placement_order_settle`: production impressions only; zero -> one free extension
+  `placement_makegood_extensions`, then needs_review; packages split by impressions with `package_regulars_reserve_bps` for regulars), and
+  credit shares after `creator_earnings_hold_days` (`core.creator_earning_credit`: wallet + `financial_transactions` type `creator_earning`
+  + 5980 cost of revenue). Admins: `placement_order_settle_now` (reason).
+- **Refunds:** `POST /api/admin/placement-orders` -> `placement_order_refund` (refused once any share reached a wallet); Square refunds once
+  (`spr_<order>`, retry allowed while refunding, 248) -> `placement_order_square_refunded`; others need the reference. Books reversed, pending
+  shares reversed, placements ended.
+- **Pages:** sponsor "Buy placements" on `/dashboard/sponsors/<id>#orders`; streamer `<MyPlacementOrders>` on `/dashboard/sponsors#orders` /
+  `#earnings`; admin `/dashboard/admin/placement-orders`. FAQ `paid-sponsorships`.
+- **Pilot sponsor:** "MAJH Founder (pilot sponsor)" (`majh-founder-pilot`, related_party, founder owner) exists; it can't order until
+  `pilot_sponsorship` is switched on. Counsel (publisher rights, disclosure) is deferred until MAJH has one.
+- **OBS record (246):** `public.obs_broadcasts`, one row per time Mux reports a `user_streams` row live (trigger `core.obs_broadcast_follow`,
+  closed when it leaves live; open ones count at most 12 h); `my_obs_broadcasts()`. `core.streamer_qualification_measure` counts studio
+  and OBS broadcasts (OBS viewers = obs-kind `stream_view_sessions` started inside the broadcast).

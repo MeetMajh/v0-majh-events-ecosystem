@@ -167,5 +167,84 @@ export async function sweepSquareOrders() {
       if (r.ok && !("duplicate" in r && r.duplicate)) paid++
     } catch { failed++ }
   }
-  return { checked: open.length, paid, failed, fees: await sweepSquareFees() }
+  return { checked: open.length, paid, failed, fees: await sweepSquareFees(), sponsorships: await sweepSponsorshipOrders() }
+}
+
+/* ------------------------------------------------------------------ sponsorships (migration 245)
+  A sponsor pays MAJH Events for a placement order on MAJH's Square checkout. The order is paid only when Square's payment is COMPLETED
+  for exactly the order's price (placement_order_square_paid); a mismatch raises a critical alert instead. Idempotency per order:
+  sp_<order> for the link, spr_<order> for the refund. */
+
+export async function createSponsorshipPaymentLink(p: { orderId: string; number: string; sponsorName: string; label: string; priceCents: number; redirectUrl: string; buyerEmail?: string | null }) {
+  const r = await sq<{ payment_link: { id: string; url: string; order_id: string } }>("/v2/online-checkout/payment-links", {
+    method: "POST",
+    body: {
+      idempotency_key: `sp_${p.orderId}`,
+      order: {
+        location_id: process.env.SQUARE_LOCATION_ID, reference_id: p.number,
+        line_items: [{ name: `Sponsorship ${p.number}: ${p.label}`.slice(0, 500), quantity: "1", base_price_money: { amount: p.priceCents, currency: "USD" } }],
+      },
+      checkout_options: { redirect_url: p.redirectUrl, ask_for_shipping_address: false, allow_tipping: false },
+      ...(p.buyerEmail ? { pre_populated_data: { buyer_email: p.buyerEmail } } : {}),
+      payment_note: `${p.sponsorName}: sponsorship ${p.number}`,
+    },
+  })
+  return { id: r.payment_link.id, url: r.payment_link.url, squareOrderId: r.payment_link.order_id }
+}
+
+/** Ask Square whether a sponsorship was paid and record it once (and its fee when Square reports it). Safe to repeat. */
+export async function confirmSponsorshipOrder(orderId: string, squareOrderId: string) {
+  const { order } = await sq<{ order: { id: string; tenders?: Array<{ id: string; payment_id?: string }> } }>(`/v2/orders/${encodeURIComponent(squareOrderId)}`)
+  const tender = (order.tenders ?? [])[0]
+  if (!tender) return { ok: false, reason: "not_paid" }
+  const { payment } = await sq<{ payment: SquarePayment }>(`/v2/payments/${encodeURIComponent(tender.payment_id ?? tender.id)}`)
+  if (payment.order_id && payment.order_id !== squareOrderId) return { ok: false, reason: "order_mismatch" }
+  if (payment.status !== "COMPLETED") return { ok: false, reason: "not_paid" }
+  const admin = createAdminClient()
+  const { data, error } = await admin.rpc("placement_order_square_paid", {
+    p_order: orderId, p_square_order: squareOrderId, p_payment: payment.id,
+    p_amount_cents: payment.total_money?.amount ?? payment.amount_money?.amount ?? null, p_live: squareLive(),
+  })
+  if (error) return { ok: false, reason: error.message }
+  const res = data as { ok: boolean; reason?: string; duplicate?: boolean; number?: string }
+  if (res?.ok && payment.processing_fee && payment.processing_fee.length > 0) {
+    const cents = payment.processing_fee.reduce((t, f) => t + (f.amount_money?.amount ?? 0), 0)
+    await admin.rpc("placement_order_processor_fee", { p_order: orderId, p_fee_cents: cents, p_ref: payment.id })
+  }
+  return res
+}
+
+/** Refund a sponsorship's Square payment once, then close the order (books reversed, shares cancelled). */
+export async function refundSponsorshipPayment(orderId: string, paymentId: string, amountCents: number, reason: string) {
+  const { refund } = await sq<{ refund: { id: string; status: string } }>("/v2/refunds", {
+    method: "POST",
+    body: { idempotency_key: `spr_${orderId}`, payment_id: paymentId, amount_money: { amount: amountCents, currency: "USD" }, reason: reason.slice(0, 192) },
+  })
+  if (refund.status === "REJECTED" || refund.status === "FAILED") throw new Error(`Square ${refund.status.toLowerCase()} the refund`)
+  const { data, error } = await createAdminClient().rpc("placement_order_square_refunded", { p_order: orderId, p_refund: refund.id })
+  if (error) throw new Error(error.message)
+  return data as { ok: boolean; reason?: string }
+}
+
+/** Sweep: sponsorships waiting on Square (buyers who never came back) and Square fees not booked yet. */
+async function sweepSponsorshipOrders() {
+  const { data } = await createAdminClient().rpc("placement_orders_square_open")
+  const open = (data as Array<{ id: string; square_order_id: string; paid: boolean; square_payment_id: string | null; fee_due: boolean }> | null) ?? []
+  let paid = 0, fees = 0
+  for (const o of open) {
+    try {
+      if (!o.paid) {
+        const r = await confirmSponsorshipOrder(o.id, o.square_order_id)
+        if (r.ok && !r.duplicate) paid++
+      } else if (o.fee_due && o.square_payment_id) {
+        const { payment } = await sq<{ payment: SquarePayment }>(`/v2/payments/${encodeURIComponent(o.square_payment_id)}`)
+        if (payment.processing_fee && payment.processing_fee.length > 0) {
+          const cents = payment.processing_fee.reduce((t, f) => t + (f.amount_money?.amount ?? 0), 0)
+          await createAdminClient().rpc("placement_order_processor_fee", { p_order: o.id, p_fee_cents: cents, p_ref: payment.id })
+          fees++
+        }
+      }
+    } catch { /* asked again on the next sweep */ }
+  }
+  return { checked: open.length, paid, fees }
 }

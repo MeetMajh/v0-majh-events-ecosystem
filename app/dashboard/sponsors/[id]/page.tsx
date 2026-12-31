@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react"
 import { AccessNotice } from "@/components/access-notice"
 import { Button } from "@/components/ui/button"
 import { SponsorDesk, type Sponsor } from "@/components/overlay/sponsor-desk"
+import { SponsorOrders } from "@/components/overlay/placement-orders"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -29,8 +30,9 @@ export default async function SponsorPage({ params }: { params: Promise<{ id: st
       <Button asChild variant="ghost" size="sm"><Link href="/dashboard/sponsors"><ArrowLeft className="mr-2 h-4 w-4" />Sponsors</Link></Button>
       <div className="flex items-center gap-3">
         {sponsor.logo_url && /* eslint-disable-next-line @next/next/no-img-element */ <img src={sponsor.logo_url} alt="" className="h-12 w-20 rounded bg-muted object-contain p-1" />}
-        <div><h1 className="text-2xl font-bold">{sponsor.name}</h1><p className="text-sm text-muted-foreground">You are {sponsor.role === "manager" ? "a manager" : `an ${sponsor.role}`}{sponsor.sponsor_class === "house" ? " · House sponsor (a MAJH business promoting itself)" : ""}</p></div>
+        <div><h1 className="text-2xl font-bold">{sponsor.name}</h1><p className="text-sm text-muted-foreground">You are {sponsor.role === "manager" ? "a manager" : `an ${sponsor.role}`}{sponsor.sponsor_class === "house" ? " · House sponsor (a MAJH business promoting itself)" : sponsor.sponsor_class === "related_party" ? " · Related party (kept out of outside-sponsor figures)" : ""}</p></div>
       </div>
+      <SponsorOrders sponsorId={sponsor.id} sponsorClass={sponsor.sponsor_class} />
       <SponsorDesk sponsor={sponsor} />
     </div>
   )

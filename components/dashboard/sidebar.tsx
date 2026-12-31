@@ -220,6 +220,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Guardians", href: "/dashboard/admin/guardians", icon: LifeBuoy },
       { label: "Sponsor review", href: "/dashboard/admin/sponsor-review", icon: BadgeDollarSign },
       { label: "Revenue shares", href: "/dashboard/admin/revenue-shares", icon: BadgeDollarSign },
+      { label: "Sponsorship orders", href: "/dashboard/admin/placement-orders", icon: BadgeDollarSign },
       { label: "Payments", href: "/dashboard/admin/payments", icon: CreditCard },
       { label: "Support desk", href: "/dashboard/support/desk", icon: LifeBuoy },
       { label: "Menu Items", href: "/dashboard/admin/menu", icon: Package },

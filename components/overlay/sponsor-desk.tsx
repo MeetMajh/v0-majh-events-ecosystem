@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/client"
 
 /* Sponsor accounts (migration 204): report, assets with review status, invited partners, team, profile. */
 
-export type Sponsor = { id: string; name: string; slug: string; logo_url: string | null; website_url: string | null; description: string | null; status: string; role: string; sponsor_class?: "external" | "house" }
+export type Sponsor = { id: string; name: string; slug: string; logo_url: string | null; website_url: string | null; description: string | null; status: string; role: string; sponsor_class?: "external" | "house" | "related_party" }
 type Asset = { id: string; kind: string; name: string; image_url: string | null; headline: string | null; cta_label: string | null; destination_url: string | null;
   availability: string; review_status: string; review_note: string | null; status: string; live_placements: number; partners: { user_id: string; name: string }[] }
 type ReportRow = { id: string; short_code: string; status: string; live: boolean; slot: string; seat: number | null; context: string; asset: string; sponsor: string;
@@ -409,7 +409,7 @@ export function MyRevenueShare() {
 
 type Qualification = {
   ok: boolean; qualified: boolean; enforced: boolean; missing: string[]
-  measures: { streams: number; short_streams: number; hours: number; avg_viewers: number; brand_safe_replays: number; strikes: number }
+  measures: { streams: number; obs_streams?: number; studio_streams?: number; short_streams: number; hours: number; avg_viewers: number; brand_safe_replays: number; strikes: number }
   thresholds: { window_days: number; streams: number; stream_minutes: number; hours: number; avg_viewers: number; verified_view_seconds: number; brand_safe_replays: number }
 }
 
@@ -444,6 +444,7 @@ export function MyQualification() {
       </div>
       <p className="text-xs text-muted-foreground">
         A viewer counts after watching {Math.round(t.verified_view_seconds / 60)} minutes on MAJH; your own viewing and other platforms' counts never do.
+        Studio and OBS streams both count{m.obs_streams ? ` (${m.obs_streams} of yours came from OBS)` : ""}.
         {m.short_streams > 0 ? ` ${m.short_streams} shorter stream${m.short_streams === 1 ? "" : "s"} didn't count.` : ""}
         {m.strikes > 0 ? " An upheld report in this period pauses qualification." : ""}
         {q.enforced ? "" : " During the pilot every streamer can carry MAJH-sold sponsors; the threshold starts when the pilot ends."}

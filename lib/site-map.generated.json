@@ -1,9 +1,9 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 228,
+ "pages": 229,
  "summary": {
   "reachable": 119,
-  "single_path": 71,
+  "single_path": 72,
   "orphan": 13,
   "entry": 25
  },
@@ -102,7 +102,7 @@
    "title": "Log In",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 116,
+   "inbound": 117,
    "sources": [
     "app/(public)/community/[threadId]/page.tsx",
     "app/(public)/community/new/page.tsx",
@@ -978,6 +978,20 @@
    "status": "single_path"
   },
   {
+   "path": "/dashboard/admin/placement-orders",
+   "file": "app/dashboard/admin/placement-orders/page.tsx",
+   "area": "admin",
+   "title": "Sponsorship orders",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
    "path": "/dashboard/admin/reconciliation",
    "file": "app/dashboard/admin/reconciliation/page.tsx",
    "area": "admin",
@@ -1112,10 +1126,11 @@
    "title": "Switchboard - MAJH OS",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 2,
+   "inbound": 3,
    "sources": [
     "components/dashboard/sidebar.tsx",
-    "components/media/archive-controls.tsx"
+    "components/media/archive-controls.tsx",
+    "components/overlay/placement-orders.tsx"
    ],
    "in_nav": true,
    "status": "reachable"
@@ -1232,10 +1247,11 @@
    "title": "Lower thirds",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 3,
+   "inbound": 4,
    "sources": [
     "app/dashboard/sponsors/page.tsx",
     "components/dashboard/sidebar.tsx",
+    "components/overlay/placement-orders.tsx",
     "components/tips/tips-dashboard.tsx"
    ],
    "in_nav": true,
@@ -2447,9 +2463,10 @@
    "title": "Wallet",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 3,
+   "inbound": 4,
    "sources": [
     "app/dashboard/page.tsx",
+    "components/overlay/placement-orders.tsx",
     "components/stores/storefront.tsx",
     "lib/wallet-actions.ts"
    ],
