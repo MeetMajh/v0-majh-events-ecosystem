@@ -1,5 +1,6 @@
 "use client"
 
+import { InteractiveControls, type LivePlacement } from "@/components/overlay/interactive"
 import { useEffect, useState } from "react"
 import { TipAlertsCard } from "@/components/overlay/tip-alerts"
 import Link from "next/link"
@@ -420,6 +421,15 @@ export function BoardController({ initial, formats, origin, isAdmin = false }: {
 
       {board.can_write && <SettingsCard board={board} formats={formats} flash={flash} />}
       {board.can_sponsor && <SponsorsCard kind="overlay_board" refId={board.id} seats={board.seats} flash={flash} />}
+      {board.can_write && board.status === "active" && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Polls, predictions and sponsor drops</CardTitle>
+            <CardDescription>Free for viewers: they vote on your MAJH watch page and the results show on this overlay. A drop spotlights one of your sponsors for a few minutes.</CardDescription>
+          </CardHeader>
+          <CardContent><InteractiveControls boardId={board.id} placements={(board.placements ?? []) as LivePlacement[]} /></CardContent>
+        </Card>
+      )}
       {board.can_write && <TipAlertsCard boardId={board.id} />}
       {board.is_owner && <HelpersCard board={board} flash={flash} />}
     </div>

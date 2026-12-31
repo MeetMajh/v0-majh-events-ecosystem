@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -267,7 +267,7 @@ export function MonetizationPolicyAdmin({ data }: { data: MonetizationAdmin }) {
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">Placements don&apos;t carry a price yet; these are the least that paid placements must charge when they arrive.</p>
+        <p className="text-xs text-muted-foreground">Every paid placement order must charge at least these (see Sponsorship orders).</p>
         {data.founding_bonus.terms && (
           <div className="rounded-md border p-3">
             <div className="flex items-center gap-2"><span className="font-medium">Founding Streamer bonus</span>
@@ -275,10 +275,29 @@ export function MonetizationPolicyAdmin({ data }: { data: MonetizationAdmin }) {
             <p className="mt-1 text-muted-foreground">
               {usd(data.founding_bonus.terms.amount_cents)} once to each of the first {data.founding_bonus.terms.max_streamers} streamers to qualify, from a {usd(data.founding_bonus.terms.budget_cents)} budget,
               for {data.founding_bonus.terms.days_after_start} days after it&apos;s switched on. Switch it on in the switchboard only once the budget is set aside.
+              Once on, it pays itself every 10 minutes into each qualifying streamer&apos;s wallet and books it as a marketing cost.
             </p>
+            <FoundingBonusAwards />
           </div>
         )}
       </CardContent>
     </Card>
+  )
+}
+
+type BonusAdmin = { ok: boolean; terms: { awarded: number; spots_left: number; terms: { starts_at: string | null; ends_at: string | null } | null }
+  awards: Array<{ user: string; name: string | null; amount_cents: number; credited_at: string }> }
+
+/* Who has been paid the Founding Streamer bonus (founding_bonus_admin, migration 250). */
+function FoundingBonusAwards() {
+  const [d, setD] = useState<BonusAdmin | null>(null)
+  useEffect(() => { createClient().rpc("founding_bonus_admin").then(({ data }) => setD(data as BonusAdmin)) }, [])
+  if (!d?.ok) return null
+  const t = d.terms.terms
+  return (
+    <div className="mt-2 space-y-1 text-xs">
+      <p>{d.terms.awarded} paid · {d.terms.spots_left} left{t?.starts_at ? ` · started ${new Date(t.starts_at).toLocaleDateString()}, ends ${t.ends_at ? new Date(t.ends_at).toLocaleDateString() : "-"}` : " · not started"}</p>
+      {d.awards.map((a) => <p key={a.user} className="text-muted-foreground">{a.name ?? "Streamer"} · {usd(a.amount_cents)} · {new Date(a.credited_at).toLocaleDateString()}</p>)}
+    </div>
   )
 }

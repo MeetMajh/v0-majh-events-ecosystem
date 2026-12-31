@@ -40,6 +40,7 @@ export default async function SponsorsPage() {
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Our Sponsors</h1>
         <p className="mt-2 text-muted-foreground">Thank you to our amazing sponsors who make MAJH EVENTS possible.</p>
+        <Button asChild size="sm" className="mt-4"><Link href="/sponsorship">Sponsor streams and events on MAJH</Link></Button>
       </div>
 
       {Object.keys(grouped).length === 0 ? (
@@ -48,7 +49,7 @@ export default async function SponsorsPage() {
           <p className="font-medium text-foreground">No sponsors yet</p>
           <p className="mb-4 text-sm text-muted-foreground">Interested in becoming a sponsor?</p>
           <Button asChild size="sm">
-            <Link href="/contact">Contact Us</Link>
+            <Link href="/sponsorship">See prices and how it works</Link>
           </Button>
         </div>
       ) : (

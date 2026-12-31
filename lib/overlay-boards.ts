@@ -46,6 +46,8 @@ export type BoardPlacement = {
   image_url: string | null
   headline: string | null
   cta_label: string | null
+  /** "Paid partnership" / "Sponsor" (migration 249); null for MAJH promoting itself. */
+  disclosure?: string | null
 }
 
 export type BoardState = {

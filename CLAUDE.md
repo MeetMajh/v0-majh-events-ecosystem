@@ -554,8 +554,8 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   receives; affiliate: of the commission MAJH receives, never the sale price). A share is payable only on money actually
   received (step 4). Admin page `/dashboard/admin/revenue-shares` (`revenue_share_admin`, `sponsor_admin_list`); the
   streamer sees `my_revenue_share()` on `/dashboard/sponsors`.
-- **Not built yet (steps 3-6 on the "Interactive stream overlays" board):** the clickable viewer layer, tips/affiliate/sponsor-drop
-  revenue through the ledger, conversions, free predictions/polls. Paid wagers on outcomes need counsel first (cheers only until then).
+- **Built since (245-251):** paid placements and payouts, the clickable layer on watch pages, conversions, free polls/predictions and sponsor
+  drops. Still not built: affiliate revenue through the ledger and sponsor-funded bounties. Paid wagers on outcomes are never offered.
 
 ## Tips (migration 211, founder decisions 2026-12-23)
 
@@ -817,7 +817,7 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - **Related-party sponsors:** `sponsor_class` external | house | related_party (the founder paying his own company). Related parties pay real
   shares; keep them out of traction figures and the "two outside sponsors paying again" test.
 - **Founding Streamer bonus:** terms in `core.founding_bonus_terms` ($25 once, first 10 to qualify, $250 budget, 90 days), switch
-  `founding_streamer_bonus` OFF until the budget is set aside. Awarding and paying it come with streamer payouts (step 4).
+  `founding_streamer_bonus` OFF until the budget is set aside. Paid by `core.founding_bonus_sweep` (250) once switched on.
 - UI: `<MyQualification>` and three share cards on `/dashboard/sponsors`; `<MonetizationPolicyAdmin>` plus related-party and "Brought by…"
   on `/dashboard/admin/revenue-shares`.
 
@@ -849,3 +849,29 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - **OBS record (246):** `public.obs_broadcasts`, one row per time Mux reports a `user_streams` row live (trigger `core.obs_broadcast_follow`,
   closed when it leaves live; open ones count at most 12 h); `my_obs_broadcasts()`. `core.streamer_qualification_measure` counts studio
   and OBS broadcasts (OBS viewers = obs-kind `stream_view_sessions` started inside the broadcast).
+
+## Sponsors on view, rate card, bonus payout, interactive overlays (migrations 249-251, founder 2026-12-31)
+
+- **Disclosure:** every placement from a sponsor that isn't MAJH promoting itself carries `core.placement_disclosure(p)`: "Paid partnership"
+  when it came from a paid order, "Sponsor" otherwise (rows `placement_disclosure_paid` / `placement_disclosure_sponsor`). Lower thirds,
+  drops, the program overlay, watch and event pages all show it. `core.board_live_placements` returns it (`disclosure`).
+- **Sponsors where MAJH can count them:** paid orders settle on web impressions, so sponsors must appear on MAJH pages. `public.watch_sponsors(kind, id)`
+  (the streamer's active boards, `core.watch_boards`) -> `<StreamSponsors>` on `/watch/<id>` and `/watch/live/<id>`; `tournament_live_placements(t)`
+  -> `<TournamentSponsors>` on the tournament page and `<ProgramSponsors>` on `/overlay/program/<t>`. Cards link `/go/<code>?from=web`
+  (`placement_click_from`, surface web); `/go` adds `majh_ref=<code>` to the sponsor's link.
+- **Conversions:** a sponsor's server posts `POST /api/placements/conversion` (Bearer `mconv_...`, only its sha256 in `core.sponsor_conversion_keys`;
+  `sponsor_conversion_key_new`, `sponsor_conversion_status`) -> `placement_conversion_record` (once per order_ref, within
+  `placement_conversion_window_days`). Reporting only, never money. UI `<ConversionTracking>` on the sponsor page.
+- **Rate card:** `public.sponsorship_rate_card()` (anon) from the same rows as orders + the network's real 30 days; public page `/sponsorship`
+  (footer "Sponsor on MAJH", `/sponsors`, `/dashboard/sponsors`).
+- **Founding Streamer bonus payout (250):** `core.founding_bonus_sweep` (pg_cron `founding-bonus-sweep`, 10 min), only while `founding_streamer_bonus`
+  runs: records the start as a new terms row, pays `amount_cents` once to qualifying streamers (first come) until `max_streamers` / budget /
+  `days_after_start`; wallet + `financial_transactions` type `creator_bonus` + 6470 marketing cost. `core.founding_bonus_awards`;
+  `founding_bonus_terms()` (spots_left, mine), `founding_bonus_admin()`.
+- **Interactive overlays (251, switch `overlay_interactive`), free only:** `overlay_polls` (poll | prediction, 2-6 answers, one open per board) +
+  `overlay_poll_votes` (private; one per signed-in viewer; predictions lock), `overlay_drops` (a live placement spotlighted 30 s-15 min, one per board).
+  Writers: `overlay_poll_open` / `overlay_poll_vote` / `overlay_poll_close(poll, close|resolve|cancel)` / `overlay_drop_launch` / `overlay_drop_end`
+  (board writers via `core.overlay_board_can_write`). Reads `board_interactive(board)`, `watch_interactive(kind, id)`; Realtime on polls and drops;
+  `core.overlay_interactive_sweep` (cron every minute). UI `components/overlay/interactive.tsx`: `<OverlayInteractive>` (OBS), `<InteractiveControls>`
+  (board controller), `<StreamSponsors>`. FAQ `polls-and-drops`. Sponsor-funded bounties are NOT built: a cash prize on a game's result touches the
+  prize rules (REWARDS-001, W-9 tiers, the prize wall of 213) and waits for counsel.

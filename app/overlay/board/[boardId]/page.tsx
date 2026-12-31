@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation"
 import { LowerThirds } from "@/components/overlay/lower-thirds"
 import { TipAlerts } from "@/components/overlay/tip-alerts"
+import { OverlayInteractive } from "@/components/overlay/interactive"
 import { usePlacementAirTime, useBoardState } from "@/lib/overlay-boards"
 
 /*
@@ -34,6 +35,7 @@ export default function BoardOverlayPage() {
     <>
       <LowerThirds board={state} />
       <TipAlerts boardId={state.id} />
+      <OverlayInteractive boardId={state.id} />
     </>
   )
 }

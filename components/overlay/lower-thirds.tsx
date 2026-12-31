@@ -53,6 +53,7 @@ function SeatBar({ seat, board, badge, align }: { seat: BoardSeat; board: BoardS
             // eslint-disable-next-line @next/next/no-img-element
             <img src={badge.image_url} alt={badge.sponsor} className="ml-auto h-7 max-w-[90px] object-contain" />
           )}
+          {badge?.image_url && badge.disclosure && <Label text={badge.disclosure} />}
         </div>
         <div className={cn("mt-1 flex items-center gap-2", right && "flex-row-reverse")}>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/15">
@@ -68,6 +69,11 @@ function SeatBar({ seat, board, badge, align }: { seat: BoardSeat; board: BoardS
       </div>
     </div>
   )
+}
+
+/* The disclosure on a sponsor (migration 249): "Paid partnership" or "Sponsor"; MAJH promoting itself carries none. */
+function Label({ text }: { text: string }) {
+  return <span className="shrink-0 rounded bg-white/90 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-black">{text}</span>
 }
 
 const CORNER_CLASS: Record<Pos["corner"], string> = {
@@ -99,14 +105,18 @@ export function LowerThirds({ board, contained = false }: { board: BoardState; c
               presented by
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={title.image_url} alt={title.sponsor} className="h-7 max-w-[120px] object-contain" />
+              {title.disclosure && <Label text={title.disclosure} />}
             </span>
           )}
         </div>
       )}
 
       {corner?.image_url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={corner.image_url} alt={corner.sponsor} className="absolute right-1/2 top-16 h-10 max-w-[160px] translate-x-1/2 object-contain opacity-90" />
+        <div className="absolute right-1/2 top-16 flex translate-x-1/2 items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={corner.image_url} alt={corner.sponsor} className="h-10 max-w-[160px] object-contain opacity-90" />
+          {corner.disclosure && <Label text={corner.disclosure} />}
+        </div>
       )}
 
       {board.layout === "corners" ? (
@@ -134,6 +144,7 @@ export function LowerThirds({ board, contained = false }: { board: BoardState; c
             // eslint-disable-next-line @next/next/no-img-element
             <img src={banner.image_url} alt="" className="h-10 max-w-[120px] object-contain" />
           )}
+          {banner.disclosure && <Label text={banner.disclosure} />}
           <div className="text-lg font-bold">{banner.headline}</div>
           <div className="rounded-md px-3 py-1 text-base font-bold" style={{ background: board.accent_color || "#7c3aed" }}>
             {banner.cta_label ? `${banner.cta_label} · ` : ""}{shortLink(banner.short_code)}

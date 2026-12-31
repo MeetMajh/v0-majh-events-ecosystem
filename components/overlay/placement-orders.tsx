@@ -298,6 +298,9 @@ function PlaceLine({ line, boards, onDone }: { line: MyLine; boards: Board[]; on
         </select>
       )}
       <Button size="sm" onClick={go}>Put it on {event ? "the event overlay" : "this board"}</Button>
+      <p className="basis-full text-xs text-muted-foreground">
+        MAJH labels it &quot;Paid partnership&quot; on your overlay and watch page. When you also stream to Twitch or YouTube, tick their own paid-promotion box for that stream too.
+      </p>
     </div>
   )
 }
@@ -422,5 +425,50 @@ export function PlacementOrdersAdmin({ data }: { data: AdminData }) {
         </OrderCard>
       ))}
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ conversions (migration 249) */
+type ConvStatus = { ok: boolean; has_key: boolean; created_at: string | null; last_used_at: string | null; conversions_30d: number; value_30d_cents: number; window_days: number }
+
+export function ConversionTracking({ sponsorId, canManage }: { sponsorId: string; canManage: boolean }) {
+  const [s, setS] = useState<ConvStatus | null>(null)
+  const [key, setKey] = useState<string | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const load = useCallback(async () => { const { data } = await createClient().rpc("sponsor_conversion_status", { p_sponsor: sponsorId }); setS(data as ConvStatus) }, [sponsorId])
+  useEffect(() => { load() }, [load])
+  if (!s?.ok) return null
+  const make = async () => {
+    if (s.has_key && !confirm("Make a new key? The old one stops working at once.")) return
+    const r = await rpc("sponsor_conversion_key_new", { p_sponsor: sponsorId })
+    if (!r.ok) { setMsg({ ok: false, text: r.error ?? "" }); return }
+    setKey(String(r.data?.key)); setMsg({ ok: true, text: "Copy it now: MAJH keeps only a fingerprint and can't show it again." }); load()
+  }
+  const origin = typeof window !== "undefined" ? window.location.origin : ""
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Sales from your placements</CardTitle>
+        <CardDescription>
+          Every link from a MAJH overlay reaches your site with <code>majh_ref=</code> and a 7-letter code. When that visitor buys, your server tells MAJH,
+          and the sale shows in your report. Up to {s.window_days} days after a placement ends. This is for your reporting only: MAJH takes no cut of these sales.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div className="flex flex-wrap gap-4">
+          <span>Last 30 days: <strong>{s.conversions_30d}</strong> sale{s.conversions_30d === 1 ? "" : "s"}, <strong>{money(s.value_30d_cents)}</strong></span>
+          <span className="text-muted-foreground">{s.has_key ? `Key made ${day(s.created_at!)}${s.last_used_at ? `, last used ${day(s.last_used_at)}` : ", not used yet"}` : "No key yet"}</span>
+        </div>
+        {canManage && <Button size="sm" variant="outline" onClick={make}>{s.has_key ? "Make a new key" : "Make a conversion key"}</Button>}
+        {key && <Input readOnly value={key} onFocus={(e) => e.currentTarget.select()} className="font-mono text-xs" aria-label="Conversion key" />}
+        <Msg m={msg} />
+        <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">{`POST ${origin}/api/placements/conversion
+Authorization: Bearer <your conversion key>
+Content-Type: application/json
+
+{ "majh_ref": "<code from the link>", "order_ref": "<your order number>", "value_cents": 4599 }`}</pre>
+        <p className="text-xs text-muted-foreground">Send it from your server, never from the shopper's browser, so the key stays secret. Each order number counts once.</p>
+      </CardContent>
+    </Card>
   )
 }

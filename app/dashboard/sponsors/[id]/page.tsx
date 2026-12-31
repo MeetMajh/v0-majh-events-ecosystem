@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react"
 import { AccessNotice } from "@/components/access-notice"
 import { Button } from "@/components/ui/button"
 import { SponsorDesk, type Sponsor } from "@/components/overlay/sponsor-desk"
-import { SponsorOrders } from "@/components/overlay/placement-orders"
+import { ConversionTracking, SponsorOrders } from "@/components/overlay/placement-orders"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -34,6 +34,7 @@ export default async function SponsorPage({ params }: { params: Promise<{ id: st
       </div>
       <SponsorOrders sponsorId={sponsor.id} sponsorClass={sponsor.sponsor_class} />
       <SponsorDesk sponsor={sponsor} />
+      {sponsor.sponsor_class !== "house" && <ConversionTracking sponsorId={sponsor.id} canManage={sponsor.role === "owner" || sponsor.role === "manager"} />}
     </div>
   )
 }

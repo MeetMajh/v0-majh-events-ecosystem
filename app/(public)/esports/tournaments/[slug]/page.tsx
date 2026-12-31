@@ -7,6 +7,7 @@ import { RegistrationButton } from "@/components/esports/registration-button"
 import { DoItForMe } from "@/components/workflows/do-it-for-me"
 import { PlayerHelp } from "@/components/tournaments/player-help"
 import { PayOrganizer } from "@/components/tournaments/pay-organizer"
+import { TournamentSponsors } from "@/components/overlay/interactive"
 import { TournamentTabs } from "@/components/esports/tournament-tabs"
 import { FeatureMatchCard } from "@/components/esports/feature-match-card"
 import { Badge } from "@/components/ui/badge"
@@ -141,6 +142,8 @@ export default async function TournamentDetailPage({ params }: { params: Promise
         <InfoCard icon={Calendar} label="Start Date" value={tournament.start_date ? formatDate(tournament.start_date) : "TBD"} />
         <InfoCard icon={Trophy} label="Prize" value={tournament.prize_description || "TBD"} />
       </div>
+
+      <TournamentSponsors tournamentId={tournament.id} className="mb-8" />
 
       {/* "Do it for me" (migration 215): the registration workflow runs every step; tickets to the organiser below */}
       {user && (registrationOpen || isRegistered) && (

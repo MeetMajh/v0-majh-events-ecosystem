@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { EngagementBar } from "@/components/streaming/engagement-bar"
 import { TipButton } from "@/components/tips/tip-form"
+import { StreamSponsors } from "@/components/overlay/interactive"
 import { FollowButton } from "@/components/esports/follow-button"
 import { createClient } from "@/lib/supabase/client"
 import { watchUrl } from "@/lib/streaming/kinds"
@@ -188,6 +189,7 @@ export default function ObsLivePage() {
               </div>
             </div>
             <EngagementBar kind="obs" id={stream.id} track={live} live={live} />
+            <StreamSponsors kind="obs" id={stream.id} />
             {stream.description && <p className="text-sm text-muted-foreground">{stream.description}</p>}
           </CardContent>
         </Card>

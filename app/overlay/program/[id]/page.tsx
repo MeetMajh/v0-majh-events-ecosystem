@@ -5,6 +5,7 @@ import { useParams, useSearchParams } from "next/navigation"
 import { Track } from "livekit-client"
 import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useTracks, type TrackReferenceOrPlaceholder } from "@livekit/components-react"
 import { BroadcastStateLayer, useBroadcastState } from "@/components/overlay/broadcast-state-layer"
+import { ProgramSponsors } from "@/components/overlay/interactive"
 
 /*
   The broadcast program (migrations 166-168). LiveKit web egress opens this page and streams it to Mux and
@@ -42,6 +43,7 @@ function Program() {
   return (
     <div style={{ width: 1920, height: 1080, background: "#05060a", position: "relative", overflow: "hidden", color: "white" }}>
       <BroadcastStateLayer tournament={id} />
+      {state?.tournament_id && <ProgramSponsors tournamentId={state.tournament_id} />}
       {pass?.ok && pass.room && pass.token && pass.url ? (
         <LiveKitRoom key={pass.room} token={pass.token} serverUrl={pass.url} connect audio={false} video={false} style={{ width: "100%", height: "100%" }}>
           <ProgramStage seats={pass.seats ?? []} />

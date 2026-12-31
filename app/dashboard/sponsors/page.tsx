@@ -25,6 +25,7 @@ export default async function SponsorsPage() {
         <p className="text-sm text-muted-foreground">
           Companies put their logos and offers on MAJH stream overlays and see exactly how long they were on air and who clicked.
           Streamers and organisers place them from their <Link href="/dashboard/boards" className="underline">lower thirds</Link> and production desks.
+          Prices and how paid sponsorship works: <Link href="/sponsorship" className="underline">Sponsor on MAJH</Link>.
         </p>
       </div>
 

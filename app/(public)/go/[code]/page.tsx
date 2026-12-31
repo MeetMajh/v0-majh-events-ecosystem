@@ -13,8 +13,9 @@ export const metadata = { title: "Sponsor link | MAJH" }
   10 seconds (placement_click, service role) and sends the viewer to the sponsor. An ended or unknown link explains
   itself instead of redirecting.
 */
-export default async function ShortLinkPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function ShortLinkPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ from?: string }> }) {
   const { code } = await params
+  const from = (await searchParams).from === "web" ? "web" : "shortlink"
   const clean = (code ?? "").toLowerCase()
   if (!/^[a-z2-9]{7}$/.test(clean)) {
     return (
@@ -35,12 +36,18 @@ export default async function ShortLinkPage({ params }: { params: Promise<{ code
 
   const session = await createClient()
   const { data: { user } } = await session.auth.getUser()
-  const { data } = await createAdminClient().rpc("placement_click", {
-    p_code: clean, p_viewer_key: key, p_viewer_user: user?.id ?? null, p_referrer_host: referrer,
+  // A card on a MAJH page links here with ?from=web, so its click counts as an on-MAJH click (migration 251).
+  const { data } = await createAdminClient().rpc("placement_click_from", {
+    p_code: clean, p_viewer_key: key, p_viewer_user: user?.id ?? null, p_referrer_host: referrer, p_surface: from,
   })
   const r = (data ?? {}) as { found?: boolean; destination_url?: string; sponsor?: string; reason?: string; website_url?: string | null }
 
-  if (r.found && r.destination_url && /^https:\/\//.test(r.destination_url)) redirect(r.destination_url)
+  // The sponsor's link carries majh_ref=<code> so its own server can report a sale back to MAJH (migration 249).
+  if (r.found && r.destination_url && /^https:\/\//.test(r.destination_url)) {
+    let dest = r.destination_url
+    try { const u = new URL(r.destination_url); u.searchParams.set("majh_ref", clean); dest = u.toString() } catch { /* keep the link as the sponsor wrote it */ }
+    redirect(dest)
+  }
 
   if (r.reason === "ended") {
     return (

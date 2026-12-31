@@ -24,7 +24,7 @@ const RULES: Array<[RegExp, string]> = [
   [/^\/(dashboard\/admin|admin)(\/|$)/, "admin"],
   [/^\/(play|match|players)(\/|$)|^\/play$/, "play"],
   [/^\/(esports)(\/|$)|^\/dashboard\/(tournaments|player-controller|player-portal|staff)(\/|$)/, "compete"],
-  [/^\/(live|watch|clips|media|studio|sponsors)(\/|$)|^\/dashboard\/(studio|stream|media|creator|recordings|boards|sponsors)(\/|$)/, "watch"],
+  [/^\/(live|watch|clips|media|studio|sponsors|sponsorship)(\/|$)|^\/dashboard\/(studio|stream|media|creator|recordings|boards|sponsors)(\/|$)/, "watch"],
   [/^\/(stores|checkout)(\/|$)|^\/dashboard\/(store|my-store|carts|orders|my-sales)(\/|$)/, "stores"],
   [/^\/(calendar)(\/|$)|^\/dashboard\/(events|my-events|ticketing|tickets)(\/|$)/, "events"],
   [/^\/(carbardmv|bar-cafe|catering|rentals|events)(\/|$)|^\/dashboard\/(carbardmv|kds|pos|rentals|my-bookings)(\/|$)/, "hospitality"],

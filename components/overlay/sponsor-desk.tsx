@@ -414,9 +414,17 @@ type Qualification = {
 }
 
 /* Where the streamer stands against the monthly threshold for MAJH-sold sponsorship (streamer_qualification, migration 243). */
+type Bonus = { running: boolean; awarded: number; spots_left: number; mine: { amount_cents: number; credited_at: string } | null
+  terms: { amount_cents: number; max_streamers: number; ends_at: string | null } | null }
+
 export function MyQualification() {
   const [q, setQ] = useState<Qualification | null>(null)
-  useEffect(() => { createClient().rpc("streamer_qualification", {}).then(({ data }) => setQ((data as Qualification) ?? null)) }, [])
+  const [bonus, setBonus] = useState<Bonus | null>(null)
+  useEffect(() => {
+    const supabase = createClient()
+    supabase.rpc("streamer_qualification", {}).then(({ data }) => setQ((data as Qualification) ?? null))
+    supabase.rpc("founding_bonus_terms").then(({ data }) => setBonus((data as Bonus) ?? null))
+  }, [])
   if (!q?.ok) return null
   const t = q.thresholds, m = q.measures
   const rows: Array<[string, number, number, string]> = [
@@ -450,6 +458,11 @@ export function MyQualification() {
         {q.enforced ? "" : " During the pilot every streamer can carry MAJH-sold sponsors; the threshold starts when the pilot ends."}
         {" "}Sponsors you bring yourself pay you 85% whether or not you qualify.
       </p>
+      {bonus?.mine ? (
+        <p className="text-xs text-green-600">You&apos;re a Founding Streamer: ${(bonus.mine.amount_cents / 100).toFixed(2)} went into your wallet on {new Date(bonus.mine.credited_at).toLocaleDateString()}.</p>
+      ) : bonus?.running && bonus.terms && bonus.spots_left > 0 ? (
+        <p className="text-xs">Founding Streamer bonus: the first {bonus.terms.max_streamers} streamers to meet this bar get ${(bonus.terms.amount_cents / 100).toFixed(2)} once, straight into their wallet. {bonus.spots_left} left{bonus.terms.ends_at ? `, until ${new Date(bonus.terms.ends_at).toLocaleDateString()}` : ""}.</p>
+      ) : null}
     </div>
   )
 }

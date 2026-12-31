@@ -1,8 +1,8 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 229,
+ "pages": 230,
  "summary": {
-  "reachable": 119,
+  "reachable": 120,
   "single_path": 72,
   "orphan": 13,
   "entry": 25
@@ -102,7 +102,7 @@
    "title": "Log In",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 117,
+   "inbound": 118,
    "sources": [
     "app/(public)/community/[threadId]/page.tsx",
     "app/(public)/community/new/page.tsx",
@@ -379,11 +379,12 @@
    "title": "Contact Us",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 4,
+   "inbound": 5,
    "sources": [
     "app/(public)/about/page.tsx",
     "app/(public)/capabilities/page.tsx",
     "app/(public)/sponsors/page.tsx",
+    "app/(public)/sponsorship/page.tsx",
     "components/footer.tsx"
    ],
    "in_nav": true,
@@ -2059,8 +2060,9 @@
    "title": "Sponsors",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 3,
+   "inbound": 4,
    "sources": [
+    "app/(public)/sponsorship/page.tsx",
     "app/dashboard/sponsors/[id]/page.tsx",
     "components/dashboard/sidebar.tsx",
     "components/overlay/board-controller.tsx"
@@ -2790,8 +2792,10 @@
    "title": "Sponsor link",
    "dynamic": true,
    "signed_in": false,
-   "inbound": 0,
-   "sources": [],
+   "inbound": 1,
+   "sources": [
+    "components/overlay/interactive.tsx"
+   ],
    "in_nav": false,
    "status": "entry"
   },
@@ -2802,9 +2806,10 @@
    "title": "Help and FAQ",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 9,
+   "inbound": 10,
    "sources": [
     "app/(public)/capabilities/page.tsx",
+    "app/(public)/sponsorship/page.tsx",
     "app/dashboard/support/page.tsx",
     "components/dashboard/sidebar.tsx",
     "components/footer.tsx",
@@ -3376,6 +3381,22 @@
    "sources": [],
    "in_nav": false,
    "status": "orphan"
+  },
+  {
+   "path": "/sponsorship",
+   "file": "app/(public)/sponsorship/page.tsx",
+   "area": "public",
+   "title": "Sponsor streams and events on MAJH",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/sponsors/page.tsx",
+    "app/dashboard/sponsors/page.tsx",
+    "components/footer.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
   },
   {
    "path": "/spotlight",
