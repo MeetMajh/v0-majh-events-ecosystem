@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic"
 export const metadata = { title: "My membership" }
 
 /* /dashboard/membership (migration 258): your member card (number + QR), your memberships, history. Program staff get a link to run theirs. */
-export default async function MyMembershipPage() {
+export default async function MyMembershipPage({ searchParams }: { searchParams: Promise<{ paid?: string; pending?: string }> }) {
+  const sp = await searchParams
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login?next=/dashboard/membership")
@@ -22,7 +23,7 @@ export default async function MyMembershipPage() {
           {runs && <> · <Link href="/dashboard/membership/admin" className="underline">Run your membership program</Link></>}
         </p>
       </div>
-      <MyMembership />
+      <MyMembership returned={sp.paid ? "paid" : sp.pending ? "pending" : null} />
     </div>
   )
 }

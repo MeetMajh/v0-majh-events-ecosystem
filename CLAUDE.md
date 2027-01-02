@@ -929,3 +929,10 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   `store_discount` off each unit (`store_order_items.list_unit_price_cents`, `member_discount_pct`; quote returns `member_discount_cents/pct`);
   `join_tournament` charges `core.entry_due(user, t)` (fee less `tournament_entry_discount`), kept on `tournament_participants.entry_due_cents` /
   `member_discount_cents` and used by payment claims, `tournament_pay_options.your_due_cents` and `wf_reg_payment`. Free flagship entries are not applied yet.
+- **Online checkout (261-262):** purpose `membership` in the payment rows (Square for MAJH Events' own programs, majh_only; majh_finance = at the
+  counter). `core.membership_online_provider(program)` (active, USD, provider square) -> catalog `online_checkout`. `membership_checkout_start(tier,
+  period)` (member; reuses an open checkout) -> `POST /api/membership/checkout` -> `createMembershipPaymentLink` (`mc_<checkout>`, tax as its own
+  line) -> `membership_checkout_square_link`; paid by `/api/membership/checkout/square-return` or the 5-minute Square sweep
+  (`sweepMembershipCheckouts`, `membership_checkouts_open`) -> `membership_checkout_square_paid` (exact total, else critical `square_amount_mismatch`)
+  -> `core.membership_apply` (the shared sale logic: renew from the end or start today; books on "MAJH checkout: Square"); fee
+  `membership_checkout_processor_fee` (6460). Unpaid checkouts expire after 2 days (`membership_sweep`). Refunds through finance for now.

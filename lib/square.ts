@@ -168,7 +168,7 @@ export async function sweepSquareOrders() {
       if (r.ok && !("duplicate" in r && r.duplicate)) paid++
     } catch { failed++ }
   }
-  return { checked: open.length, paid, failed, fees: await sweepSquareFees(), sponsorships: await sweepSponsorshipOrders(),
+  return { checked: open.length, paid, failed, fees: await sweepSquareFees(), sponsorships: await sweepSponsorshipOrders(), memberships: await sweepMembershipCheckouts(),
     connections: await refreshSquareConnections().catch((e) => ({ error: e instanceof Error ? e.message : "refresh failed" })) }
 }
 
@@ -243,6 +243,72 @@ async function sweepSponsorshipOrders() {
         if (payment.processing_fee && payment.processing_fee.length > 0) {
           const cents = payment.processing_fee.reduce((t, f) => t + (f.amount_money?.amount ?? 0), 0)
           await createAdminClient().rpc("placement_order_processor_fee", { p_order: o.id, p_fee_cents: cents, p_ref: payment.id })
+          fees++
+        }
+      }
+    } catch { /* asked again on the next sweep */ }
+  }
+  return { checked: open.length, paid, fees }
+}
+
+/* ------------------------------------------------------------------ memberships (migration 261)
+  A member buys or renews a tier of one of MAJH Events' own membership programs on MAJH's Square checkout. Paid only when Square's payment
+  is COMPLETED for exactly the quoted total (membership_checkout_square_paid); idempotency mc_<checkout>. Refunds go through finance. */
+
+export async function createMembershipPaymentLink(p: { checkoutId: string; program: string; tier: string; period: string; totalCents: number; taxCents: number; redirectUrl: string; buyerEmail?: string | null }) {
+  const base = p.totalCents - p.taxCents
+  const line_items: Array<Record<string, unknown>> = [{ name: `${p.program}: ${p.tier} (one ${p.period})`.slice(0, 500), quantity: "1", base_price_money: { amount: base, currency: "USD" } }]
+  if (p.taxCents > 0) line_items.push({ name: "Tax", quantity: "1", base_price_money: { amount: p.taxCents, currency: "USD" } })
+  const r = await sq<{ payment_link: { id: string; url: string; order_id: string } }>("/v2/online-checkout/payment-links", {
+    method: "POST",
+    body: {
+      idempotency_key: `mc_${p.checkoutId}`,
+      order: { location_id: process.env.SQUARE_LOCATION_ID, reference_id: `member-${p.checkoutId.slice(0, 8)}`, line_items },
+      checkout_options: { redirect_url: p.redirectUrl, ask_for_shipping_address: false, allow_tipping: false },
+      ...(p.buyerEmail ? { pre_populated_data: { buyer_email: p.buyerEmail } } : {}),
+      payment_note: `Membership ${p.tier} (${p.period})`,
+    },
+  })
+  return { id: r.payment_link.id, url: r.payment_link.url, squareOrderId: r.payment_link.order_id }
+}
+
+/** Ask Square whether a membership checkout was paid and record it once (and its fee when Square reports it). Safe to repeat. */
+export async function confirmMembershipCheckout(checkoutId: string, squareOrderId: string) {
+  const { order } = await sq<{ order: { id: string; tenders?: Array<{ id: string; payment_id?: string }> } }>(`/v2/orders/${encodeURIComponent(squareOrderId)}`)
+  const tender = (order.tenders ?? [])[0]
+  if (!tender) return { ok: false, reason: "not_paid" }
+  const { payment } = await sq<{ payment: SquarePayment }>(`/v2/payments/${encodeURIComponent(tender.payment_id ?? tender.id)}`)
+  if (payment.order_id && payment.order_id !== squareOrderId) return { ok: false, reason: "order_mismatch" }
+  if (payment.status !== "COMPLETED") return { ok: false, reason: "not_paid" }
+  const admin = createAdminClient()
+  const { data, error } = await admin.rpc("membership_checkout_square_paid", {
+    p_checkout: checkoutId, p_square_order: squareOrderId, p_payment: payment.id,
+    p_amount_cents: payment.total_money?.amount ?? payment.amount_money?.amount ?? null, p_live: squareLive(),
+  })
+  if (error) return { ok: false, reason: error.message }
+  const res = data as { ok: boolean; reason?: string; duplicate?: boolean }
+  if (res?.ok && payment.processing_fee && payment.processing_fee.length > 0) {
+    const cents = payment.processing_fee.reduce((t, f) => t + (f.amount_money?.amount ?? 0), 0)
+    await admin.rpc("membership_checkout_processor_fee", { p_checkout: checkoutId, p_fee_cents: cents, p_ref: payment.id })
+  }
+  return res
+}
+
+/** Sweep: membership checkouts waiting on Square (members who never came back) and fees not booked yet. */
+export async function sweepMembershipCheckouts() {
+  const { data } = await createAdminClient().rpc("membership_checkouts_open")
+  const open = (data as Array<{ id: string; square_order_id: string; paid: boolean; square_payment_id: string | null; fee_due: boolean }> | null) ?? []
+  let paid = 0, fees = 0
+  for (const c of open) {
+    try {
+      if (!c.paid) {
+        const r = await confirmMembershipCheckout(c.id, c.square_order_id)
+        if (r.ok && !r.duplicate) paid++
+      } else if (c.fee_due && c.square_payment_id) {
+        const { payment } = await sq<{ payment: SquarePayment }>(`/v2/payments/${encodeURIComponent(c.square_payment_id)}`)
+        if (payment.processing_fee && payment.processing_fee.length > 0) {
+          const cents = payment.processing_fee.reduce((t, f) => t + (f.amount_money?.amount ?? 0), 0)
+          await createAdminClient().rpc("membership_checkout_processor_fee", { p_checkout: c.id, p_fee_cents: cents, p_ref: payment.id })
           fees++
         }
       }

@@ -25,7 +25,32 @@ type Tier = {
 }
 type Program = {
   id: string; key: string; name: string; description: string | null; scope: "network" | "business"; currency: string
-  tax_jurisdiction: string | null; active: boolean; business: { id: string; name: string; slug: string } | null; tiers: Tier[]; honoured_at?: string[]
+  tax_jurisdiction: string | null; active: boolean; business: { id: string; name: string; slug: string } | null; tiers: Tier[]; honoured_at?: string[]; online_checkout?: boolean
+}
+
+// Buy or renew a tier online (migration 261): the server opens the program's card checkout for exactly the quoted total.
+export function BuyOnline({ tier, currency, label }: { tier: Tier; currency: string; label?: string }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const buy = async (period: string) => {
+    setBusy(period); setErr(null)
+    const res = await fetch("/api/membership/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tier: tier.id, period }) })
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string }
+    if (j.ok && j.url) { window.location.href = j.url; return }
+    setBusy(null); setErr(j.error ?? "Checkout didn't open. Try again.")
+  }
+  return (
+    <div className="space-y-1">
+      <div className="flex flex-wrap gap-2">
+        {tier.prices.map((pr) => (
+          <Button key={pr.period} size="sm" disabled={!!busy} onClick={() => buy(pr.period)}>
+            {busy === pr.period ? "Opening checkout…" : `${label ?? "Buy"} ${pr.period === "month" ? "1 month" : "1 year"}: ${money(pr.amount_cents, currency)}`}
+          </Button>
+        ))}
+      </div>
+      {err && <p className="text-xs text-destructive">{err}</p>}
+    </div>
+  )
 }
 type Res = { ok?: boolean; reason?: string; [k: string]: unknown }
 
@@ -120,7 +145,9 @@ export function MembershipCatalog({ signedIn, program }: { signedIn: boolean; pr
                           : signedIn ? <Button size="sm" disabled={busy === t.id || !running || !!mine[p.id]} onClick={() => join(t)}>{mine[p.id] ? "You have another tier" : "Join free"}</Button>
                           : <Button asChild size="sm"><Link href="/auth/login?next=/membership">Sign in to join free</Link></Button>
                       ) : t.on_sale ? (
-                        <p className="text-xs text-muted-foreground">Pay at {p.scope === "network" ? "any MAJH venue or event" : p.business?.name}&apos;s counter with your member number. Online checkout is coming.</p>
+                        p.online_checkout && signedIn ? <BuyOnline tier={t} currency={p.currency} label={have ? "Renew" : "Buy"} />
+                          : p.online_checkout ? <Button asChild size="sm"><Link href="/auth/login?next=/membership">Sign in to buy</Link></Button>
+                          : <p className="text-xs text-muted-foreground">Pay at {p.business?.name}&apos;s counter with your member number.</p>
                       ) : <p className="text-xs text-muted-foreground">Not on sale yet.</p>}
                     </div>
                   </CardContent>
@@ -144,11 +171,16 @@ type Mine = {
 const ACTION: Record<string, string> = { joined: "Joined", paid: "Paid", given: "Given a membership", replaced: "Changed tier", cancelled: "Ended",
   cancel_at_period_end: "Set to end", resumed: "Kept", expired: "Lapsed" }
 
-export function MyMembership() {
+export function MyMembership({ returned }: { returned?: "paid" | "pending" | null }) {
   const [m, setM] = useState<Mine | null>(null)
+  const [online, setOnline] = useState<Record<string, { online: boolean; currency: string; tiers: Tier[] }>>({})
   const [qr, setQr] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
-  const load = useCallback(async () => { setM(await rpc<Mine>("my_membership")) }, [])
+  const load = useCallback(async () => {
+    setM(await rpc<Mine>("my_membership"))
+    const c = await rpc<{ programs?: Program[] }>("membership_catalog")
+    setOnline(Object.fromEntries((c.programs ?? []).map((p) => [p.id, { online: !!p.online_checkout, currency: p.currency, tiers: p.tiers }])))
+  }, [])
   useEffect(() => { void load() }, [load])
   useEffect(() => { if (m?.member_number) void QRCode.toDataURL(m.member_number, { width: 240, margin: 1 }).then(setQr) }, [m?.member_number])
   if (!m) return <p className="text-sm text-muted-foreground">Loading…</p>
@@ -167,6 +199,8 @@ export function MyMembership() {
           </div>
         </CardContent>
       </Card>
+      {returned === "paid" && <p className="rounded-md border border-emerald-600 p-3 text-sm">Payment received. Your membership is active below.</p>}
+      {returned === "pending" && <p className="rounded-md border p-3 text-sm">We&apos;re waiting for Square to confirm your payment. It usually takes a minute; this page shows it once it lands.</p>}
       {note && <p className="text-sm">{note}</p>}
       {m.memberships.length === 0 ? (
         <Card><CardContent className="py-6 text-sm">You don&apos;t have a membership yet. <Link href="/membership" className="underline">See the tiers</Link>; General is free.</CardContent></Card>
@@ -185,6 +219,7 @@ export function MyMembership() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {s.tier.benefits.length > 0 && <ul className="list-disc space-y-1 pl-5">{s.tier.benefits.map((b) => benefitText(b, s.program.currency)).filter(Boolean).map((x) => <li key={x}>{x}</li>)}</ul>}
+            {s.source === "payment" && online[s.program.id]?.online && (() => { const t = online[s.program.id].tiers.find((x) => x.id === s.tier.id); return t && t.prices.length ? <BuyOnline tier={t} currency={online[s.program.id].currency} label="Renew" /> : null })()}
             {s.cancel_at_period_end
               ? <Button size="sm" variant="outline" onClick={() => act("membership_resume", s.id)}>Keep my membership</Button>
               : <Button size="sm" variant="outline" onClick={() => act("membership_cancel", s.id)}>{s.current_period_end ? "End at the end of this period" : "Leave this program"}</Button>}
