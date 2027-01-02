@@ -29,7 +29,7 @@ const RULES: Array<[RegExp, string]> = [
   [/^\/(calendar)(\/|$)|^\/dashboard\/(events|my-events|ticketing|tickets)(\/|$)/, "events"],
   [/^\/(carbardmv|bar-cafe|catering|rentals|events)(\/|$)|^\/dashboard\/(carbardmv|kds|pos|rentals|my-bookings)(\/|$)/, "hospitality"],
   [/^\/dashboard\/(wallet|rewards|financial|financials|tips|organizer)(\/|$)/, "money"],
-  [/^\/(community|news|help|capabilities|about|contact|recruitment|notifications|onboarding|explore|spotlight)(\/|$)|^\/dashboard\/support(\/|$)/, "community"],
+  [/^\/(community|news|help|capabilities|about|contact|recruitment|notifications|onboarding|explore|spotlight|membership)(\/|$)|^\/dashboard\/(support|membership)(\/|$)/, "community"],
   [/^\/dashboard\/(ads|architect|team|role-requests)(\/|$)/, "business"],
   [/^\/(profile|settings|privacy|terms|dashboard)(\/|$)|^\/$/, "account"],
 ]

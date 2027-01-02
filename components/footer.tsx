@@ -26,6 +26,7 @@ const FOOTER_LINKS = [
       { label: "Help & FAQ", href: "/help" },
       { label: "About", href: "/about" },
       { label: "Contact", href: "/contact" },
+      { label: "Membership", href: "/membership" },
       { label: "Sponsor on MAJH", href: "/sponsorship" },
       { label: "Everything on MAJH", href: "/explore" },
       { label: "Privacy", href: "/privacy" },

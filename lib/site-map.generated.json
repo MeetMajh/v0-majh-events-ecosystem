@@ -1,8 +1,8 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 231,
+ "pages": 234,
  "summary": {
-  "reachable": 121,
+  "reachable": 124,
   "single_path": 72,
   "orphan": 13,
   "entry": 25
@@ -102,20 +102,20 @@
    "title": "Log In",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 119,
+   "inbound": 123,
    "sources": [
     "app/(public)/community/[threadId]/page.tsx",
     "app/(public)/community/new/page.tsx",
     "app/(public)/esports/teams/create/page.tsx",
     "app/(public)/media/[id]/page.tsx",
     "app/(public)/media/page.tsx",
+    "app/(public)/membership/page.tsx",
     "app/(public)/onboarding/page.tsx",
     "app/(public)/play/friend/page.tsx",
     "app/api/billing/invoice/[id]/route.ts",
     "app/api/billing/portal/route.ts",
     "app/api/wallet/global-payouts/onboard/route.ts",
-    "app/auth/error/page.tsx",
-    "app/auth/forgot-password/page.tsx"
+    "app/auth/error/page.tsx"
    ],
    "in_nav": true,
    "status": "entry"
@@ -1780,6 +1780,37 @@
    "status": "reachable"
   },
   {
+   "path": "/dashboard/membership",
+   "file": "app/dashboard/membership/page.tsx",
+   "area": "dashboard",
+   "title": "My membership",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 3,
+   "sources": [
+    "app/(public)/membership/page.tsx",
+    "components/dashboard/sidebar.tsx",
+    "components/membership/membership.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
+   "path": "/dashboard/membership/admin",
+   "file": "app/dashboard/membership/admin/page.tsx",
+   "area": "dashboard",
+   "title": "Membership programs",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 2,
+   "sources": [
+    "app/dashboard/membership/page.tsx",
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
+  },
+  {
    "path": "/dashboard/my-bookings",
    "file": "app/dashboard/my-bookings/page.tsx",
    "area": "dashboard",
@@ -2821,19 +2852,20 @@
    "title": "Help and FAQ",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 11,
+   "inbound": 14,
    "sources": [
     "app/(public)/capabilities/page.tsx",
+    "app/(public)/membership/page.tsx",
     "app/(public)/sponsorship/page.tsx",
+    "app/dashboard/membership/admin/page.tsx",
+    "app/dashboard/membership/page.tsx",
     "app/dashboard/predictions/page.tsx",
     "app/dashboard/support/page.tsx",
     "components/dashboard/sidebar.tsx",
     "components/footer.tsx",
     "components/guardians/guardian-dock.tsx",
     "components/help/help-center.tsx",
-    "components/help/help-editor.tsx",
-    "components/mobile/go-hub.tsx",
-    "components/play/match-video.tsx"
+    "components/help/help-editor.tsx"
    ],
    "in_nav": true,
    "status": "reachable"
@@ -2949,6 +2981,23 @@
     "components/media/media-upload-form.tsx"
    ],
    "in_nav": false,
+   "status": "reachable"
+  },
+  {
+   "path": "/membership",
+   "file": "app/(public)/membership/page.tsx",
+   "area": "public",
+   "title": "Membership",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 4,
+   "sources": [
+    "app/dashboard/membership/admin/page.tsx",
+    "app/dashboard/membership/page.tsx",
+    "components/footer.tsx",
+    "components/membership/membership.tsx"
+   ],
+   "in_nav": true,
    "status": "reachable"
   },
   {

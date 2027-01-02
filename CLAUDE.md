@@ -899,3 +899,27 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   SKU). A row with no SKU or barcode gets `platform_config.store_import_generated_sku_prefix` + 10 hex of md5(lower(name)): stable, so a
   re-import updates the same product (option `generate_sku` false turns it off; same name twice = a problem row). A `currency` column must equal
   `store_import_currency` (USD). Etsy's API is not used: new Etsy apps only reach their owner's shop, and a multi-seller app needs Commercial Access.
+
+## Memberships and the member card (migrations 258-259, founder 2027-01-01, step 1 of the revised integration order)
+
+- **One member number per person** (`core.member_numbers`, `core.member_number(user)`: prefix `platform_config.membership_number_prefix` + 8 characters
+  without look-alikes). It is the join key for connecting a till sale, a booking and a tournament entry to one person: imports and connections attach to it.
+- **Programs are rows:** `public.membership_programs` (one business each; scope `network` = honoured at every venue, platform admins only, or `business`;
+  currency; tax place), `membership_tiers` (rank, kind free | paid, colour), `membership_tier_prices` (one active per tier + period month | year; a change is
+  a new row, the old kept), `core.membership_benefit_kinds` (tournament_entry_discount, free_flagship_entries, priority_registration, store_discount,
+  event_ticket_discount, table_booking_discount, member_only_events: a new benefit is a row) + `membership_tier_benefits`. MAJH's network program `majh`
+  has General (free) and Bronze/Silver/Gold/Platinum with NO prices or benefits until the founder sets them (a paid tier is on sale only with a price).
+- **The one answer for benefits:** `core.member_benefit(user, kind, business)` (network programs count everywhere, a business's own only there;
+  grace days `membership_grace_days`). Tournament entry, store prices and bookings are NOT yet wired to it (next slice).
+- **Writers (functions only, no table policies):** `membership_join_free`, `membership_cancel` (paid: at period end; free: now), `membership_resume`,
+  `membership_record_payment(user, tier, period, method cash|card_terminal|bank_transfer, total, reference)` (program staff; total must equal
+  `membership_quote`, taxed with `core.tax_quote` at the program's place, tax category `membership`, D-022), `membership_grant` (given, reason),
+  `membership_program_set / membership_tier_set / membership_price_set / membership_benefit_set` (reason, `core.membership_admin_log`).
+  Staff = `core.membership_can_run(program)`: the program business's owners/admins, or platform admins. Reads: `membership_catalog` (anon),
+  `my_membership`, `membership_find_member` (member number, exact username or e-mail), `membership_admin`, `my_member_benefit`.
+- **Books:** a payment posts to the program business's "Memberships: cash / card terminal / bank transfers" (in the program's currency; "(BBD)" accounts
+  for BBD, 259) on 2410 Unearned membership revenue (+ 2300 tax); `core.membership_recognize` moves it to 4990 day by day (external ids
+  `member_payment:<id>:earned:<cumulative>:...`). `core.membership_sweep` (pg_cron `membership-sweep`, hourly at :17) ends cancelled/lapsed memberships and
+  recognises revenue. Card and wallet checkout for memberships are the next slice. Nothing touches points or rewards tables.
+- **Pages:** `/membership` (catalog, join free), `/dashboard/membership` (member card with QR, history), `/dashboard/membership/admin` (tiers, prices,
+  benefits, tax place, counter desk, members, payments). `components/membership/membership.tsx`. FAQ `membership`. Switch `memberships`.
