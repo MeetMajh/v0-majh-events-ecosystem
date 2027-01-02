@@ -974,3 +974,14 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
 - **Caribbean ways to pay (266):** organiser payment link kinds `bimpay` (Barbados' national instant payments: a phone or e-mail alias) and `wipay`
   (wipayfinancial.com links). Provider rows `wipay` and `powertranz` are `evaluating` only (CIBC Caribbean's and RBC's e-commerce accounts run on
   Powertranz/FAC credentials issued by the bank; WiPay has no lookup or refund API). Nothing charges through them yet.
+
+## What banks check on the site (migration 267, founder 2027-01-02)
+
+- The seller's legal name, postal address and customer-service e-mail/phone are rows (`platform_config` `site_legal_name`, `site_legal_address`,
+  `site_support_email`, `site_support_phone`; empty = not shown), read with `site_business_info()` (anon; `lib/site-business.ts`) and changed only
+  with `site_business_info_set(values, reason)` (platform admins, logged in `core.site_info_log`; editor on `/dashboard/admin/site`). The footer,
+  `/terms` ("Who you buy from") and `/refunds` show them. Never type the company's name or address into a page.
+- `/refunds` (refunds, cancellations and delivery) quotes the platform's own rules from `site_business_info().rules` (pickup hold days, no-show
+  grace, download limit and link minutes, membership grace): when a rule row changes, the page does too. Checkout and membership buying link it.
+- `store_display_currency(store)`: a store whose tax place uses another currency shows "about BBD ..." beside US-dollar prices and totals
+  (`public.fx_rate`); charges stay in USD.

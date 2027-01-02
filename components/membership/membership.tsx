@@ -49,6 +49,7 @@ export function BuyOnline({ tier, currency, label }: { tier: Tier; currency: str
         ))}
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}
+      <p className="text-xs text-muted-foreground">Cancel any time; see <Link href="/refunds" className="underline">refunds and cancellations</Link>.</p>
     </div>
   )
 }

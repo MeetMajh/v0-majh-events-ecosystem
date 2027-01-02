@@ -1,6 +1,7 @@
 import { requireStaff } from "@/lib/auth/require-staff"
 import { getHomepageSections, getSiteInfo } from "@/lib/site-settings-actions"
 import { HomepageEditor } from "@/components/admin/homepage-editor"
+import { BusinessInfoEditor } from "@/components/admin/business-info-editor"
 
 export const metadata = {
   title: "Site Settings",
@@ -24,6 +25,8 @@ export default async function SiteSettingsPage() {
         </p>
       </div>
       
+      <BusinessInfoEditor />
+
       <HomepageEditor 
         initialSections={sections} 
         initialSiteInfo={siteInfo} 

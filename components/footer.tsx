@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Logo } from "@/components/logo"
 import { Instagram } from "lucide-react"
+import { siteBusiness } from "@/lib/site-business"
 
 const FOOTER_LINKS = [
   {
@@ -31,11 +32,13 @@ const FOOTER_LINKS = [
       { label: "Everything on MAJH", href: "/explore" },
       { label: "Privacy", href: "/privacy" },
       { label: "Terms", href: "/terms" },
+      { label: "Refunds and delivery", href: "/refunds" },
     ],
   },
 ]
 
-export function Footer() {
+export async function Footer() {
+  const biz = await siteBusiness()
   return (
     <footer className="border-t border-border bg-card/50">
       <div className="mx-auto max-w-7xl px-4 py-12">
@@ -78,10 +81,18 @@ export function Footer() {
         </div>
         <div className="mt-12 flex flex-col items-center gap-2 border-t border-border pt-6">
           <p className="text-center text-xs text-muted-foreground">
-            Millers Building, Tudor Street | @MAJHEVENTSBDS
+            {[biz.legal_name, biz.address].filter(Boolean).join(" · ")}
           </p>
+          {(biz.email || biz.phone) && (
+            <p className="text-center text-xs text-muted-foreground">
+              Customer service:{" "}
+              {biz.email && <a href={`mailto:${biz.email}`} className="hover:text-primary">{biz.email}</a>}
+              {biz.email && biz.phone && " · "}
+              {biz.phone && <a href={`tel:${biz.phone.replace(/[^+\d]/g, "")}`} className="hover:text-primary">{biz.phone}</a>}
+            </p>
+          )}
           <p className="text-center text-xs text-muted-foreground">
-            &copy; {new Date().getFullYear()} MAJH EVENTS. All rights reserved.
+            &copy; {new Date().getFullYear()} {biz.legal_name ?? "MAJH EVENTS"}. All rights reserved. @MAJHEVENTSBDS
           </p>
         </div>
       </div>

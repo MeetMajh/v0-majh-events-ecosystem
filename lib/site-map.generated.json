@@ -1,9 +1,9 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 235,
+ "pages": 236,
  "summary": {
-  "reachable": 126,
-  "single_path": 71,
+  "reachable": 128,
+  "single_path": 70,
   "orphan": 13,
   "entry": 25
  },
@@ -379,10 +379,11 @@
    "title": "Contact Us",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 5,
+   "inbound": 6,
    "sources": [
     "app/(public)/about/page.tsx",
     "app/(public)/capabilities/page.tsx",
+    "app/(public)/refunds/page.tsx",
     "app/(public)/sponsors/page.tsx",
     "app/(public)/sponsorship/page.tsx",
     "components/footer.tsx"
@@ -1801,9 +1802,10 @@
    "title": "My membership",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 3,
+   "inbound": 4,
    "sources": [
     "app/(public)/membership/page.tsx",
+    "app/(public)/refunds/page.tsx",
     "components/dashboard/sidebar.tsx",
     "components/membership/membership.tsx"
    ],
@@ -1903,8 +1905,9 @@
    "title": "My store visits",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 3,
+   "inbound": 4,
    "sources": [
+    "app/(public)/refunds/page.tsx",
     "app/(public)/stores/[slug]/page.tsx",
     "app/dashboard/store/[id]/page.tsx",
     "components/dashboard/sidebar.tsx"
@@ -2271,8 +2274,9 @@
    "title": "My support cases",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 2,
+   "inbound": 3,
    "sources": [
+    "app/(public)/refunds/page.tsx",
     "components/dashboard/sidebar.tsx",
     "lib/guardians/engine.ts"
    ],
@@ -2412,12 +2416,13 @@
    "title": "My tickets",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 1,
+   "inbound": 2,
    "sources": [
+    "app/(public)/refunds/page.tsx",
     "components/dashboard/sidebar.tsx"
    ],
    "in_nav": true,
-   "status": "single_path"
+   "status": "reachable"
   },
   {
    "path": "/dashboard/tips",
@@ -2869,10 +2874,11 @@
    "title": "Help and FAQ",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 15,
+   "inbound": 16,
    "sources": [
     "app/(public)/capabilities/page.tsx",
     "app/(public)/membership/page.tsx",
+    "app/(public)/refunds/page.tsx",
     "app/(public)/sponsorship/page.tsx",
     "app/dashboard/data/page.tsx",
     "app/dashboard/membership/admin/page.tsx",
@@ -2881,8 +2887,7 @@
     "app/dashboard/support/page.tsx",
     "components/dashboard/sidebar.tsx",
     "components/footer.tsx",
-    "components/guardians/guardian-dock.tsx",
-    "components/help/help-center.tsx"
+    "components/guardians/guardian-dock.tsx"
    ],
    "in_nav": true,
    "status": "reachable"
@@ -3407,6 +3412,24 @@
    ],
    "in_nav": false,
    "status": "single_path"
+  },
+  {
+   "path": "/refunds",
+   "file": "app/(public)/refunds/page.tsx",
+   "area": "public",
+   "title": "Refunds, cancellations and delivery",
+   "dynamic": false,
+   "signed_in": false,
+   "inbound": 5,
+   "sources": [
+    "app/(public)/terms/page.tsx",
+    "components/admin/business-info-editor.tsx",
+    "components/footer.tsx",
+    "components/membership/membership.tsx",
+    "components/stores/storefront.tsx"
+   ],
+   "in_nav": true,
+   "status": "reachable"
   },
   {
    "path": "/rentals",

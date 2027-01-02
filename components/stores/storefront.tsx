@@ -136,12 +136,28 @@ type Product = { id: string; name: string; category: string; subcategory: string
   price_cents: number; image_url: string | null; description: string | null; preorder: boolean; release_date: string | null; available: number; delivery?: "pickup" | "digital"; edition_size?: number | null }
 type Catalog = { ok: boolean; store: { id: string; name: string; slug: string }; checkout: boolean; categories: Array<{ key: string; label: string; count: number }>; products: Product[]; hold_days: number }
 
+// A store taxed in a place with another currency shows that amount beside its US-dollar price (store_display_currency, migration 267).
+type LocalCurrency = { currency: string; place: string; units_per_usd: number } | null
+function useLocalCurrency(store: string | null | undefined): LocalCurrency {
+  const [c, setC] = useState<LocalCurrency>(null)
+  useEffect(() => {
+    if (!store) return
+    void createClient().rpc("store_display_currency", { p_store: store }).then(({ data }) => setC((data as LocalCurrency) ?? null))
+  }, [store])
+  return c
+}
+function local(cents: number | null | undefined, c: LocalCurrency): string | null {
+  if (!c || cents == null || !c.units_per_usd) return null
+  return `about ${((cents / 100) * Number(c.units_per_usd)).toLocaleString("en-US", { style: "currency", currency: c.currency, currencyDisplay: "code" })}`
+}
+
 export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
   const [cat, setCat] = useState<string | null>(null)
   const [q, setQ] = useState("")
   const [data, setData] = useState<Catalog | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const localCur = useLocalCurrency(slug)
   async function load(c = cat, query = q) {
     const { data: d } = await createClient().rpc("store_catalog", { p_store: slug, p_category: c, p_q: query || null })
     setData(d as Catalog)
@@ -189,7 +205,7 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.image_url} alt="" className="h-32 w-full rounded object-contain" />
               )}
-              <p className="text-lg font-semibold">{money(p.price_cents)}</p>
+              <p className="text-lg font-semibold">{money(p.price_cents)}{local(p.price_cents, localCur) && <span className="ml-2 text-sm font-normal text-muted-foreground">{local(p.price_cents, localCur)}</span>}</p>
               <p className={p.available > 0 ? "text-emerald-600" : "text-muted-foreground"}>
                 {p.delivery === "digital" ? (p.available > 0 ? `Instant download after payment${p.edition_size ? ` · limited edition of ${p.edition_size}${p.available < 20 ? `, ${p.available} left` : ""}` : ""}` : p.edition_size ? "Sold out" : "Coming soon") : p.preorder ? `Pre-order${p.release_date ? ` · out ${p.release_date}` : ""}` : p.available > 0 ? `${p.available} in stock` : "Out of stock"}
               </p>
@@ -228,6 +244,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
   const [note, setNote] = useState<string | null>(null)
   // Card provider per store (migration 225): MAJH's own stores pay by card through Square; others only if Stripe runs again.
   const [cardProvider, setCardProvider] = useState<string | null | undefined>(undefined)
+  const localCur = useLocalCurrency(storeId)
   useEffect(() => { void createClient().rpc("store_card_provider", { p_store: storeId }).then(({ data }) => setCardProvider((data as string | null) ?? null)) }, [storeId])
   const cardsOn = cardProvider === undefined ? null : !!cardProvider
   const items = Object.entries(cart).map(([product, qty]) => ({ product, qty }))
@@ -279,6 +296,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
             <p className="flex justify-between"><span>Subtotal</span><span>{money(quote.subtotal_cents)}</span></p>
             <p className="flex justify-between"><span>Sales tax ({quote.jurisdiction})</span><span>{money(quote.tax_cents)}</span></p>
             <p className="flex justify-between font-semibold"><span>Total</span><span>{money(quote.total_cents)}</span></p>
+            {local(quote.total_cents, localCur) && <p className="text-right text-xs text-muted-foreground">Charged in US dollars, {local(quote.total_cents, localCur)}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy || quote.wallet_frozen || (quote.wallet_cents ?? 0) < quote.total_cents} onClick={() => pay("wallet")}>
@@ -286,6 +304,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
             </Button>
             {cardsOn && <Button variant="outline" disabled={busy} onClick={() => pay("card")}>Pay by card</Button>}
           </div>
+          <p className="text-xs text-muted-foreground">Before you pay: <Link className="underline" href="/refunds">refunds, cancellations and pickup</Link>.</p>
           {cardsOn === false && <p className="text-xs text-muted-foreground">Card payments are paused on MAJH while we move to a new payment provider. Pay from your wallet, or place a pickup hold and pay at the counter.</p>}
           {cardsOn && (quote.wallet_cents ?? 0) < quote.total_cents && <p className="text-xs text-muted-foreground">Not enough in your wallet. <Link className="underline" href="/dashboard/wallet">Add funds</Link> or pay by card.</p>}
         </>)}

@@ -1,11 +1,17 @@
 import { Metadata } from "next"
+import Link from "next/link"
+import { siteBusiness } from "@/lib/site-business"
 
 export const metadata: Metadata = {
   title: "Terms of Service",
   description: "Terms of service for MAJH EVENTS platform and services.",
 }
 
-export default function TermsPage() {
+export const dynamic = "force-dynamic"
+
+export default async function TermsPage() {
+  const b = await siteBusiness()
+  const seller = b.legal_name ?? "MAJH EVENTS LLC"
   return (
     <div className="mx-auto max-w-3xl px-4 py-16">
       <h1 className="mb-8 text-4xl font-bold text-foreground">Terms of Service</h1>
@@ -25,6 +31,17 @@ export default function TermsPage() {
           <p className="text-muted-foreground">
             MAJH EVENTS provides event booking, esports tournament management, catering services, and 
             equipment rental services. All services are subject to availability and our discretion.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-bold text-foreground">Who you buy from</h2>
+          <p className="text-muted-foreground">
+            majhevents.com is operated by {seller}{b.address ? `, ${b.address}` : ""}. {seller} is the seller of what MAJH sells itself: its own
+            store, memberships, event tickets, bookings and sponsorships. Stores on MAJH run by other businesses show their name on the store
+            and at checkout; that business is the seller of what it sells. Tournament entry fees are paid to the organiser. Refunds,
+            cancellations, pickup and downloads are covered by our{" "}
+            <Link href="/refunds" className="text-primary hover:underline">refund, cancellation and delivery policy</Link>.
           </p>
         </section>
 
