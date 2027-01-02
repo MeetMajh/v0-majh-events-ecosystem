@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 import Link from "next/link"
 import { MyMembership } from "@/components/membership/membership"
+import { BusinessLinks } from "@/components/data/bring-your-data"
 import { createClient } from "@/lib/supabase/server"
 
 export const dynamic = "force-dynamic"
@@ -24,6 +25,7 @@ export default async function MyMembershipPage({ searchParams }: { searchParams:
         </p>
       </div>
       <MyMembership returned={sp.paid ? "paid" : sp.pending ? "pending" : null} />
+      <BusinessLinks />
     </div>
   )
 }

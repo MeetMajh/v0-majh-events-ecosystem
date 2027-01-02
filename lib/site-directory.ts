@@ -30,7 +30,7 @@ const RULES: Array<[RegExp, string]> = [
   [/^\/(carbardmv|bar-cafe|catering|rentals|events)(\/|$)|^\/dashboard\/(carbardmv|kds|pos|rentals|my-bookings)(\/|$)/, "hospitality"],
   [/^\/dashboard\/(wallet|rewards|financial|financials|tips|organizer)(\/|$)/, "money"],
   [/^\/(community|news|help|capabilities|about|contact|recruitment|notifications|onboarding|explore|spotlight|membership)(\/|$)|^\/dashboard\/(support|membership)(\/|$)/, "community"],
-  [/^\/dashboard\/(ads|architect|team|role-requests)(\/|$)/, "business"],
+  [/^\/dashboard\/(ads|architect|team|role-requests|data)(\/|$)/, "business"],
   [/^\/(profile|settings|privacy|terms|dashboard)(\/|$)|^\/$/, "account"],
 ]
 export function sectionFor(path: string) {

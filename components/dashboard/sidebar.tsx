@@ -110,6 +110,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
   { label: "My tickets", href: "/dashboard/tickets", icon: Ticket },
   { label: "My store visits", href: "/dashboard/my-store", icon: Store },
   { label: "Game stores", href: "/dashboard/store", icon: Store },
+  { label: "Bring your data (businesses)", href: "/dashboard/data", icon: ClipboardList },
   { label: "My membership", href: "/dashboard/membership", icon: Gift },
   { label: "Points & Rewards", href: "/dashboard/rewards", icon: Gift },
   { label: "My Orders", href: "/dashboard/orders", icon: UtensilsCrossed },

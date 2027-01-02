@@ -1,8 +1,8 @@
 {
  "generated_by": "scripts/site-map.py",
- "pages": 234,
+ "pages": 235,
  "summary": {
-  "reachable": 124,
+  "reachable": 125,
   "single_path": 72,
   "orphan": 13,
   "entry": 25
@@ -102,7 +102,7 @@
    "title": "Log In",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 123,
+   "inbound": 124,
    "sources": [
     "app/(public)/community/[threadId]/page.tsx",
     "app/(public)/community/new/page.tsx",
@@ -1555,6 +1555,20 @@
    "status": "reachable"
   },
   {
+   "path": "/dashboard/data",
+   "file": "app/dashboard/data/page.tsx",
+   "area": "dashboard",
+   "title": "Bring your data",
+   "dynamic": false,
+   "signed_in": true,
+   "inbound": 1,
+   "sources": [
+    "components/dashboard/sidebar.tsx"
+   ],
+   "in_nav": true,
+   "status": "single_path"
+  },
+  {
    "path": "/dashboard/events",
    "file": "app/dashboard/events/page.tsx",
    "area": "dashboard",
@@ -1802,8 +1816,9 @@
    "title": "Membership programs",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 2,
+   "inbound": 3,
    "sources": [
+    "app/dashboard/data/page.tsx",
     "app/dashboard/membership/page.tsx",
     "components/dashboard/sidebar.tsx"
    ],
@@ -2156,12 +2171,13 @@
    "title": "My stores",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 1,
+   "inbound": 2,
    "sources": [
-    "components/dashboard/sidebar.tsx"
+    "components/dashboard/sidebar.tsx",
+    "components/data/bring-your-data.tsx"
    ],
    "in_nav": true,
-   "status": "single_path"
+   "status": "reachable"
   },
   {
    "path": "/dashboard/store/[id]",
@@ -2852,11 +2868,12 @@
    "title": "Help and FAQ",
    "dynamic": false,
    "signed_in": false,
-   "inbound": 14,
+   "inbound": 15,
    "sources": [
     "app/(public)/capabilities/page.tsx",
     "app/(public)/membership/page.tsx",
     "app/(public)/sponsorship/page.tsx",
+    "app/dashboard/data/page.tsx",
     "app/dashboard/membership/admin/page.tsx",
     "app/dashboard/membership/page.tsx",
     "app/dashboard/predictions/page.tsx",
@@ -2864,8 +2881,7 @@
     "components/dashboard/sidebar.tsx",
     "components/footer.tsx",
     "components/guardians/guardian-dock.tsx",
-    "components/help/help-center.tsx",
-    "components/help/help-editor.tsx"
+    "components/help/help-center.tsx"
    ],
    "in_nav": true,
    "status": "reachable"

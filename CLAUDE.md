@@ -936,3 +936,21 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   (`sweepMembershipCheckouts`, `membership_checkouts_open`) -> `membership_checkout_square_paid` (exact total, else critical `square_amount_mismatch`)
   -> `core.membership_apply` (the shared sale logic: renew from the end or start today; books on "MAJH checkout: Square"); fee
   `membership_checkout_processor_fee` (6460). Unpaid checkouts expire after 2 days (`membership_sweep`). Refunds through finance for now.
+
+## Bring your data: customers, sales, books out (migration 263, founder 2027-01-01, step 2 of the revised integration order)
+
+- **File first, never take over.** A business keeps its till, shop and books; MAJH reads their exports. Header names are rows
+  (`core.intake_columns`, kind customers | sales, aliases best first): a new export format is rows. `intake_max_rows` (10000) is a row.
+- **Customers:** `customer_import(business, rows, commit, {source}, file)` -> `public.business_customers` (one per business + source + external id,
+  else matched by e-mail, then phone). Preview first (commit false). Runs in `public.intake_runs`.
+- **Members only by consent:** `public.business_customer_links` (suggested | accepted | declined). A member number in the file links at once; a
+  matching confirmed e-mail/phone is only *suggested* and the member is notified once per business (`/dashboard/membership#businesses`,
+  `my_business_links`, `business_link_decide`). The business sees member numbers and honoured tiers only for accepted links.
+- **Sales:** `sales_import(...)` -> `public.external_sales` (unique business + source + external id; repeat rows of one order add items). A mirror
+  for analysis: it NEVER writes `core.fin_entries`, wallets or points. Times in the business's `settings.timezone`; currency its default unless given.
+- **Books out:** `accounting_journal_export(business, from, to, include_test)` turns cleared `core.fin_entries` into balanced journal lines
+  (entry on an account: account vs category; entries with no account: one `-ADJ` journal per day, flagged in `unbalanced_days` if they don't net).
+  `GET /api/business/journal` = QuickBooks Online journal import CSV (Journal No., Journal Date, Account Name, Debits, Credits, Description, Name).
+  Own account names: `public.accounting_account_map` via `accounting_account_map_set`.
+- Who: `core.intake_can(business)` (owners/admins, platform admins). All tables are function-only (RLS, no policies). Reads `business_intake`.
+  Page `/dashboard/data` (`components/data/bring-your-data.tsx`), FAQ `bring-your-data`.
