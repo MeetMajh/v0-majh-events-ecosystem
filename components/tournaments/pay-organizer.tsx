@@ -18,7 +18,7 @@ import { createClient } from "@/lib/supabase/client"
 type Option = { id: string; kind: string; label: string; shape: "link" | "handle" | "in_person"; target: string | null; note: string | null }
 type Kind = { key: string; label: string; shape: Option["shape"]; placeholder: string | null; help: string | null; active: boolean; inactive_reason: string | null }
 type Claim = { id: string; status: "pending" | "confirmed" | "rejected" | "withdrawn"; kind: string; reference: string | null; claimed_at: string; reason: string | null }
-type PayOptions = { ok: boolean; fee_cents: number; manager: boolean; entrant: boolean; payment_status: string | null; claim: Claim | null; options: Option[]; kinds: Kind[] | null }
+type PayOptions = { ok: boolean; fee_cents: number; your_due_cents?: number | null; your_discount_cents?: number | null; manager: boolean; entrant: boolean; payment_status: string | null; claim: Claim | null; options: Option[]; kinds: Kind[] | null }
 type ListedClaim = { id: string; name: string; label: string; reference: string | null; amount_cents: number; status: string; claimed_at: string; reason: string | null }
 
 const money = (c: number) => `$${(c / 100).toFixed(2)}`
@@ -76,6 +76,7 @@ export function PayOrganizer({ tournamentId }: { tournamentId: string }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   if (!data?.ok || data.fee_cents <= 0 || !data.entrant) return null
+  const due = data.your_due_cents ?? data.fee_cents
   const paid = data.payment_status === "paid" || data.payment_status === "free"
   const claim = data.claim
   const pending = claim?.status === "pending"
@@ -96,8 +97,8 @@ export function PayOrganizer({ tournamentId }: { tournamentId: string }) {
   return (
     <Card id="pay" className="scroll-mt-24">
       <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-base"><Wallet className="h-4 w-4" />Pay the organiser {paid ? <Badge>Paid</Badge> : pending ? <Badge variant="outline">Waiting for the organiser</Badge> : <Badge variant="outline">{money(data.fee_cents)} due</Badge>}</CardTitle>
-        <CardDescription>The {money(data.fee_cents)} entry goes straight to the organiser; MAJH never holds it. Pay one of the ways below, then tell them with "I've paid".</CardDescription>
+        <CardTitle className="flex items-center gap-2 text-base"><Wallet className="h-4 w-4" />Pay the organiser {paid ? <Badge>Paid</Badge> : pending ? <Badge variant="outline">Waiting for the organiser</Badge> : <Badge variant="outline">{money(due)} due</Badge>}</CardTitle>
+        <CardDescription>The {money(due)} entry{(data.your_discount_cents ?? 0) > 0 ? ` (${money(data.your_discount_cents ?? 0)} member discount off ${money(data.fee_cents)})` : ""} goes straight to the organiser; MAJH never holds it. Pay one of the ways below, then tell them with "I've paid".</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {paid && <p className="text-sm">Your entry is paid. Nothing else to do.</p>}

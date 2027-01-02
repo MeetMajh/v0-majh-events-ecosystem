@@ -25,7 +25,7 @@ type Tier = {
 }
 type Program = {
   id: string; key: string; name: string; description: string | null; scope: "network" | "business"; currency: string
-  tax_jurisdiction: string | null; active: boolean; business: { id: string; name: string; slug: string } | null; tiers: Tier[]
+  tax_jurisdiction: string | null; active: boolean; business: { id: string; name: string; slug: string } | null; tiers: Tier[]; honoured_at?: string[]
 }
 type Res = { ok?: boolean; reason?: string; [k: string]: unknown }
 
@@ -38,7 +38,7 @@ async function rpc<T = Res>(fn: string, args: Record<string, unknown> = {}): Pro
 const REASONS: Record<string, string> = {
   sign_in: "Sign in first.", switched_off: "Memberships are switched off on MAJH right now.", not_found: "That membership or tier wasn't found.",
   not_free: "That tier isn't free.", already_member: "You already have a membership in this program. Cancel it first to change tier.",
-  not_allowed: "Only the program's business owners or admins can do that.", reason_required: "Write a short reason (5+ characters).",
+  not_allowed: "Only the program's business owners or admins can do that.", not_a_network_program: "Only a network membership can be honoured by other businesses.", reason_required: "Write a short reason (5+ characters).",
   not_on_sale: "That tier has no price for that period yet.", amount_must_equal_total: "The amount must equal the total shown.",
   reference_required: "A card-terminal or bank payment needs its reference.", bad_method: "Pick how they paid.", no_such_person: "That person wasn't found.",
   has_paid_membership: "They have a paid membership running; a given membership would replace it. Wait until it ends.",
@@ -98,6 +98,7 @@ export function MembershipCatalog({ signedIn, program }: { signedIn: boolean; pr
           <div>
             <h2 className="text-xl font-semibold">{p.name} {p.scope === "network" ? <Badge className="ml-1 align-middle">Every venue on MAJH</Badge> : <Badge variant="outline" className="ml-1 align-middle">{p.business?.name}</Badge>}</h2>
             {p.description && <p className="text-sm text-muted-foreground">{p.description}</p>}
+            {p.scope === "network" && (p.honoured_at?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground">Member benefits apply at: {p.honoured_at!.join(", ")}.</p>}
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {p.tiers.map((t) => {
@@ -245,6 +246,7 @@ export function MembershipAdmin() {
         </CardContent>
       </Card>
       {note && <p className="rounded-md border p-3 text-sm">{note}</p>}
+      <Honours businesses={a.businesses ?? []} reason={reason} call={call} />
       {p ? <ProgramEditor p={p} reason={reason} call={call} platformAdmin={a.platform_admin} />
         : <NewProgram businesses={a.businesses ?? []} platformAdmin={a.platform_admin} reason={reason}
             onCreate={async (v) => { const r = await call("membership_program_set", { p_program: null, p_values: v, p_reason: reason }, "Program created."); if (r.ok) setSel(String(r.program)) }} />}
@@ -273,6 +275,39 @@ function NewProgram({ businesses, platformAdmin, reason, onCreate }: { businesse
 }
 
 type Call = (fn: string, args: Record<string, unknown>, done?: string) => Promise<Res>
+
+// A network membership (MAJH Membership) gives discounts only at businesses that choose to honour it: the discount comes out of their price.
+function Honours({ businesses, reason, call }: { businesses: Array<{ id: string; name: string }>; reason: string; call: Call }) {
+  const [rows, setRows] = useState<Array<{ business: { id: string; name: string }; programs: Array<{ id: string; name: string; own: boolean; honoured: boolean }> }>>([])
+  const load = useCallback(async () => {
+    const out = []
+    for (const b of businesses) {
+      const r = await rpc<{ ok: boolean; programs?: Array<{ id: string; name: string; own: boolean; honoured: boolean }> }>("membership_honours_for", { p_business: b.id })
+      if (r.ok) out.push({ business: b, programs: r.programs ?? [] })
+    }
+    setRows(out)
+  }, [businesses])
+  useEffect(() => { void load() }, [load])
+  const shown = rows.filter((r) => r.programs.some((p) => !p.own))
+  if (!shown.length) return null
+  return (
+    <Card>
+      <CardHeader className="pb-2"><CardTitle className="text-base">Honour network memberships</CardTitle>
+        <CardDescription>When your business honours a network membership, its members get their tier&apos;s discounts on your store and tournament prices. The discount comes out of your price; you can stop any time.</CardDescription></CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {shown.map((r) => r.programs.filter((p) => !p.own).map((p) => (
+          <div key={r.business.id + p.id} className="flex flex-wrap items-center gap-2">
+            <span className="flex-1"><b>{r.business.name}</b> · {p.name} {p.honoured ? <Badge className="ml-1">Honoured</Badge> : <Badge variant="outline" className="ml-1">Not honoured</Badge>}</span>
+            <Button size="sm" variant="outline" disabled={reason.trim().length < 5}
+              onClick={() => call("membership_honour_set", { p_business: r.business.id, p_program: p.id, p_on: !p.honoured, p_reason: reason }, p.honoured ? "Stopped honouring." : "Now honoured.").then(() => load())}>
+              {p.honoured ? "Stop honouring" : "Honour it"}</Button>
+          </div>
+        )))}
+        {reason.trim().length < 5 && <p className="text-xs text-muted-foreground">Write a reason above to change this.</p>}
+      </CardContent>
+    </Card>
+  )
+}
 
 function ProgramEditor({ p, reason, call, platformAdmin }: { p: AdminProgram; reason: string; call: Call; platformAdmin: boolean }) {
   const init = () => ({ name: p.name, description: p.description ?? "", tax_jurisdiction: p.tax_jurisdiction ?? "", currency: p.currency, scope: p.scope })

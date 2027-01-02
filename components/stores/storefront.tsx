@@ -217,7 +217,7 @@ export function Shelf({ slug, signedIn }: { slug: string; signedIn: boolean }) {
   /api/stores/checkout places the order. The wallet pays at once; a card goes to Stripe and comes back to My store visits.
 */
 type Quote = { ok: boolean; reason?: string; product?: string; available?: number; subtotal_cents: number; tax_cents: number; total_cents: number
-  jurisdiction: string; warnings: string[]; wallet_cents: number | null; wallet_frozen: boolean
+  jurisdiction: string; warnings: string[]; wallet_cents: number | null; wallet_frozen: boolean; member_discount_cents?: number; member_discount_pct?: number
   lines: Array<{ product: string; name: string; qty: number; line_cents: number; tax_cents: number }> }
 
 function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: string; products: Product[]; cart: Record<string, number>
@@ -275,6 +275,7 @@ function Checkout({ storeId, products, cart, setCart, onDone }: { storeId: strin
         {quote && !quote.ok && <p className="text-destructive">{reasonText(quote.reason)}{quote.product ? ` (${quote.product}${quote.available != null ? `: ${quote.available} left` : ""})` : ""}</p>}
         {quote?.ok && (<>
           <div className="border-t pt-2">
+            {(quote.member_discount_cents ?? 0) > 0 && <p className="flex justify-between text-emerald-500"><span>Member discount ({quote.member_discount_pct}%)</span><span>-{money(quote.member_discount_cents ?? 0)}</span></p>}
             <p className="flex justify-between"><span>Subtotal</span><span>{money(quote.subtotal_cents)}</span></p>
             <p className="flex justify-between"><span>Sales tax ({quote.jurisdiction})</span><span>{money(quote.tax_cents)}</span></p>
             <p className="flex justify-between font-semibold"><span>Total</span><span>{money(quote.total_cents)}</span></p>

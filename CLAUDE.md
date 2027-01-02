@@ -923,3 +923,9 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   recognises revenue. Card and wallet checkout for memberships are the next slice. Nothing touches points or rewards tables.
 - **Pages:** `/membership` (catalog, join free), `/dashboard/membership` (member card with QR, history), `/dashboard/membership/admin` (tiers, prices,
   benefits, tax place, counter desk, members, payments). `components/membership/membership.tsx`. FAQ `membership`. Switch `memberships`.
+- **Benefits at checkout (260):** a business's own program applies at that business; a network program applies at its owner (MAJH Events) and at
+  businesses that opt in (`public.membership_honours`, `membership_honour_set(business, program, on, reason)` by that business's owners/admins,
+  `membership_honours_for(business)`; `core.membership_honoured`), because the discount comes out of the seller's price. `core.store_price` takes
+  `store_discount` off each unit (`store_order_items.list_unit_price_cents`, `member_discount_pct`; quote returns `member_discount_cents/pct`);
+  `join_tournament` charges `core.entry_due(user, t)` (fee less `tournament_entry_discount`), kept on `tournament_participants.entry_due_cents` /
+  `member_discount_cents` and used by payment claims, `tournament_pay_options.your_due_cents` and `wf_reg_payment`. Free flagship entries are not applied yet.
