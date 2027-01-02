@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { DAYS, inZone, money, reasonText, type Floor } from "@/lib/stores"
-import { ProductImport, StorePayments, StoreSync } from "@/components/stores/store-commerce"
+import { ProductImport, StorePayments, StoreShopify, StoreSync } from "@/components/stores/store-commerce"
 
 /*
   The back office of a store (migrations 196-198): retail (products, stock in/out, pickup holds), store settings
@@ -91,6 +91,7 @@ export function Retail({ floor, platformAdmin = false }: { floor: Floor; platfor
       {inv.manager && <Suspense fallback={null}><StorePayments storeId={floor.store.id} /></Suspense>}
       {inv.manager && <StoreMoney floor={floor} platformAdmin={platformAdmin} />}
       {inv.manager && <ProductImport storeId={floor.store.id} onDone={() => void load()} />}
+      {inv.manager && <Suspense fallback={null}><StoreShopify storeId={floor.store.id} /></Suspense>}
       {inv.manager && <StoreSync storeId={floor.store.id} />}
       {inv.holds.length > 0 && (
         <Card>

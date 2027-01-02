@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
+import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -251,7 +252,7 @@ export function StoreSync({ storeId }: { storeId: string }) {
         <CardDescription>Your own system stays in charge: a sale or recount there updates your MAJH shelf, and an online sale here lowers the count there. Tell us which one you use; until live sync is on, the spreadsheet import keeps you up to date.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        {s.providers.map((p) => {
+        {s.providers.filter((p) => !(p.key === "shopify" && p.running)).map((p) => {
           const i = p.integration
           const active = i && i.status !== "disconnected"
           return (
@@ -266,6 +267,85 @@ export function StoreSync({ storeId }: { storeId: string }) {
           )
         })}
         {note && <p>{note}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+
+// ---------------------------------------------------------------- a store's own Shopify shop, read by MAJH (migration 264)
+type ShopifyStatus = { ok: boolean; running: boolean; can_connect: boolean; manager: boolean; status: string | null; shop: string | null
+  last_sync_at: string | null; last_error: string | null; connected_at: string | null; refresh_expires_at: string | null
+  recent: Array<{ at: string; kind: string; outcome: string; detail: string | null }> }
+const SHOPIFY_OUTCOME: Record<string, string> = {
+  connected: "Shopify is connected. MAJH is reading your products, customers and orders now; it takes a minute or two.",
+  missing_scopes: "Shopify connected, but without every permission MAJH asked for, so some things can't be read. Connect again and approve all of them.",
+  cancelled: "Nothing was connected.", bad_signature: "That answer didn't come from Shopify, so it was ignored. Try again.",
+  expired_or_used: "That connection link expired. Press Connect again.", shop_mismatch: "Shopify answered for a different shop than the one you typed.",
+  shop_on_another_store: "That Shopify shop is already connected to another store on MAJH.", bad_shop: "Type your shop's name, e.g. your-shop or your-shop.myshopify.com.",
+  switched_off: "Connecting Shopify is switched off on MAJH right now.", not_allowed: "Only the store's owner, who must also run the business, can connect it.",
+  name_the_business_first: "First pick the business that sells (Online checkout, step 1).", not_configured: "MAJH's Shopify app isn't set up yet.",
+  shopify_error: "Shopify didn't answer. Try again in a minute.",
+}
+
+export function StoreShopify({ storeId }: { storeId: string }) {
+  const params = useSearchParams()
+  const [s, setS] = useState<ShopifyStatus | null>(null)
+  const [shop, setShop] = useState("")
+  const [busy, setBusy] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const load = useCallback(async () => setS((await call("store_shopify_status", { p_store: storeId })) as unknown as ShopifyStatus), [storeId])
+  useEffect(() => { void load() }, [load])
+  useEffect(() => { const o = params.get("shopify"); if (o) setNote(SHOPIFY_OUTCOME[o] ?? "Shopify didn't connect. Try again.") }, [params])
+  if (!s?.ok || !s.running) return null
+  const post = async (action: "sync" | "disconnect") => {
+    if (action === "disconnect" && !confirm("Disconnect Shopify? MAJH stops reading your shop. What was already imported stays; to remove the app from Shopify too, uninstall it in your Shopify admin.")) return
+    setBusy(action); setNote(null)
+    const res = await fetch("/api/stores/shopify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ store: storeId, action }) })
+    const r = (await res.json().catch(() => ({ ok: false }))) as { ok: boolean; reason?: string; report?: { products: number; customers: number; orders: number; errors: string[] } }
+    setBusy(null)
+    if (action === "sync") setNote(r.ok && r.report ? `Read ${r.report.products} product variant(s), ${r.report.customers} customer(s) and ${r.report.orders} order(s)${r.report.errors.length ? `. ${r.report.errors.join(" ")}` : "."}`
+      : r.reason === "just_synced" ? "It was read a moment ago; try again in a couple of minutes." : reasonText(r.reason))
+    else setNote(r.ok ? "Shopify disconnected." : reasonText(r.reason))
+    void load()
+  }
+  const connected = s.status === "connected"
+  return (
+    <Card id="shopify">
+      <CardHeader>
+        <CardTitle className="text-base">Your Shopify shop {connected ? <Badge className="ml-1">Connected</Badge> : s.status === "error" ? <Badge variant="destructive" className="ml-1">Needs you</Badge> : <Badge variant="outline" className="ml-1">Not connected</Badge>}</CardTitle>
+        <CardDescription>
+          Connect your Shopify shop (BinderPOS and other Shopify-based systems too) and MAJH reads it about every hour: your active products and stock onto
+          this shelf, your customers into <Link href="/dashboard/data" className="underline">Bring your data</Link>, and your orders into your sales view. Shopify stays in charge:
+          MAJH only reads, and a customer shows as a MAJH member only after they say yes.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        {connected ? (
+          <>
+            <p><b>{s.shop}</b>{s.last_sync_at ? ` · last read ${new Date(s.last_sync_at).toLocaleString()}` : " · first read in progress"}</p>
+            <div className="flex flex-wrap gap-2">
+              {s.manager && <Button size="sm" disabled={!!busy} onClick={() => post("sync")}>{busy === "sync" ? "Reading your shop…" : "Read it now"}</Button>}
+              {s.can_connect && <Button size="sm" variant="outline" disabled={!!busy} onClick={() => post("disconnect")}>Disconnect</Button>}
+            </div>
+          </>
+        ) : s.can_connect ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Input className="h-8 w-64" placeholder="your-shop.myshopify.com" value={shop} onChange={(e) => setShop(e.target.value)} />
+            <Button size="sm" asChild={!!shop.trim()} disabled={!shop.trim()}>
+              {shop.trim() ? <a href={`/api/shopify/oauth/start?store=${storeId}&shop=${encodeURIComponent(shop.trim())}`}>Connect Shopify</a> : <span>Connect Shopify</span>}
+            </Button>
+          </div>
+        ) : <p className="text-muted-foreground">The store&apos;s owner, who also runs its business, can connect Shopify.</p>}
+        {s.last_error && <p className="text-destructive">{s.last_error}</p>}
+        {note && <p>{note}</p>}
+        {s.recent.length > 0 && (
+          <details><summary className="cursor-pointer text-xs">Recent reads</summary>
+            <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+              {s.recent.map((g, i) => <li key={i}>{new Date(g.at).toLocaleString()}: {g.kind} {g.outcome}{g.detail ? ` (${g.detail})` : ""}</li>)}
+            </ul>
+          </details>
+        )}
       </CardContent>
     </Card>
   )

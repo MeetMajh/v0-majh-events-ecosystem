@@ -47,6 +47,10 @@
     {
       "path": "/api/cron/square-orders",
       "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/shopify-sync",
+      "schedule": "*/15 * * * *"
     }
   ],
   "functions": {

@@ -954,3 +954,23 @@ rewards object, re-run `carbar-closeout/scripts/probes/rewards-001-e2e.sql`.
   Own account names: `public.accounting_account_map` via `accounting_account_map_set`.
 - Who: `core.intake_can(business)` (owners/admins, platform admins). All tables are function-only (RLS, no policies). Reads `business_intake`.
   Page `/dashboard/data` (`components/data/bring-your-data.tsx`), FAQ `bring-your-data`.
+
+## A store's own Shopify shop, read by MAJH (migrations 264-266, founder 2027-01-01, step 3 of the revised integration order)
+
+- **Pull only; Shopify stays in charge.** Switch `store_sync_shopify` is OFF until MAJH's Shopify app exists (Vercel env `SHOPIFY_CLIENT_ID`,
+  `SHOPIFY_CLIENT_SECRET`; app redirect `https://majhevents.com/api/shopify/oauth/callback`; webhooks incl. the three privacy topics to
+  `https://majhevents.com/api/shopify/webhooks`; constants in `lib/shopify.ts`).
+- Connect: `/api/shopify/oauth/start?store=&shop=` -> `shopify_connect_start` (store owner + business admin, one-time state tied to the shop, hash
+  only) -> Shopify -> callback (hmac, shop regex, state) -> expiring offline token (`expiring=1`, 1 h access + 90-day refresh) ->
+  `shopify_connect_complete` (service role). Tokens only in `core.store_integration_credentials`; refresh expiry in `store_integrations.sync_state`.
+  Scopes, API version, interval and per-run cap are rows (`shopify_oauth_scopes`, `shopify_api_version`, `shopify_sync_minutes`, `shopify_sync_max_records`).
+- Sync: `/api/cron/shopify-sync` (every 15 min, reads shops due) and "Read it now" (`POST /api/stores/shopify`, `shopify_sync_request`) -> `syncShop`
+  (Admin GraphQL) -> `shopify_sync_apply(integration, products|customers|orders, rows)`, which runs `store_product_import` / `customer_import` /
+  `sales_import` AS the person who connected (their permission is rechecked each run; lost -> status error). Products: active only, USD shops only,
+  SKU or `SHOPIFY-<variant id>`. Customers and orders: changed since the saved cursor. Ids are Shopify's numeric ids (they match the privacy webhooks).
+- Webhooks (HMAC of the raw body): app/uninstalled -> `shopify_uninstalled`; customers/redact -> `shopify_customer_redact`; customers/data_request ->
+  `shopify_customer_data_request` (notifies store owners and the connector); shop/redact -> `shopify_shop_redact` (imported customers and sales go,
+  products stay as the store's MAJH listings). UI `<StoreShopify>` on the store Retail tab (`#shopify`), `store_shopify_status`. FAQ `store-shopify`.
+- **Caribbean ways to pay (266):** organiser payment link kinds `bimpay` (Barbados' national instant payments: a phone or e-mail alias) and `wipay`
+  (wipayfinancial.com links). Provider rows `wipay` and `powertranz` are `evaluating` only (CIBC Caribbean's and RBC's e-commerce accounts run on
+  Powertranz/FAC credentials issued by the bank; WiPay has no lookup or refund API). Nothing charges through them yet.

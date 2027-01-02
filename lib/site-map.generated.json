@@ -2,8 +2,8 @@
  "generated_by": "scripts/site-map.py",
  "pages": 235,
  "summary": {
-  "reachable": 125,
-  "single_path": 72,
+  "reachable": 126,
+  "single_path": 71,
   "orphan": 13,
   "entry": 25
  },
@@ -1561,12 +1561,13 @@
    "title": "Bring your data",
    "dynamic": false,
    "signed_in": true,
-   "inbound": 1,
+   "inbound": 2,
    "sources": [
-    "components/dashboard/sidebar.tsx"
+    "components/dashboard/sidebar.tsx",
+    "components/stores/store-commerce.tsx"
    ],
    "in_nav": true,
-   "status": "single_path"
+   "status": "reachable"
   },
   {
    "path": "/dashboard/events",
